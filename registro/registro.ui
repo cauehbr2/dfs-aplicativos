@@ -250,6 +250,7 @@ const state = {
   descontoManual: { contas: false, montante: false },
   formSnap: null,
   skipSnap: false,
+  painting: false,
   submitting: false,
 };
 function emptyFormSnap() {
@@ -591,10 +592,12 @@ function attrEsc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 function syncBlocksFromDom() {
+  // Durante o paint o DOM ainda é o antigo — não pode sobrescrever state.blocks (apaga Pedido 02+).
+  if (state.painting) return;
   if (state.type !== 'contas' && state.type !== 'montante') return;
   const cards = Array.from(document.querySelectorAll('.pedido-card[data-block]'));
   if (!cards.length) return;
-  state.blocks = cards.map((card) => {
+  const fromDom = cards.map((card) => {
     const id = card.getAttribute('data-block');
     const prev = (state.blocks || []).find((b) => b.id === id) || {};
     if (state.type === 'montante') {
@@ -625,6 +628,10 @@ function syncBlocksFromDom() {
       link: card.querySelector('[data-f="link"]')?.value || '',
     };
   });
+  // Mantém blocos que já estão na memória e ainda não estão no DOM (ex.: acabou de adicionar).
+  const ids = new Set(fromDom.map((b) => b.id));
+  const extras = (state.blocks || []).filter((b) => b && b.id && !ids.has(b.id));
+  state.blocks = fromDom.concat(extras);
 }
 function blockContasMoney(block) {
   const qtd = Number(block.qtd) || 1;
@@ -768,7 +775,7 @@ function renderPedidoBlocksHtml() {
     }
     return '<div class="pedido-blocks" id="pedido-blocks">'
       + state.blocks.map((b, i) => renderContasCard(b, i)).join('')
-      + '<button type="button" class="add-pedido" id="add-pedido">+ Adicionar outro pedido</button></div>';
+      + '<button type="button" class="add-pedido" id="add-pedido" data-add-pedido="1">+ Adicionar outro pedido</button></div>';
   }
   if (state.type === 'montante') {
     if (!state.blocks || !state.blocks.length || blockLooksLikeContas(state.blocks[0])) {
@@ -776,7 +783,7 @@ function renderPedidoBlocksHtml() {
     }
     return '<div class="pedido-blocks" id="pedido-blocks">'
       + state.blocks.map((b, i) => renderMontanteCard(b, i)).join('')
-      + '<button type="button" class="add-pedido mont" id="add-pedido">+ Adicionar outro pedido</button></div>';
+      + '<button type="button" class="add-pedido mont" id="add-pedido" data-add-pedido="1">+ Adicionar outro pedido</button></div>';
   }
   return '';
 }
@@ -807,15 +814,15 @@ function addPedidoBlock() {
 function bindPedidoBlocks() {
   const root = document.getElementById('pedido-blocks');
   if (!root) return;
-  const addEl = document.getElementById('add-pedido');
-  if (addEl) {
-    addEl.onclick = (ev) => {
+  // Um handler no root (delegation) — evita clique morto no + Adicionar.
+  root.onclick = (ev) => {
+    const addBtn = ev.target && ev.target.closest && ev.target.closest('[data-add-pedido="1"], #add-pedido, button.add-pedido');
+    if (addBtn && root.contains(addBtn)) {
       ev.preventDefault();
       ev.stopPropagation();
       addPedidoBlock();
-    };
-  }
-  root.onclick = (ev) => {
+      return;
+    }
     const rmBtn = ev.target && ev.target.closest && ev.target.closest('button[data-rm]');
     if (rmBtn && root.contains(rmBtn)) {
       ev.preventDefault();
@@ -1312,6 +1319,14 @@ function paintImages() {
   });
 }
 function paint() {
+  state.painting = true;
+  try {
+    paintInner();
+  } finally {
+    state.painting = false;
+  }
+}
+function paintInner() {
   const dados = state.dados;
   if (!dados || !dados.ok) {
     document.getElementById('app').innerHTML = '<div class="empty"><h3>Entre na empresa</h3><p>' + ((dados && dados.message) || 'Entre na empresa para registrar pedidos.') + '</p><p style="margin-top:12px"><button type="button" id="btn-login-host" class="primary">Entrar na empresa</button></p></div>';
