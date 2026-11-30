@@ -172,6 +172,10 @@
       <div>
         <h1>Registro Central — <span id="company">Minha Empresa</span></h1>
         <p>Cadastre o pedido com bases sincronizadas para a fila operacional</p>
+        <div id="company-pick-bar" style="display:none;margin-top:8px;max-width:320px">
+          <label class="cap" style="margin:0 0 4px">Empresa <span class="req">*</span></label>
+          <select id="company-pick-top" style="width:100%"></select>
+        </div>
       </div>
     </div>
     <div class="actions">
@@ -233,6 +237,7 @@ const state = {
   dados: null,
   clientId: '',
   onlyQueue: localStorage.getItem('dfs_assign_only_queue') === '1',
+  forceAssignFirst: localStorage.getItem('dfs_assign_only_queue') === '1',
   houseLinks: [''],
   blocks: defaultBlocksForType('contas'),
   noteImages: [],
@@ -269,6 +274,8 @@ function resetFormAfterRegister() {
   state.day = 'hoje';
   state.formSnap = emptyFormSnap();
   state.skipSnap = true;
+  const imgs = document.getElementById('imgs');
+  if (imgs) imgs.innerHTML = '';
 }
 function money(n) {
   return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -328,9 +335,22 @@ function hrefLink(link) {
 function compactLinks(list) {
   return (list || []).map((x) => String(x || '').trim()).filter(Boolean);
 }
+function dfsRangeCategoryOf(item) {
+  const explicit = normalizeCategoryLabel(String((item && (item.categoria || item.grupo || item.group)) || '').replace(/\s+/g, ' ').trim());
+  if (explicit) return explicit;
+  const nome = String((item && item.nome) || '').trim();
+  const tagged = nome.match(/\s+((?:lista|grupo)\s*\d+)\s*$/i);
+  if (tagged) return normalizeCategoryLabel(tagged[1]);
+  const afterRange = nome.match(/^\d+(?:[.,]\d+)?(?:\s*a\s*\d+(?:[.,]\d+)?)?\s+(.+)$/i);
+  if (afterRange) {
+    const rest = String(afterRange[1] || '').replace(/\s+/g, ' ').trim();
+    if (rest) return normalizeCategoryLabel(rest);
+  }
+  return 'Grupo 01';
+}
 function rangesOfGrupo() {
   const all = (state.dados && state.dados.ranges) || [];
-  return all.filter((item) => String(item.grupo || 'Grupo 01') === state.grupo);
+  return all.filter((item) => sameDepositGroup(dfsRangeCategoryOf(item), state.grupo));
 }
 function ratesOfGrupo() {
   const all = (state.dados && state.dados.rates) || [];
@@ -397,9 +417,7 @@ function isCampaignLive(item) {
   if (!item) return false;
   const st = String(item.status || '').toLowerCase();
   if (st === 'inactive' || st === 'inativa' || st === 'encerrada' || st === 'pausada') return false;
-  if (st && st !== 'ativa' && st !== 'active' && st !== 'ativo') {
-    if (st !== 'agendada' && st !== 'programada') return false;
-  }
+  // Igual à calculadora: Ativa/Agendada/programada e qualquer status não-inativo entra se a data bater.
   const today = new Date().toISOString().slice(0, 10);
   if (item.startDate && today < String(item.startDate).slice(0, 10)) return false;
   if (item.endDate && today > String(item.endDate).slice(0, 10)) return false;
@@ -618,6 +636,19 @@ function blockContasMoney(block) {
   const finalAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
   return { subtotal, discountPercent: percent, discountAmount, finalAmount, qtd, valor, discountError: discountObj.error };
 }
+function taxaOptionLabel(rate) {
+  if (!rate) return '';
+  const taxa = Number(rate.taxa) || 0;
+  const mult = Number(rate.multiplicador) || 0;
+  const taxaTxt = taxa.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  if (mult > 0) {
+    const multTxt = mult.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return multTxt + ' x ' + taxaTxt + '%';
+  }
+  const stored = String(rate.label || '').trim();
+  if (stored && /\d\s*x\s*\d/i.test(stored)) return stored;
+  return stored || (taxaTxt + '%');
+}
 function blockMontanteMoney(block) {
   const montante = Number(block.montante) || 0;
   const all = (state.dados && state.dados.rates) || [];
@@ -634,28 +665,43 @@ function blockMontanteMoney(block) {
     subtotal, discountPercent: percent, discountAmount, finalAmount, montante, taxa, qtdm,
     discountError: discountObj.error, rate, mult,
     aposta: Math.round(montante * mult * 100) / 100,
-    rollover: rate ? (rate.label || (rate.taxa + '%')) : '',
+    rollover: taxaOptionLabel(rate),
   };
 }
 function rangesForGrupo(grupo) {
   const all = (state.dados && state.dados.ranges) || [];
-  return all.filter((item) => String(item.grupo || 'Grupo 01') === (grupo || 'Grupo 01'));
+  const g = grupo || 'Grupo 01';
+  return all.filter((item) => sameDepositGroup(dfsRangeCategoryOf(item), g));
 }
 function ratesForGrupo(grupo) {
   const all = (state.dados && state.dados.rates) || [];
   const hit = all.filter((item) => String(item.grupo || 'Grupo 01') === (grupo || 'Grupo 01'));
   return hit.length ? hit : all.filter((item) => String(item.grupo || '') === 'Grupo 01' || !item.grupo);
 }
-function renderContasCard(block, index, campContas) {
+function campForContasBlock(block) {
+  return campaignPct('contas', block.grupo || 'Grupo 01', null, Number(block.qtd) || 1);
+}
+function campForMontanteBlock(block) {
+  return campaignPct('montante', block.grupo || state.montanteGrupo || 'Grupo 01', Number(block.montante) || 0, null);
+}
+function applyCampDiscountToBlock(block, kind) {
+  if (!block || block.descontoManual || state.semDesconto) return;
+  const camp = kind === 'montante' ? campForMontanteBlock(block) : campForContasBlock(block);
+  if (camp != null) block.desconto = String(camp);
+}
+function renderContasCard(block, index) {
   const n = String(index + 1).padStart(2, '0');
   const fixed = index === 0;
   const grupo = block.grupo || 'Grupo 01';
   const groupRanges = rangesForGrupo(grupo);
   const selected = (!block.customRange && groupRanges.find((r) => r.id === block.faixaId)) || groupRanges[0];
   const valor = block.valor !== '' && block.valor != null ? block.valor : (selected ? selected.valor : 0);
+  applyCampDiscountToBlock(block, 'contas');
+  const campContas = campForContasBlock(block);
   const disc = block.descontoManual || state.semDesconto
     ? (block.desconto || '0')
     : (campContas != null ? String(campContas) : (block.desconto || '0'));
+  if (!block.descontoManual && !state.semDesconto && campContas != null) block.desconto = disc;
   return '<div class="pedido-card" data-block="' + attrEsc(block.id) + '">'
     + '<div class="card-head"><div class="left"><strong>Pedido ' + n + '</strong>'
     + (fixed ? '<span class="pill fixo">Fixo</span>' : '')
@@ -663,11 +709,12 @@ function renderContasCard(block, index, campContas) {
     + (fixed ? '' : '<button type="button" class="rm" data-rm="' + attrEsc(block.id) + '" title="Remover">×</button>')
     + '</div>'
     + '<div><label class="cap">Faixa de Depósito</label><div class="groups" data-role="groups">'
-    + ['Grupo 01','Grupo 02','Grupo 03'].map((g) => '<button type="button" data-f="grupo" data-g="' + g + '" class="' + (grupo === g ? 'on' : '') + '">' + g + '</button>').join('')
-    + '</div><select data-f="faixa"><option value="__custom__"' + (block.customRange ? ' selected' : '') + '>Outra / Digitar personalizado...</option>'
-    + groupRanges.map((r) => '<option value="' + attrEsc(r.id) + '" data-valor="' + attrEsc(r.valor) + '" data-nome="' + attrEsc(r.nome) + '"' + (!block.customRange && selected && selected.id === r.id ? ' selected' : '') + '>' + attrEsc(r.nome) + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
+    + ['Grupo 01','Grupo 02','Grupo 03'].map((g) => '<button type="button" data-f="grupo" data-g="' + g + '"' + (grupo === g ? ' class="on"' : '') + '>' + g + '</button>').join('')
+    + '</div><select data-f="faixa">'
+    + (groupRanges.length
+      ? groupRanges.map((r) => '<option value="' + attrEsc(r.id) + '" data-valor="' + attrEsc(r.valor) + '" data-nome="' + attrEsc(r.nome) + '"' + (selected && selected.id === r.id ? ' selected' : '') + '>' + attrEsc(r.nome) + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
+      : '<option value="">Nenhuma faixa neste grupo</option>')
     + '</select>'
-    + (block.customRange ? '<input data-f="custom-faixa" placeholder="Nome da faixa personalizada" style="margin-top:8px" value="' + attrEsc(block.customFaixa) + '">' : '')
     + '<div class="grid3" style="margin-top:12px"><div><label class="cap">Qtd Contas</label><input data-f="qtd" type="number" min="1" value="' + attrEsc(block.qtd || '1') + '"></div>'
     + '<div><label class="cap">Valor por Conta (R$)</label><input data-f="valor" type="number" min="0" step="0.01" value="' + attrEsc(valor) + '"></div>'
     + '<div><label class="cap">Desconto (%)' + (campContas != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input data-f="desconto" value="' + attrEsc(disc) + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
@@ -675,15 +722,18 @@ function renderContasCard(block, index, campContas) {
     + '<div><label class="cap">Link da Casa</label><input data-f="link" placeholder="https://..." value="' + attrEsc(block.link) + '"></div>'
     + '</div>';
 }
-function renderMontanteCard(block, index, campMontante) {
+function renderMontanteCard(block, index) {
   const n = String(index + 1).padStart(2, '0');
   const fixed = index === 0;
   const grupo = block.grupo || 'Grupo 01';
   const use = ratesForGrupo(grupo);
   const selected = use.find((r) => r.id === block.taxaId) || use[0];
+  applyCampDiscountToBlock(block, 'montante');
+  const campMontante = campForMontanteBlock(block);
   const disc = block.descontoManual || state.semDesconto
     ? (block.desconto || '0')
     : (campMontante != null ? String(campMontante) : (block.desconto || '0'));
+  if (!block.descontoManual && !state.semDesconto && campMontante != null) block.desconto = disc;
   return '<div class="pedido-card mont" data-block="' + attrEsc(block.id) + '">'
     + '<div class="card-head"><div class="left"><strong>Pedido ' + n + '</strong>'
     + (fixed ? '<span class="pill fixo">Fixo</span>' : '')
@@ -691,59 +741,130 @@ function renderMontanteCard(block, index, campMontante) {
     + (fixed ? '' : '<button type="button" class="rm" data-rm="' + attrEsc(block.id) + '" title="Remover">×</button>')
     + '</div>'
     + '<div class="groups" data-role="mgroups">'
-    + '<button type="button" data-f="grupo" data-g="Grupo 01" class="' + (grupo === 'Grupo 01' ? 'on' : '') + '">Grupo 01</button>'
-    + '<button type="button" data-f="grupo" data-g="Grupo 02" class="' + (grupo === 'Grupo 02' ? 'on' : '') + '">Grupo 02</button></div>'
+    + '<button type="button" data-f="grupo" data-g="Grupo 01"' + (grupo === 'Grupo 01' ? ' class="on"' : '') + '>Grupo 01</button>'
+    + '<button type="button" data-f="grupo" data-g="Grupo 02"' + (grupo === 'Grupo 02' ? ' class="on"' : '') + '>Grupo 02</button></div>'
     + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">'
     + '<div><label class="cap">Valor Montante (R$)</label><input data-f="montante" type="number" min="0" step="0.01" value="' + attrEsc(block.montante || '0') + '"></div>'
     + '<div><label class="cap">Quantidade</label><input data-f="qtdm" type="number" min="0" value="' + attrEsc(block.qtdm || '0') + '"></div>'
-    + '<div><label class="cap">Taxa</label><select data-f="taxa">' + use.map((r) => '<option value="' + attrEsc(r.id) + '" data-taxa="' + attrEsc(r.taxa) + '" data-mult="' + attrEsc(r.multiplicador || 0) + '" data-label="' + attrEsc(r.label || r.taxa) + '"' + (selected && selected.id === r.id ? ' selected' : '') + '>' + attrEsc(r.label || (r.taxa + '%')) + '</option>').join('') + '</select></div>'
+    + '<div><label class="cap">Taxa</label><select data-f="taxa">' + use.map((r) => {
+      const lab = taxaOptionLabel(r);
+      return '<option value="' + attrEsc(r.id) + '" data-taxa="' + attrEsc(r.taxa) + '" data-mult="' + attrEsc(r.multiplicador || 0) + '" data-label="' + attrEsc(lab) + '"' + (selected && selected.id === r.id ? ' selected' : '') + '>' + attrEsc(lab) + '</option>';
+    }).join('') + '</select></div>'
     + '<div><label class="cap">Desconto (%)' + (campMontante != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input data-f="desconto" value="' + attrEsc(disc) + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
     + '</div>'
     + '<div><label class="cap">Link da Casa</label><input data-f="link" placeholder="https://..." value="' + attrEsc(block.link) + '"></div>'
     + '</div>';
 }
-function renderPedidoBlocksHtml(campContas, campMontante) {
+function blockLooksLikeMontante(b) {
+  return !!(b && b.montante != null && b.qtd == null && b.faixaId == null);
+}
+function blockLooksLikeContas(b) {
+  return !!(b && b.qtd != null && b.montante == null && b.taxaId == null && b.qtdm == null);
+}
+function renderPedidoBlocksHtml() {
   if (state.type === 'contas') {
-    const looksMont = state.blocks && state.blocks[0] && state.blocks[0].montante != null && state.blocks[0].qtd == null;
-    if (!state.blocks || !state.blocks.length || looksMont) state.blocks = defaultBlocksForType('contas');
+    if (!state.blocks || !state.blocks.length || blockLooksLikeMontante(state.blocks[0])) {
+      state.blocks = defaultBlocksForType('contas');
+    }
     return '<div class="pedido-blocks" id="pedido-blocks">'
-      + state.blocks.map((b, i) => renderContasCard(b, i, campContas)).join('')
+      + state.blocks.map((b, i) => renderContasCard(b, i)).join('')
       + '<button type="button" class="add-pedido" id="add-pedido">+ Adicionar outro pedido</button></div>';
   }
   if (state.type === 'montante') {
-    const looksContas = state.blocks && state.blocks[0] && state.blocks[0].qtd != null && state.blocks[0].montante == null;
-    if (!state.blocks || !state.blocks.length || looksContas) state.blocks = defaultBlocksForType('montante');
+    if (!state.blocks || !state.blocks.length || blockLooksLikeContas(state.blocks[0])) {
+      state.blocks = defaultBlocksForType('montante');
+    }
     return '<div class="pedido-blocks" id="pedido-blocks">'
-      + state.blocks.map((b, i) => renderMontanteCard(b, i, campMontante)).join('')
+      + state.blocks.map((b, i) => renderMontanteCard(b, i)).join('')
       + '<button type="button" class="add-pedido mont" id="add-pedido">+ Adicionar outro pedido</button></div>';
   }
   return '';
 }
+function addPedidoBlock() {
+  syncBlocksFromDom();
+  const base = state.type === 'montante' ? emptyMontanteBlock() : emptyContasBlock();
+  const last = (state.blocks || [])[(state.blocks || []).length - 1];
+  if (last) {
+    base.grupo = last.grupo || base.grupo;
+    if (state.type === 'contas') {
+      base.faixaId = last.faixaId || '';
+      base.valor = last.valor || base.valor;
+      base.desconto = last.desconto || base.desconto;
+      base.descontoManual = false;
+      applyCampDiscountToBlock(base, 'contas');
+    } else {
+      base.taxaId = last.taxaId || '';
+      base.desconto = last.desconto || base.desconto;
+      base.descontoManual = false;
+      applyCampDiscountToBlock(base, 'montante');
+    }
+  } else {
+    applyCampDiscountToBlock(base, state.type === 'montante' ? 'montante' : 'contas');
+  }
+  state.blocks = (state.blocks || []).concat([base]);
+  paint();
+}
 function bindPedidoBlocks() {
   const root = document.getElementById('pedido-blocks');
   if (!root) return;
-  root.querySelectorAll('[data-f="grupo"]').forEach((btn) => {
-    btn.onclick = () => {
-      syncBlocksFromDom();
-      const card = btn.closest('.pedido-card');
-      const id = card && card.getAttribute('data-block');
-      const block = (state.blocks || []).find((b) => b.id === id);
-      if (!block) return;
-      block.grupo = btn.getAttribute('data-g') || block.grupo;
-      if (state.type === 'contas') {
-        block.customRange = false;
-        block.descontoManual = false;
-        const ranges = rangesForGrupo(block.grupo);
-        block.faixaId = ranges[0] ? ranges[0].id : '';
-        block.valor = ranges[0] ? String(ranges[0].valor) : block.valor;
-      } else {
-        block.descontoManual = false;
-        const rates = ratesForGrupo(block.grupo);
-        block.taxaId = rates[0] ? rates[0].id : '';
-      }
-      paint();
+  const addEl = document.getElementById('add-pedido');
+  if (addEl) {
+    addEl.onclick = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      addPedidoBlock();
     };
-  });
+  }
+  root.onclick = (ev) => {
+    const rmBtn = ev.target && ev.target.closest && ev.target.closest('button[data-rm]');
+    if (rmBtn && root.contains(rmBtn)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      syncBlocksFromDom();
+      const id = rmBtn.getAttribute('data-rm');
+      if ((state.blocks || []).length <= 1) return;
+      state.blocks = state.blocks.filter((b) => b.id !== id);
+      paint();
+      return;
+    }
+    const btn = ev.target && ev.target.closest && ev.target.closest('button[data-f="grupo"]');
+    if (!btn || !root.contains(btn)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const card = btn.closest('.pedido-card');
+    const id = card && card.getAttribute('data-block');
+    const g = btn.getAttribute('data-g');
+    if (!id || !g) return;
+    if (card) {
+      card.querySelectorAll('[data-f="grupo"]').forEach((b) => {
+        b.classList.toggle('on', b.getAttribute('data-g') === g);
+      });
+    }
+    syncBlocksFromDom();
+    let block = (state.blocks || []).find((b) => b.id === id);
+    if (!block) {
+      block = state.type === 'montante' ? emptyMontanteBlock() : emptyContasBlock();
+      block.id = id;
+      state.blocks = (state.blocks || []).concat([block]);
+    }
+    block.grupo = g;
+    if (state.type === 'contas') {
+      state.grupo = g;
+      block.customRange = false;
+      block.descontoManual = false;
+      const ranges = rangesForGrupo(g);
+      block.faixaId = ranges[0] ? ranges[0].id : '';
+      block.valor = ranges[0] ? String(ranges[0].valor) : block.valor;
+      applyCampDiscountToBlock(block, 'contas');
+    } else {
+      state.montanteGrupo = g;
+      block.descontoManual = false;
+      const rates = ratesForGrupo(g);
+      block.taxaId = rates[0] ? rates[0].id : '';
+      applyCampDiscountToBlock(block, 'montante');
+    }
+    paint();
+  };
   root.querySelectorAll('[data-f="faixa"]').forEach((sel) => {
     sel.onchange = () => {
       syncBlocksFromDom();
@@ -751,28 +872,35 @@ function bindPedidoBlocks() {
       const id = card && card.getAttribute('data-block');
       const block = (state.blocks || []).find((b) => b.id === id);
       if (!block) return;
-      if (sel.value === '__custom__') {
-        block.customRange = true;
-        paint();
-        return;
-      }
       block.customRange = false;
+      block.customFaixa = '';
       block.faixaId = sel.value;
       const opt = sel.selectedOptions[0];
       if (opt) block.valor = opt.dataset.valor || block.valor;
-      paintSummary();
+      paint();
     };
   });
-  root.querySelectorAll('[data-f="qtd"],[data-f="valor"],[data-f="desconto"],[data-f="montante"],[data-f="qtdm"],[data-f="taxa"],[data-f="link"],[data-f="custom-faixa"]').forEach((el) => {
+  root.querySelectorAll('[data-f="taxa"]').forEach((sel) => {
+    sel.onchange = () => {
+      syncBlocksFromDom();
+      const card = sel.closest('.pedido-card');
+      const id = card && card.getAttribute('data-block');
+      const block = (state.blocks || []).find((b) => b.id === id);
+      if (block) block.taxaId = sel.value;
+      paintSummary();
+      paint();
+    };
+  });
+  root.querySelectorAll('[data-f="qtd"],[data-f="valor"],[data-f="desconto"],[data-f="montante"],[data-f="qtdm"],[data-f="link"]').forEach((el) => {
     el.oninput = () => {
-      if (el.getAttribute('data-f') === 'desconto') {
-        const card = el.closest('.pedido-card');
-        const id = card && card.getAttribute('data-block');
+      const card = el.closest('.pedido-card');
+      const id = card && card.getAttribute('data-block');
+      const field = el.getAttribute('data-f');
+      if (field === 'desconto') {
         const block = (state.blocks || []).find((b) => b.id === id);
         if (block) block.descontoManual = true;
       }
-      if (el.getAttribute('data-f') === 'montante') {
-        const card = el.closest('.pedido-card');
+      if (field === 'montante') {
         const qtdm = card && card.querySelector('[data-f="qtdm"]');
         if (qtdm) {
           const gBtn = card.querySelector('[data-f="grupo"].on');
@@ -782,43 +910,42 @@ function bindPedidoBlocks() {
         }
       }
       syncBlocksFromDom();
+      if (field === 'qtd' || field === 'montante') {
+        const block = (state.blocks || []).find((b) => b.id === id);
+        if (block && !block.descontoManual) {
+          applyCampDiscountToBlock(block, state.type === 'montante' ? 'montante' : 'contas');
+          const desc = card && card.querySelector('[data-f="desconto"]');
+          if (desc) desc.value = block.desconto || '0';
+        }
+      }
       paintSummary();
     };
   });
-  root.querySelectorAll('[data-rm]').forEach((btn) => {
-    btn.onclick = () => {
-      syncBlocksFromDom();
-      const id = btn.getAttribute('data-rm');
-      if ((state.blocks || []).length <= 1) return;
-      state.blocks = state.blocks.filter((b) => b.id !== id);
-      paint();
-    };
-  });
-  const add = document.getElementById('add-pedido');
-  if (add) add.onclick = () => {
-    syncBlocksFromDom();
-    const base = state.type === 'montante' ? emptyMontanteBlock() : emptyContasBlock();
-    const last = state.blocks[state.blocks.length - 1];
-    if (last) {
-      base.grupo = last.grupo || base.grupo;
-      if (state.type === 'contas') {
-        base.faixaId = last.faixaId || '';
-        base.valor = last.valor || base.valor;
-        base.desconto = last.desconto || base.desconto;
-      } else {
-        base.taxaId = last.taxaId || '';
-        base.desconto = last.desconto || base.desconto;
-      }
-    }
-    state.blocks.push(base);
-    paint();
-  };
 }
 
+function readTaxaPercent() {
+  const taxaEl = document.getElementById('taxa');
+  if (!taxaEl) return 0;
+  const opt = taxaEl.selectedOptions && taxaEl.selectedOptions[0];
+  const raw = (opt && (opt.getAttribute('data-taxa') || opt.dataset.taxa)) || '';
+  const fromData = Number(String(raw).replace(',', '.'));
+  if (Number.isFinite(fromData) && fromData > 0) return fromData;
+  const fromValue = Number(String(taxaEl.value || '').replace(',', '.'));
+  if (Number.isFinite(fromValue) && fromValue > 0 && fromValue <= 100) return fromValue;
+  const label = String((opt && (opt.textContent || opt.dataset.label)) || '');
+  const m = label.match(/(\d+(?:[.,]\d+)?)\s*%/);
+  return m ? (Number(String(m[1]).replace(',', '.')) || 0) : 0;
+}
 function contasSummaryOf() {
-  const qtd = Number(document.getElementById('qtd')?.value) || 1;
-  const valor = Number(document.getElementById('valor')?.value) || 0;
-  const discountObj = parseDiscountInput(document.getElementById('desconto')?.value);
+  const qtdEl = document.getElementById('qtd');
+  const qtdRaw = qtdEl ? qtdEl.value : (state.formSnap && state.formSnap.qtd);
+  const qtd = Math.max(1, Math.round(Number(qtdRaw) || 1));
+  const valorEl = document.getElementById('valor');
+  const valorRaw = valorEl ? valorEl.value : (state.formSnap && state.formSnap.valor);
+  const valor = Number(String(valorRaw != null ? valorRaw : 0).replace(',', '.')) || 0;
+  const descEl = document.getElementById('desconto');
+  const descRaw = descEl ? descEl.value : (state.formSnap && state.formSnap.desconto);
+  const discountObj = parseDiscountInput(descRaw);
   const percent = discountObj.error ? 0 : discountObj.num;
   const subtotal = Math.round(qtd * valor * 100) / 100;
   const discountAmount = Math.round(((subtotal * percent) / 100) * 100) / 100;
@@ -826,15 +953,22 @@ function contasSummaryOf() {
   return { subtotal, discountPercent: percent, discountAmount, finalAmount, qtd, valor, discountError: discountObj.error };
 }
 function montanteSummaryOf() {
-  const montante = Number(document.getElementById('montante')?.value) || 0;
-  const taxa = Number(document.getElementById('taxa')?.selectedOptions?.[0]?.dataset?.taxa || document.getElementById('taxa')?.value) || 0;
+  const montEl = document.getElementById('montante');
+  const montRaw = montEl ? montEl.value : (state.formSnap && state.formSnap.montante);
+  const montante = Number(String(montRaw != null ? montRaw : 0).replace(',', '.')) || 0;
+  const taxa = readTaxaPercent();
   const descEl = document.getElementById('desconto-m') || document.getElementById('desconto');
-  const discountObj = parseDiscountInput(descEl?.value);
+  const descRaw = descEl
+    ? descEl.value
+    : ((state.formSnap && (state.formSnap.descontoM || state.formSnap.desconto)) || '0');
+  const discountObj = parseDiscountInput(descRaw);
   const percent = discountObj.error ? 0 : discountObj.num;
   const subtotal = Math.round(montante * (taxa / 100) * 100) / 100;
   const discountAmount = Math.round(((subtotal * percent) / 100) * 100) / 100;
   const finalAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
-  const qtdm = Math.max(0, Math.round(Number(document.getElementById('qtdm')?.value) || 0));
+  const qtdmEl = document.getElementById('qtdm');
+  const qtdmRaw = qtdmEl ? qtdmEl.value : (state.formSnap && state.formSnap.qtdm);
+  const qtdm = Math.max(0, Math.round(Number(qtdmRaw) || 0));
   return { subtotal, discountPercent: percent, discountAmount, finalAmount, montante, taxa, qtdm, discountError: discountObj.error };
 }
 function summary() {
@@ -855,6 +989,8 @@ function summary() {
       montante: 0,
       taxa: 0,
       discountError: parts.map((p) => p.discountError).find(Boolean) || null,
+      contas: null,
+      montantePart: null,
     };
   }
   if (state.type === 'montante' && document.getElementById('pedido-blocks')) {
@@ -872,11 +1008,13 @@ function summary() {
       qtd: first.qtdm,
       valor: 0,
       discountError: parts.map((p) => p.discountError).find(Boolean) || null,
+      contas: null,
+      montantePart: null,
     };
   }
   const contas = contasSummaryOf();
   const montante = montanteSummaryOf();
-  if (state.type === 'montante') return { ...montante, qtd: montante.qtdm, valor: 0 };
+  if (state.type === 'montante') return { ...montante, qtd: montante.qtdm, valor: 0, contas: null, montantePart: montante };
   if (state.type === 'multi') {
     return {
       subtotal: Math.round((contas.subtotal + montante.subtotal) * 100) / 100,
@@ -888,9 +1026,11 @@ function summary() {
       montante: montante.montante,
       taxa: montante.taxa,
       discountError: contas.discountError || montante.discountError,
+      contas,
+      montantePart: montante,
     };
   }
-  return { ...contas, montante: 0, taxa: 0 };
+  return { ...contas, montante: 0, taxa: 0, contas, montantePart: null };
 }
 function parseMoneyLoose(text) {
   const raw = String(text || '').replace(/[^\d,.-]/g, '').trim();
@@ -931,11 +1071,6 @@ function applyBudgetText(text) {
           const valor = document.getElementById('valor');
           if (valor) valor.value = hit.valor;
         }
-      } else if (label) {
-        state.customRange = true;
-        paint();
-        const custom = document.getElementById('custom-faixa');
-        if (custom) custom.value = label;
       }
     }
     if (qtdMatch) {
@@ -982,8 +1117,17 @@ function paintAssignOnly() {
   const ops = operatorsForType();
   assign.innerHTML = '<option value="">Sem operador designado (Livre na fila)</option>'
     + ops.map((op) => '<option value="' + op.id + '">' + op.name + ' (' + op.role + ')</option>').join('');
-  if (selected && ops.some((op) => String(op.id) === String(selected))) assign.value = selected;
-  else assign.value = '';
+  const stillValid = selected && ops.some((op) => String(op.id) === String(selected));
+  if (stillValid) {
+    assign.value = selected;
+  } else if (state.onlyQueue && ops.length && (state.forceAssignFirst || !selected)) {
+    // 1º da fila ao marcar o filtro; se o usuário trocar, mantém a escolha.
+    assign.value = ops[0].id;
+    state.forceAssignFirst = false;
+  } else {
+    assign.value = '';
+    state.forceAssignFirst = false;
+  }
   if (count) count.textContent = queueLabel();
 }
 function blogueiraValor() {
@@ -995,21 +1139,26 @@ function paintSummary() {
   const s = summary();
   const box = document.getElementById('summary');
   if (!box) return;
-  const descLabel = state.type === 'multi'
-    ? (contasSummaryOf().discountPercent + '% · ' + montanteSummaryOf().discountPercent + '%')
+  const contasPart = s.contas || (state.type === 'multi' ? contasSummaryOf() : null);
+  const montPart = s.montantePart || (state.type === 'multi' ? montanteSummaryOf() : null);
+  const descLabel = state.type === 'multi' && contasPart && montPart
+    ? (contasPart.discountPercent + '% · ' + montPart.discountPercent + '%')
     : (s.discountPercent + '%');
   const blog = blogueiraValor();
+  const totalShow = state.promocao ? blog : s.finalAmount;
   box.innerHTML =
     '<div class="top"><span>Resumo Financeiro do Pedido</span><em>' + (state.type === 'montante' ? 'montante × taxa − desconto' : state.type === 'multi' ? 'contas + montante' : 'contas × faixa − desconto') + '</em></div>'
     + '<div class="sum-grid">'
     + '<div class="sum-card"><span>Subtotal</span><strong>' + money(s.subtotal) + '</strong></div>'
     + '<div class="sum-card"><span>Desconto</span><strong class="amber">' + descLabel + '</strong></div>'
     + '<div class="sum-card"><span>Valor Desconto</span><strong class="' + (s.discountAmount ? 'red' : '') + '">' + (s.discountAmount ? ('- ' + money(s.discountAmount)) : 'R$ 0,00') + '</strong></div>'
-    + '<div class="sum-card total"><span>Total Final</span><strong class="green">' + money(state.promocao ? blog : s.finalAmount) + '</strong></div>'
+    + '<div class="sum-card total"><span>Total Final</span><strong class="green">' + money(totalShow) + '</strong></div>'
     + '</div>'
-    + (state.type === 'multi'
-      ? ('<div class="blog-line"><span>Repasse Blogueira Contas:</span><strong style="color:#34d399">' + money(contasSummaryOf().finalAmount) + '</strong></div>'
-        + '<div class="blog-line"><span>Repasse Blogueira Montante:</span><strong style="color:#60a5fa">' + money(montanteSummaryOf().finalAmount) + '</strong></div>'
+    + (state.type === 'multi' && contasPart && montPart
+      ? ('<div class="blog-line"><span>Subtotal Contas (' + contasPart.qtd + ' × ' + money(contasPart.valor) + '):</span><strong style="color:#34d399">' + money(contasPart.subtotal) + '</strong></div>'
+        + '<div class="blog-line"><span>Subtotal Montante (' + money(montPart.montante) + ' × ' + montPart.taxa + '%):</span><strong style="color:#60a5fa">' + money(montPart.subtotal) + '</strong></div>'
+        + '<div class="blog-line"><span>Blogueira Contas:</span><strong style="color:#34d399">' + money(contasPart.finalAmount) + '</strong></div>'
+        + '<div class="blog-line"><span>Blogueira Montante:</span><strong style="color:#60a5fa">' + money(montPart.finalAmount) + '</strong></div>'
         + '<div class="blog-line"><span>Total Blogueira:</span><strong style="color:#f472b6">' + money(s.finalAmount) + '</strong></div>')
       : '')
     + (s.discountError ? '<div class="hint" style="color:#f87171">' + s.discountError + '</div>' : '');
@@ -1173,8 +1322,32 @@ function paint() {
   }
   snapForm();
   const snap = state.formSnap || {};
-  document.getElementById('company').textContent = dados.companyName || 'Minha Empresa';
+  const companies = Array.isArray(dados.companies) ? dados.companies : [];
+  const showCompanySelect = !!dados.showCompanySelect || String((dados.me && dados.me.role) || '') === 'ADM_MASTER' || companies.length > 1;
+  const currentCompanyId = String((dados.me && dados.me.companyId) || '') || '';
+  document.getElementById('company').textContent = dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa');
+  const topPick = document.getElementById('company-pick-bar');
+  const topSelect = document.getElementById('company-pick-top');
+  if (topPick && topSelect) {
+    topPick.style.display = showCompanySelect ? 'block' : 'none';
+    topSelect.innerHTML = '<option value="">Selecione uma empresa</option>'
+      + companies.map((c) => '<option value="' + c.id + '"' + (c.id === currentCompanyId ? ' selected' : '') + '>' + (c.name || c.id) + '</option>').join('');
+    topSelect.onchange = () => switchCompany(topSelect.value);
+  }
   loadPending();
+  if (dados.needsCompany || !currentCompanyId) {
+    document.getElementById('app').innerHTML =
+      '<div class="empty"><h3>Selecione a empresa</h3>'
+      + '<p>Escolha a empresa no topo para carregar faixas, clientes e operadores.</p>'
+      + (showCompanySelect
+        ? ('<div style="margin:16px auto 0;max-width:320px;text-align:left"><label class="cap">Empresa <span class="req">*</span></label>'
+          + '<select id="company-pick">' + topSelect.innerHTML + '</select></div>')
+        : '')
+      + '</div>';
+    const mid = document.getElementById('company-pick');
+    if (mid) mid.onchange = () => switchCompany(mid.value);
+    return;
+  }
   const ranges = rangesOfGrupo();
   const rates = ratesOfGrupo();
   const ops = operatorsForType();
@@ -1189,6 +1362,12 @@ function paint() {
   const app = document.getElementById('app');
   const showContas = state.type === 'contas' || state.type === 'multi';
   const showMontante = state.type === 'montante' || state.type === 'multi';
+  const companyField = showCompanySelect
+    ? ('<div><label class="cap">Empresa <span class="req">*</span></label><select id="company-pick">'
+      + '<option value="">Selecione uma empresa</option>'
+      + companies.map((c) => '<option value="' + c.id + '"' + (c.id === currentCompanyId ? ' selected' : '') + '>' + (c.name || c.id) + '</option>').join('')
+      + '</select></div>')
+    : '';
   // Site (contas/montante): Operador + Repasse ficam DEPOIS de Anotações, ANTES do Resumo.
   const operadorSelect =
     '<select id="assign"><option value="">Sem operador designado (Livre na fila)</option>'
@@ -1235,21 +1414,23 @@ function paint() {
     + '<button type="button" data-day="ontem" class="' + (state.day === 'ontem' ? 'on ontem' : '') + '">Ontem</button>'
     + '<button type="button" data-day="hoje" class="' + (state.day === 'hoje' ? 'on hoje' : '') + '">Hoje</button>'
     + '</div></div>'
+    + companyField
     + '<div class="grid2"><div class="rel"><label class="cap">Cliente <span class="req">*</span> ' + (state.clientId ? '<span class="badge">Cadastrado</span>' : '') + '</label>'
     + '<input id="cliente" placeholder="Digite o nome do cliente..." autocomplete="off" required><div class="suggest" id="suggest"></div></div>'
     + '<div class="rel"><label class="cap">WhatsApp / Telefone</label><input id="phone" placeholder="(00) 00000-0000" autocomplete="off"><div class="suggest" id="suggest-phone"></div></div></div>'
     + ((state.type === 'contas' || state.type === 'montante')
-      ? renderPedidoBlocksHtml(campContas, campMontante)
+      ? renderPedidoBlocksHtml()
       : '')
     + (state.type === 'multi' && showContas
       ? ('<div><label class="cap">Faixa de Depósito</label><div class="groups" id="groups">'
         + ['Grupo 01','Grupo 02','Grupo 03'].map((g) => '<button type="button" data-g="' + g + '" class="' + (state.grupo === g ? 'on' : '') + '">' + g + '</button>').join('')
-        + '</div><select id="faixa"><option value="__custom__"' + (state.customRange ? ' selected' : '') + '>Outra / Digitar personalizado...</option>'
-        + ranges.map((r) => '<option value="' + r.id + '" data-valor="' + r.valor + '" data-nome="' + String(r.nome || '').replace(/"/g, '&quot;') + '"' + (!state.customRange && selectedRange && selectedRange.id === r.id ? ' selected' : '') + '>' + r.nome + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
+        + '</div><select id="faixa">'
+        + (ranges.length
+          ? ranges.map((r) => '<option value="' + r.id + '" data-valor="' + r.valor + '" data-nome="' + String(r.nome || '').replace(/"/g, '&quot;') + '"' + (selectedRange && selectedRange.id === r.id ? ' selected' : '') + '>' + r.nome + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
+          : '<option value="">Nenhuma faixa neste grupo</option>')
         + '</select>'
-        + (state.customRange ? '<input id="custom-faixa" placeholder="Nome da faixa personalizada" style="margin-top:8px">' : '')
         + '<div class="grid3" style="margin-top:12px"><div><label class="cap">Qtd Contas</label><input id="qtd" type="number" min="1" value="' + (snap.qtd || '1') + '"></div>'
-        + '<div><label class="cap">Valor por Conta (R$)</label><input id="valor" type="number" min="0" step="0.01" value="' + (snap.valor != null && snap.valor !== '' ? snap.valor : (selectedRange && !state.customRange ? selectedRange.valor : 0)) + '"></div>'
+        + '<div><label class="cap">Valor por Conta (R$)</label><input id="valor" type="number" min="0" step="0.01" value="' + (snap.valor != null && snap.valor !== '' ? snap.valor : (selectedRange ? selectedRange.valor : 0)) + '"></div>'
         + '<div><label class="cap">Desconto (%)' + (campContas != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input id="desconto" value="' + discContas + '" title="' + (campContas != null ? ('Campanha: ' + campContas + '% pelo grupo da faixa') : '') + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
         + '</div></div>')
       : '')
@@ -1260,7 +1441,10 @@ function paint() {
         + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">'
         + '<div><label class="cap">Valor Montante (R$)</label><input id="montante" type="number" min="0" step="0.01" value="' + (snap.montante || '0') + '"></div>'
         + '<div><label class="cap">Quantidade</label><input id="qtdm" type="number" min="0" value="' + (snap.qtdm || '0') + '" title="Preenchida pelo valor do montante, como na calculadora"></div>'
-        + '<div><label class="cap">Taxa</label><select id="taxa">' + rates.map((r) => '<option value="' + r.id + '" data-taxa="' + r.taxa + '" data-mult="' + (r.multiplicador || 0) + '" data-label="' + String(r.label || r.taxa).replace(/"/g, '&quot;') + '"' + (snap.taxa === r.id ? ' selected' : '') + '>' + (r.label || (r.taxa + '%')) + '</option>').join('') + '</select><div class="hint" id="aposta-hint" style="color:#fcd34d;font-weight:700;margin-top:4px"></div></div>'
+        + '<div><label class="cap">Taxa</label><select id="taxa">' + rates.map((r) => {
+          const lab = taxaOptionLabel(r);
+          return '<option value="' + r.id + '" data-taxa="' + r.taxa + '" data-mult="' + (r.multiplicador || 0) + '" data-label="' + attrEsc(lab) + '"' + (snap.taxa === r.id ? ' selected' : '') + '>' + attrEsc(lab) + '</option>';
+        }).join('') + '</select><div class="hint" id="aposta-hint" style="color:#fcd34d;font-weight:700;margin-top:4px"></div></div>'
         + '<div><label class="cap">Desconto (%)' + (campMontante != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + ' <button type="button" id="sem-desc" style="border:0;background:transparent;color:#a1a1aa;font-size:9px;font-weight:900;cursor:pointer">Sem desconto</button></label><div class="rel"><input id="desconto-m" value="' + discMontante + '" title="' + (campMontante != null ? ('Campanha: ' + campMontante + '% pelo grupo/valor do montante') : '') + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
         + '</div></div>')
       : '')
@@ -1303,6 +1487,10 @@ function paint() {
     state.day = btn.dataset.day;
     paint();
   };
+  const companyPick = document.getElementById('company-pick');
+  if (companyPick) {
+    companyPick.onchange = () => switchCompany(companyPick.value);
+  }
   document.querySelectorAll('[data-pend]').forEach((btn) => {
     btn.onclick = (ev) => {
       if (ev.target.closest('[data-del]')) return;
@@ -1339,48 +1527,52 @@ function paint() {
     state.semDesconto = false;
     paint();
   };
-  const faixa = document.getElementById('faixa');
-  if (faixa) faixa.onchange = () => {
-    if (faixa.value === '__custom__') { state.customRange = true; paint(); return; }
-    state.customRange = false;
-    const opt = faixa.selectedOptions[0];
-    const valor = document.getElementById('valor');
-    if (valor) valor.value = opt ? opt.dataset.valor : 0;
-    if (!state.descontoManual.contas) {
-      const campNow = campaignPct('contas', state.grupo, null, Number(document.getElementById('qtd')?.value) || 1);
+  function refreshMultiDerived(fieldId, el) {
+    if (fieldId === 'desconto') { state.descontoManual.contas = true; state.semDesconto = false; }
+    if (fieldId === 'desconto-m') { state.descontoManual.montante = true; state.semDesconto = false; }
+    if (fieldId === 'montante') {
+      const qtdm = document.getElementById('qtdm');
+      if (qtdm) qtdm.value = qtdFromMontanteRules(el.value);
+      if (!state.descontoManual.montante && !state.semDesconto) {
+        const campNow = campaignPct('montante', state.montanteGrupo, Number(el.value) || 0, null);
+        const desconto = document.getElementById('desconto-m') || document.getElementById('desconto');
+        if (desconto && campNow != null) desconto.value = String(campNow);
+      }
+    }
+    if (fieldId === 'qtd' && !state.descontoManual.contas && !state.semDesconto) {
+      const campNow = campaignPct('contas', state.grupo, null, Number(el.value) || 1);
       const desconto = document.getElementById('desconto');
       if (desconto && campNow != null) desconto.value = String(campNow);
     }
-    paintSummary();
-    updateApostaHint();
-  };
-  const montanteEl = document.getElementById('montante');
-  if (montanteEl) montanteEl.oninput = () => {
-    const qtdm = document.getElementById('qtdm');
-    if (qtdm) qtdm.value = qtdFromMontanteRules(montanteEl.value);
-    if (!state.descontoManual.montante && !state.semDesconto) {
-      const campNow = campaignPct('montante', state.montanteGrupo, Number(montanteEl.value) || 0, null);
-      const desconto = document.getElementById('desconto-m') || document.getElementById('desconto');
-      if (desconto && campNow != null) desconto.value = String(campNow);
-    }
-    paintSummary();
-    updateApostaHint();
-  };
-  ['qtd','valor','desconto','desconto-m','taxa','qtdm'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.oninput = () => {
-      if (id === 'desconto') { state.descontoManual.contas = true; state.semDesconto = false; }
-      if (id === 'desconto-m') { state.descontoManual.montante = true; state.semDesconto = false; }
-      if (id === 'qtd' && !state.descontoManual.contas && !state.semDesconto) {
-        const campNow = campaignPct('contas', state.grupo, null, Number(el.value) || 1);
+    if (fieldId === 'faixa') {
+      state.customRange = false;
+      const opt = el.selectedOptions && el.selectedOptions[0];
+      const valor = document.getElementById('valor');
+      if (valor) valor.value = opt ? (opt.dataset.valor || opt.getAttribute('data-valor') || 0) : 0;
+      if (!state.descontoManual.contas) {
+        const campNow = campaignPct('contas', state.grupo, null, Number(document.getElementById('qtd')?.value) || 1);
         const desconto = document.getElementById('desconto');
         if (desconto && campNow != null) desconto.value = String(campNow);
       }
-      paintSummary();
-      updateApostaHint();
+    }
+    paintSummary();
+    updateApostaHint();
+  }
+  const formEl = document.getElementById('form');
+  if (formEl) {
+    formEl.oninput = (ev) => {
+      const t = ev.target;
+      if (!t || !t.id) return;
+      if (['qtd', 'valor', 'desconto', 'desconto-m', 'montante', 'qtdm', 'taxa', 'faixa'].indexOf(t.id) < 0) return;
+      refreshMultiDerived(t.id, t);
     };
-  });
+    formEl.onchange = (ev) => {
+      const t = ev.target;
+      if (!t || !t.id) return;
+      if (['qtd', 'valor', 'desconto', 'desconto-m', 'montante', 'qtdm', 'taxa', 'faixa'].indexOf(t.id) < 0) return;
+      refreshMultiDerived(t.id, t);
+    };
+  }
   const semDesc = document.getElementById('sem-desc');
   if (semDesc) semDesc.onclick = () => {
     state.semDesconto = true;
@@ -1400,6 +1592,7 @@ function paint() {
   if (only) only.onchange = () => {
     state.onlyQueue = only.checked;
     localStorage.setItem('dfs_assign_only_queue', only.checked ? '1' : '0');
+    if (only.checked) state.forceAssignFirst = true;
     paint();
   };
   const cliente = document.getElementById('cliente');
@@ -1562,21 +1755,38 @@ function buildBody(kind) {
     promocao: promoOn && type === state.type ? !!state.promocao : false,
     blogger: blog,
     grupo: type === 'montante' ? state.montanteGrupo : state.grupo,
-    faixaDeposito: state.customRange
-      ? String(document.getElementById('custom-faixa')?.value || '').trim()
-      : (faixa && faixa.selectedOptions[0] && faixa.value !== '__custom__' ? faixa.selectedOptions[0].dataset.nome : ''),
+    faixaDeposito: (faixa && faixa.selectedOptions[0] ? faixa.selectedOptions[0].dataset.nome : '') || '',
     qtdContas: contas.qtd,
     valorPorConta: contas.valor,
     valorMontante: montante.montante,
     quantidadeMontante: montante.qtdm,
     taxa: montante.taxa,
     aposta: Math.round((montante.montante || 0) * mult * 100) / 100,
-    rollover: taxa && taxa.selectedOptions[0] ? taxa.selectedOptions[0].dataset.label : '',
+    rollover: (() => {
+      const opt = taxa && taxa.selectedOptions && taxa.selectedOptions[0];
+      if (!opt) return '';
+      const fromData = String(opt.getAttribute('data-label') || opt.dataset.label || '').trim();
+      if (fromData) return fromData;
+      return taxaOptionLabel({
+        taxa: opt.getAttribute('data-taxa') || opt.dataset.taxa,
+        multiplicador: opt.getAttribute('data-mult') || opt.dataset.mult,
+        label: opt.textContent,
+      });
+    })(),
   });
 }
 async function submitForm(ev) {
   ev.preventDefault();
   if (state.submitting) return;
+  // Lê o checkbox na hora do envio — evita gravar promoção “fantasma”.
+  const promoBox = document.getElementById('promo');
+  if (promoBox) {
+    state.promocao = !!promoBox.checked;
+    if (!state.promocao) state.blogueiraOverride = null;
+  } else {
+    state.promocao = false;
+    state.blogueiraOverride = null;
+  }
   const clientName = String(document.getElementById('cliente')?.value || '').trim();
   if (!clientName) { toast('Informe o nome do cliente.', true); return; }
   syncBlocksFromDom();
@@ -1646,6 +1856,8 @@ async function submitForm(ev) {
     }
     resetFormAfterRegister();
     paint();
+    state.noteImages = [];
+    paintImages();
   } catch (err) {
     toast(err.message || 'Não registrei o pedido.', true);
   } finally {
@@ -1653,11 +1865,40 @@ async function submitForm(ev) {
     btn.disabled = false;
   }
 }
+function rangesSig(list) {
+  return (list || []).map((r) => String(r.id || '') + ':' + String(r.valor || '') + ':' + String(r.nome || '') + ':' + String(r.grupo || r.categoria || '')).join('|');
+}
+async function switchCompany(companyId) {
+  const id = String(companyId || '').trim();
+  if (!id) return;
+  try {
+    toast('Carregando empresa…');
+    const res = await fetch('/registro/empresa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ companyId: id }),
+    });
+    const data = await res.json();
+    if (!data || data.ok === false) throw new Error((data && data.message) || 'Não troquei a empresa.');
+    state.dados = data;
+    state.clientId = '';
+    state.blocks = defaultBlocksForType(state.type);
+    paint();
+    toast('Empresa: ' + (data.companyName || 'ok'));
+  } catch (err) {
+    toast(err.message || 'Não troquei a empresa.', true);
+  }
+}
 async function load(full) {
   const res = await fetch('/registro/dados', { cache: 'no-store' });
   const data = await res.json();
+  const prevSig = rangesSig(state.dados && state.dados.ranges);
+  const nextSig = rangesSig(data && data.ranges);
+  const rangesChanged = prevSig !== nextSig;
+  const companyChanged = String((state.dados && state.dados.me && state.dados.me.companyId) || '')
+    !== String((data && data.me && data.me.companyId) || '');
   state.dados = data;
-  if (full || !document.getElementById('form')) paint();
+  if (full || !document.getElementById('form') || rangesChanged || companyChanged || data.needsCompany) paint();
   else paintAssignOnly();
 }
 async function refreshQueueSoft() {
@@ -1784,6 +2025,8 @@ load(true).then(() => {
   document.getElementById('app').innerHTML = '<div class="empty"><h3>Não abri o registro</h3><p>' + (err.message || '') + '</p></div>';
 });
 setInterval(() => { refreshQueueSoft(); }, 2500);
+setInterval(() => { load(false).catch(function () {}); }, 12000);
+window.addEventListener('focus', () => { load(false).catch(function () {}); });
 window.addEventListener('resize', () => {
   // Só recompacta layout CSS; o host manda no tamanho da janela.
 });

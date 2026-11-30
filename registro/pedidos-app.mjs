@@ -184,7 +184,8 @@ function panelRequest(apiPath, payload) {
       const chunks = [];
       response.on('data', (chunk) => chunks.push(chunk));
       response.on('end', () => {
-        const text = Buffer.concat(chunks).toString('utf8');
+        // HostGator/PHP às vezes manda BOM no JSON — sem tirar, o parse falha e a sessão “não vale”.
+        const text = Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/, '').trim();
         let json = null;
         try { json = JSON.parse(text); } catch (e) { json = {}; }
         resolve({ status: response.statusCode || 500, json });
@@ -345,7 +346,7 @@ async function operationFromOrder(session, order) {
     orderId: order.id,
     orderCode: order.orderCode || '',
     verificado: false,
-    promocao: !contas && !!order.promocao,
+    promocao: !!order.promocao, // Contas e Montante: só se o pedido veio marcado
     depositRange: '',
     createdAt: now,
     updatedAt: now,
@@ -502,6 +503,12 @@ function hasPerm(session, id) {
   if (!session) return false;
   if (session.role === 'ADM_MASTER') return true;
   return Array.isArray(session.permissions) && session.permissions.includes(id);
+}
+/** Igual ao site (canRegisterOrder): Dashboard + Registro de Pedido. */
+function canRegisterOrder(session) {
+  if (!session) return false;
+  if (session.role === 'ADM_MASTER') return true;
+  return hasPerm(session, 'dashboard') && hasPerm(session, 'dashboard_order_registration');
 }
 function canViewOrders(session) {
   return hasPerm(session, 'order_queue_view');
@@ -1348,12 +1355,18 @@ function orderCodeNow() {
   return 'PED-' + dateStr + '-' + suffix;
 }
 function rangeGroupOf(item) {
-  // Espelho de resolveDepositRangeCategory do site: categoria gravada; senão Lista no fim do nome.
+  // Espelho da aba Faixas de Depósito: categoria gravada; senão Grupo/Lista/resto no fim do nome.
   const raw = String((item && (item.categoria || item.grupo || item.group)) || '').replace(/\s+/g, ' ').trim();
   const explicit = normalizeCategoryLabel(raw);
   if (explicit) return explicit;
-  const fromLista = String((item && item.nome) || '').trim().match(/\s+(lista\s*\d+)\s*$/i);
+  const nome = String((item && item.nome) || '').trim();
+  const fromLista = nome.match(/\s+((?:lista|grupo)\s*\d+)\s*$/i);
   if (fromLista) return normalizeCategoryLabel(fromLista[1]);
+  const afterRange = nome.match(/^\d+(?:[.,]\d+)?(?:\s*a\s*\d+(?:[.,]\d+)?)?\s+(.+)$/i);
+  if (afterRange) {
+    const rest = String(afterRange[1] || '').replace(/\s+/g, ' ').trim();
+    if (rest) return normalizeCategoryLabel(rest);
+  }
   return '';
 }
 function montanteGroupOf(item) {
@@ -1413,9 +1426,106 @@ function parseBudgetDefaults(data, fallbackIds) {
     templateBodies: bodies,
   };
 }
+async function listSessionCompanies(session) {
+  const token = session.token;
+  const role = String(session.role || '');
+  if (role === 'ADM_MASTER') {
+    const res = await panelRequest('query', { collection: 'companies', limit: 0, dfs_token: token });
+    return rowsOf(res)
+      .filter((item) => String(item.status || 'active') === 'active')
+      .map((item) => ({
+        id: String(item.id || ''),
+        name: String(item.name || item.nome || item.id || 'Empresa'),
+      }))
+      .filter((item) => item.id)
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+  }
+  const map = new Map();
+  const links = Array.isArray(session.companyLinks) ? session.companyLinks : [];
+  links.forEach((link) => {
+    if (!link || !link.companyId) return;
+    if (link.status && String(link.status) !== 'active') return;
+    const id = String(link.companyId);
+    if (!id || map.has(id)) return;
+    map.set(id, {
+      id,
+      name: String(link.companyName || link.name || id),
+    });
+  });
+  const currentId = String(session.companyId || '').trim();
+  if (currentId && !map.has(currentId)) {
+    map.set(currentId, {
+      id: currentId,
+      name: String(session.companyName || currentId),
+    });
+  }
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+async function setSessionCompany(session, companyId) {
+  const id = String(companyId || '').trim();
+  if (!id) throw new Error('Selecione uma empresa.');
+  if (String(session.role || '') !== 'ADM_MASTER') {
+    throw new Error('Só o ADM geral pode trocar a empresa.');
+  }
+  const lockedToCompany = !!companySlug(String(session.companySlug || readSite().companySlug || readSite().link || ''));
+  if (lockedToCompany) {
+    throw new Error('Este Registro entrou pelo link da empresa — a empresa fica fixa.');
+  }
+  const companies = await listSessionCompanies(session);
+  const hit = companies.find((item) => item.id === id);
+  if (!hit) throw new Error('Empresa não encontrada para esta conta.');
+  writeSession({
+    ...session,
+    companyId: hit.id,
+    companyName: hit.name,
+  });
+  return readSession();
+}
 async function loadRegistroDados(session) {
-  const companyId = String(session.companyId || '').trim();
-  if (!companyId) throw new Error('Entre na empresa para registrar pedidos.');
+  const companies = await listSessionCompanies(session).catch(() => []);
+  let companyId = String(session.companyId || '').trim();
+  if (!companyId && companies.length === 1) {
+    writeSession({
+      ...session,
+      companyId: companies[0].id,
+      companyName: companies[0].name,
+    });
+    session = readSession();
+    companyId = String(session.companyId || '').trim();
+  }
+  // Só ADM geral (login sem slug de empresa) escolhe empresa. Login da empresa fica travado.
+  const lockedToCompany = !!companySlug(String(session.companySlug || readSite().companySlug || readSite().link || ''));
+  const showCompanySelect = String(session.role || '') === 'ADM_MASTER' && !lockedToCompany;
+  if (!companyId) {
+    const catalogEmpty = loadBudgetTemplatesFile();
+    return {
+      ok: true,
+      needsCompany: true,
+      showCompanySelect,
+      canRegister: canRegisterOrder(session),
+      companies,
+      me: {
+        id: session.userId || '',
+        name: session.name || '',
+        role: session.role || '',
+        companyId: '',
+        companyName: '',
+        permissions: Array.isArray(session.permissions) ? session.permissions : [],
+      },
+      companyName: '',
+      ranges: [],
+      rates: [],
+      rules: [],
+      campaigns: [],
+      operators: [],
+      clients: [],
+      pix: [],
+      budgetDefaults: parseBudgetDefaults(null, catalogEmpty.defaults || {}),
+      budgetTemplates: catalogEmpty.templates || [],
+      budgetDefaultIds: catalogEmpty.defaults || {},
+      queue: { contas: [], montante: [] },
+    };
+  }
   const filters = [{ field: 'companyId', op: '==', value: companyId }];
   const token = session.token;
   const catalog = loadBudgetTemplatesFile();
@@ -1443,13 +1553,14 @@ async function loadRegistroDados(session) {
     const multLabel = multiplicador.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     const taxaLabel = taxa.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
     const obs = String(item.observacao || '').trim();
+    // Sempre monta "1,5 x 15%" pelo multiplicador — label antigo no banco às vezes vinha só "15%".
     const base = multiplicador > 0 ? (multLabel + ' x ' + taxaLabel + '%') : (taxaLabel + '%');
     return {
       id: item.id,
       taxa,
       multiplicador,
       observacao: obs,
-      label: item.label || (obs ? (base + ' · ' + obs) : base),
+      label: obs ? (base + ' · ' + obs) : base,
       grupo: montanteGroupOf(item),
       order: item.order,
     };
@@ -1505,6 +1616,10 @@ async function loadRegistroDados(session) {
   const budgetDefaults = parseBudgetDefaults(budgetRaw, catalog.defaults || {});
   return {
     ok: true,
+    needsCompany: false,
+    showCompanySelect,
+    canRegister: canRegisterOrder(session),
+    companies,
     me: {
       id: session.userId || '',
       name: session.name || '',
@@ -1625,15 +1740,34 @@ function campaignDiscountPercent(campaigns, module, grupo, montanteValue, qtd) {
   return pickPercentByThreshold(scoped, montanteValue);
 }
 function qtdFromMontante(value, rules, grupo) {
-  const num = Number(value) || 0;
+  const num = Number(String(value != null ? value : '').replace(',', '.')) || 0;
   if (!(num > 0)) return 0;
-  const pool = (rules || []).filter((rule) => !grupo || String(rule.grupo || '').toLowerCase() === String(grupo).toLowerCase());
-  const list = pool.length ? pool : (rules || []);
-  let best = null;
-  list.forEach((rule) => {
-    if (num >= Number(rule.montante || 0)) best = rule;
-  });
-  return best ? Number(best.qtdContas) || 0 : 0;
+  const target = String(grupo || 'Grupo 01');
+  const all = Array.isArray(rules) ? rules : [];
+  let list = all.filter((rule) => String(rule.grupo || 'Grupo 01') === target);
+  if (!list.length && target !== 'Grupo 01') {
+    list = all.filter((rule) => String(rule.grupo || 'Grupo 01') === 'Grupo 01');
+  }
+  if (!list.length) list = all;
+  const sorted = list.slice().sort((a, b) => (Number(a.montante) || 0) - (Number(b.montante) || 0));
+  let matched = null;
+  for (let i = 0; i < sorted.length; i++) {
+    if (num + 1e-9 >= (Number(sorted[i].montante) || 0)) matched = sorted[i];
+    else break;
+  }
+  if (!matched) return 0;
+  const last = sorted[sorted.length - 1];
+  if (num <= (Number(last.montante) || 0) + 1e-9) {
+    return Math.max(0, Math.floor(Number(matched.qtdContas) || 0));
+  }
+  if (sorted.length < 2) return Math.max(0, Math.floor(Number(last.qtdContas) || 0));
+  const prev = sorted[sorted.length - 2];
+  const deltaM = (Number(last.montante) || 0) - (Number(prev.montante) || 0);
+  const deltaQ = (Number(last.qtdContas) || 0) - (Number(prev.qtdContas) || 0);
+  if (!(deltaM > 0)) return Math.max(0, Math.floor(Number(last.qtdContas) || 0));
+  const extraSteps = Math.floor((num - (Number(last.montante) || 0)) / deltaM);
+  const qStep = deltaQ === 0 ? 1 : deltaQ;
+  return Math.max(0, Math.floor((Number(last.qtdContas) || 0) + extraSteps * qStep));
 }
 /** Igual ao site (OrderService + skipActiveOperatorTurn): se o designado é o 1 da fila, passa a vez. */
 async function skipDesignatedOperatorTurn(session, order) {
@@ -1671,6 +1805,9 @@ async function skipDesignatedOperatorTurn(session, order) {
 }
 
 async function createRegisteredOrder(session, body) {
+  if (!canRegisterOrder(session)) {
+    throw new Error('Sem permissão para registrar pedidos. Fale com o administrador e peça permissão.');
+  }
   const companyId = String(session.companyId || '').trim();
   if (!companyId) throw new Error('Entre na empresa para registrar o pedido.');
   const type = body.type === 'montante' ? 'montante' : 'contas';
@@ -1883,6 +2020,21 @@ const server = http.createServer((req, res) => {
     loadRegistroDados(session)
       .then((data) => sendJson(res, 200, data))
       .catch((err) => sendJson(res, 200, { ok: false, message: err.message || 'Não li os dados do registro.' }));
+    return;
+  }
+  if (url === '/registro/empresa' && req.method === 'POST') {
+    const session = readSession();
+    if (!session || !session.token) {
+      sendJson(res, 200, { ok: false, message: 'Entre na empresa para registrar pedidos.' });
+      return;
+    }
+    readBody(req).then(async (body) => {
+      const next = await setSessionCompany(session, body && body.companyId);
+      const data = await loadRegistroDados(next);
+      return data;
+    })
+      .then((data) => sendJson(res, 200, data))
+      .catch((err) => sendJson(res, 200, { ok: false, message: err.message || 'Não troquei a empresa.' }));
     return;
   }
   if (url === '/registro/criar' && req.method === 'POST') {
@@ -2130,7 +2282,13 @@ const server = http.createServer((req, res) => {
       if (!token) { sendJson(res, 400, { ok: false, message: 'A sessão do painel não veio.' }); return; }
       try {
         const session = await adoptPanelToken(token);
-        sendJson(res, 200, { ok: true, name: session.name || '', companyId: session.companyId || '', companyName: session.companyName || '' });
+        sendJson(res, 200, {
+          ok: true,
+          name: session.name || '',
+          role: session.role || '',
+          companyId: session.companyId || '',
+          companyName: session.companyName || '',
+        });
       } catch (err) {
         sendJson(res, 401, { ok: false, message: err.message || 'A sessão do painel não valeu.' });
       }
