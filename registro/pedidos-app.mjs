@@ -1769,7 +1769,7 @@ function qtdFromMontante(value, rules, grupo) {
   const qStep = deltaQ === 0 ? 1 : deltaQ;
   return Math.max(0, Math.floor((Number(last.qtdContas) || 0) + extraSteps * qStep));
 }
-/** Igual ao site (OrderService + skipActiveOperatorTurn): se o designado é o 1 da fila, passa a vez. */
+/** Igual ao site: designar qualquer ativo da fila manda essa pessoa para o fim dos ativos. */
 async function skipDesignatedOperatorTurn(session, order) {
   const operatorId = String((order && order.assignedOperatorId) || '').trim();
   if (!operatorId) return;
@@ -1781,7 +1781,6 @@ async function skipDesignatedOperatorTurn(session, order) {
     const positioned = assignQueuePositions(ops);
     const mine = positioned.find((op) => String(op.userId) === operatorId);
     if (!mine || mine.active === false) return;
-    if (Number(mine.position) !== 1) return;
     const activeCount = positioned.filter((op) => op.active !== false).length;
     if (activeCount < 2) return;
     const nowIso = new Date().toISOString();
