@@ -918,9 +918,13 @@ async function refresh() {
       panel.classList.add('flash');
       setTimeout(() => panel.classList.remove('flash'), 450);
     }
-    document.getElementById('status').textContent = data && data.ok ? 'Sincronizando Fila' : ((data && data.message) || 'Sem sessão');
+    if (data && data.ok && data.offline) {
+      document.getElementById('status').textContent = 'Fila desatualizada (cache local) — reconecte ao site';
+    } else {
+      document.getElementById('status').textContent = data && data.ok ? 'Sincronizando Fila' : ((data && data.message) || 'Sem sessão');
+    }
   } catch (e) {
-    document.getElementById('status').textContent = 'Sem conexão';
+    document.getElementById('status').textContent = 'Sem conexão com a fila (porta 8767)';
   }
 }
 async function run(action) {
