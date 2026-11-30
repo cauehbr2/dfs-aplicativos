@@ -65,7 +65,7 @@
         ]
     },
     "registro": {
-        "version": "1.0.63",
+        "version": "1.0.64",
         "remover": false,
         "files": [
             "app-versao.txt",

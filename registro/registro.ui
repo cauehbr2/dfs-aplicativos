@@ -91,7 +91,8 @@
   .imgs img { width:100%; height:100%; object-fit:cover; display:block; }
   .imgs .shot button { position:absolute; top:2px; right:2px; width:20px; height:20px; border:0; border-radius:6px; background:rgba(0,0,0,.7); color:#fff; cursor:pointer; font-size:12px; }
   .hint { font-size:10px; color:#71717a; margin-top:2px; }
-  .notes-wrap .hint { display:none; }
+  .notes-wrap > .hint { display:none; }
+  .pedido-card .notes-wrap .hint { display:block; }
   .summary { background:rgba(24,24,27,.9); border:1px solid var(--line); border-radius:16px; padding:10px; display:grid; gap:8px; flex-shrink:0; }
   .summary .top { display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .summary .top span { font-size:11px; color:#a1a1aa; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
@@ -211,6 +212,8 @@ function emptyContasBlock() {
     desconto: '',
     descontoManual: false,
     link: '',
+    notes: '',
+    noteImages: [],
   };
 }
 function emptyMontanteBlock() {
@@ -223,6 +226,8 @@ function emptyMontanteBlock() {
     desconto: '',
     descontoManual: false,
     link: '',
+    notes: '',
+    noteImages: [],
   };
 }
 function defaultBlocksForType(type) {
@@ -241,6 +246,7 @@ const state = {
   houseLinks: [''],
   blocks: defaultBlocksForType('contas'),
   noteImages: [],
+  activeNoteBlockId: '',
   pendingId: null,
   pendingDrafts: [],
   customRange: false,
@@ -611,6 +617,8 @@ function syncBlocksFromDom() {
         desconto: card.querySelector('[data-f="desconto"]')?.value || '0',
         descontoManual: !!prev.descontoManual,
         link: card.querySelector('[data-f="link"]')?.value || '',
+        notes: card.querySelector('[data-f="notes"]')?.value || '',
+        noteImages: Array.isArray(prev.noteImages) ? prev.noteImages.slice(0, 4) : [],
       };
     }
     const faixa = card.querySelector('[data-f="faixa"]');
@@ -626,12 +634,27 @@ function syncBlocksFromDom() {
       desconto: card.querySelector('[data-f="desconto"]')?.value || '0',
       descontoManual: !!prev.descontoManual,
       link: card.querySelector('[data-f="link"]')?.value || '',
+      notes: card.querySelector('[data-f="notes"]')?.value || '',
+      noteImages: Array.isArray(prev.noteImages) ? prev.noteImages.slice(0, 4) : [],
     };
   });
   // Mantém blocos que já estão na memória e ainda não estão no DOM (ex.: acabou de adicionar).
   const ids = new Set(fromDom.map((b) => b.id));
   const extras = (state.blocks || []).filter((b) => b && b.id && !ids.has(b.id));
   state.blocks = fromDom.concat(extras);
+}
+function renderBlockNotesHtml(block) {
+  const imgs = Array.isArray(block.noteImages) ? block.noteImages : [];
+  return '<div class="notes-wrap" style="margin-top:4px">'
+    + '<label class="cap">Anotações / Observações</label>'
+    + '<textarea data-f="notes" rows="2" placeholder="Só deste pedido… Ctrl+V cola um print aqui">' + attrEsc(block.notes || '') + '</textarea>'
+    + '<div class="imgs" data-imgs="' + attrEsc(block.id) + '">'
+    + imgs.map((src, i) =>
+      '<div class="shot"><img src="' + src + '" alt=""><button type="button" data-rm-img="' + i + '" data-block-img="' + attrEsc(block.id) + '">×</button></div>'
+    ).join('')
+    + '</div>'
+    + '<div class="hint" style="display:block;margin-top:4px">Ctrl+V cola um print neste pedido. Até 4 imagens.</div>'
+    + '</div>';
 }
 function blockContasMoney(block) {
   const qtd = Number(block.qtd) || 1;
@@ -727,6 +750,7 @@ function renderContasCard(block, index) {
     + '<div><label class="cap">Desconto (%)' + (campContas != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input data-f="desconto" value="' + attrEsc(disc) + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
     + '</div></div>'
     + '<div><label class="cap">Link da Casa</label><input data-f="link" placeholder="https://..." value="' + attrEsc(block.link) + '"></div>'
+    + renderBlockNotesHtml(block)
     + '</div>';
 }
 function renderMontanteCard(block, index) {
@@ -760,6 +784,7 @@ function renderMontanteCard(block, index) {
     + '<div><label class="cap">Desconto (%)' + (campMontante != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input data-f="desconto" value="' + attrEsc(disc) + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
     + '</div>'
     + '<div><label class="cap">Link da Casa</label><input data-f="link" placeholder="https://..." value="' + attrEsc(block.link) + '"></div>'
+    + renderBlockNotesHtml(block)
     + '</div>';
 }
 function blockLooksLikeMontante(b) {
@@ -814,6 +839,10 @@ function addPedidoBlock() {
 function bindPedidoBlocks() {
   const root = document.getElementById('pedido-blocks');
   if (!root) return;
+  root.addEventListener('focusin', (ev) => {
+    const card = ev.target && ev.target.closest ? ev.target.closest('.pedido-card[data-block]') : null;
+    if (card) state.activeNoteBlockId = card.getAttribute('data-block') || '';
+  });
   // Um handler no root (delegation) — evita clique morto no + Adicionar.
   root.onclick = (ev) => {
     const addBtn = ev.target && ev.target.closest && ev.target.closest('[data-add-pedido="1"], #add-pedido, button.add-pedido');
@@ -1304,18 +1333,46 @@ function paintHouseLinks() {
     };
   });
 }
+function paintBlockImages(blockId) {
+  const block = (state.blocks || []).find((b) => b.id === blockId);
+  let box = null;
+  document.querySelectorAll('.imgs[data-imgs]').forEach((el) => {
+    if (el.getAttribute('data-imgs') === blockId) box = el;
+  });
+  if (!box) return;
+  const imgs = block && Array.isArray(block.noteImages) ? block.noteImages : [];
+  box.innerHTML = imgs.map((src, i) =>
+    '<div class="shot"><img src="' + src + '" alt=""><button type="button" data-rm-img="' + i + '" data-block-img="' + attrEsc(blockId) + '">×</button></div>'
+  ).join('');
+  box.querySelectorAll('[data-block-img]').forEach((btn) => {
+    btn.onclick = () => {
+      const id = btn.getAttribute('data-block-img');
+      const idx = Number(btn.getAttribute('data-rm-img'));
+      const b = (state.blocks || []).find((x) => x.id === id);
+      if (!b || !Array.isArray(b.noteImages)) return;
+      b.noteImages.splice(idx, 1);
+      paintBlockImages(id);
+    };
+  });
+}
 function paintImages() {
   const box = document.getElementById('imgs');
-  if (!box) return;
-  if (!state.noteImages.length) { box.innerHTML = ''; return; }
-  box.innerHTML = state.noteImages.map((src, i) =>
-    '<div class="shot"><img src="' + src + '" alt=""><button type="button" data-rm-img="' + i + '">×</button></div>'
-  ).join('');
-  box.querySelectorAll('[data-rm-img]').forEach((btn) => {
-    btn.onclick = () => {
-      state.noteImages.splice(Number(btn.dataset.rmImg), 1);
-      paintImages();
-    };
+  if (box) {
+    if (!state.noteImages.length) box.innerHTML = '';
+    else {
+      box.innerHTML = state.noteImages.map((src, i) =>
+        '<div class="shot"><img src="' + src + '" alt=""><button type="button" data-rm-img="' + i + '">×</button></div>'
+      ).join('');
+      box.querySelectorAll('[data-rm-img]').forEach((btn) => {
+        btn.onclick = () => {
+          state.noteImages.splice(Number(btn.dataset.rmImg), 1);
+          paintImages();
+        };
+      });
+    }
+  }
+  (state.blocks || []).forEach((b) => {
+    if (b && b.id) paintBlockImages(b.id);
   });
 }
 function paint() {
@@ -1469,9 +1526,11 @@ function paintInner() {
         + '<div class="link-row" style="margin-top:6px"><input id="link0" placeholder="https://..."><button type="button" class="plus" id="add-link" title="Adicionar outro link">+</button></div>'
         + '<div class="extra-links" id="extra-links" style="display:none"></div></div>')
       : '')
-    + '<div class="notes-wrap"><label class="cap">Anotações / Observações</label>'
-    + '<textarea id="notes" rows="2" placeholder="Instruções específicas para a operação... Ctrl+V cola uma imagem"></textarea>'
-    + '<div class="imgs" id="imgs"></div><div class="hint">Ctrl+V cola um print. Até 4 imagens.</div></div>'
+    + (state.type === 'multi'
+      ? ('<div class="notes-wrap"><label class="cap">Anotações / Observações</label>'
+        + '<textarea id="notes" rows="2" placeholder="Instruções específicas para a operação... Ctrl+V cola uma imagem"></textarea>'
+        + '<div class="imgs" id="imgs"></div><div class="hint">Ctrl+V cola um print. Até 4 imagens.</div></div>')
+      : '')
     + ((state.type === 'contas' || state.type === 'montante') ? operadorERepasseBlock : '')
     + '</div>'
     + '<div class="summary" id="summary"></div>'
@@ -1599,7 +1658,10 @@ function paintInner() {
   // Restaura campos que não entram no HTML inicial.
   if (snap.cliente) document.getElementById('cliente').value = snap.cliente;
   if (snap.phone) document.getElementById('phone').value = snap.phone;
-  if (snap.notes) document.getElementById('notes').value = snap.notes;
+  if (snap.notes) {
+    const notesEl = document.getElementById('notes');
+    if (notesEl) notesEl.value = snap.notes;
+  }
   if (snap.assign) { const a = document.getElementById('assign'); if (a) a.value = snap.assign; }
   if (snap.customFaixa) { const c = document.getElementById('custom-faixa'); if (c) c.value = snap.customFaixa; }
   updateApostaHint();
@@ -1699,7 +1761,7 @@ function sharedClientFields() {
     clientName: String(document.getElementById('cliente').value || '').trim(),
     phone: String(document.getElementById('phone').value || '').trim(),
     priority: 'Normal',
-    notes: String(document.getElementById('notes').value || '').trim(),
+    notes: String(document.getElementById('notes')?.value || '').trim(),
     noteImages: state.noteImages.slice(0, 4),
     assignedOperatorId: assign ? assign.value : '',
     assignedOperatorName: op ? op.name : '',
@@ -1713,8 +1775,11 @@ function buildBodyFromContasBlock(block, money, index, total) {
     : (selected ? selected.nome : '');
   const promoOn = !!state.promocao;
   const shareBlog = promoOn && total > 0 ? (blogueiraValor() * (money.finalAmount / total)) : money.finalAmount;
+  const imgs = Array.isArray(block.noteImages) ? block.noteImages.filter((src) => typeof src === 'string' && src.indexOf('data:image/') === 0).slice(0, 4) : [];
   return Object.assign(sharedClientFields(), {
     type: 'contas',
+    notes: String(block.notes || '').trim(),
+    noteImages: imgs,
     links: String(block.link || '').trim(),
     discountPercentage: money.discountPercent,
     promocao: promoOn && index === 0,
@@ -1733,8 +1798,11 @@ function buildBodyFromContasBlock(block, money, index, total) {
 function buildBodyFromMontanteBlock(block, money, index, total) {
   const promoOn = !!state.promocao;
   const shareBlog = promoOn && total > 0 ? (blogueiraValor() * (money.finalAmount / total)) : money.finalAmount;
+  const imgs = Array.isArray(block.noteImages) ? block.noteImages.filter((src) => typeof src === 'string' && src.indexOf('data:image/') === 0).slice(0, 4) : [];
   return Object.assign(sharedClientFields(), {
     type: 'montante',
+    notes: String(block.notes || '').trim(),
+    noteImages: imgs,
     links: String(block.link || '').trim(),
     discountPercentage: money.discountPercent,
     promocao: promoOn && index === 0,
@@ -1972,10 +2040,30 @@ document.addEventListener('paste', async (event) => {
   }
   if (imageFile) {
     event.preventDefault();
-    if (state.noteImages.length >= 4) { toast('Máximo de 4 imagens.', true); return; }
     try {
       const raw = await fileToDataUrl(imageFile);
       const url = await compressImageDataUrl(raw, 1200, 0.72);
+      // Contas/Montante com vários pedidos: print vai só no pedido focado.
+      if (state.type === 'contas' || state.type === 'montante') {
+        syncBlocksFromDom();
+        let block = (state.blocks || []).find((b) => b.id === state.activeNoteBlockId);
+        if (!block) {
+          const card = document.activeElement && document.activeElement.closest
+            ? document.activeElement.closest('.pedido-card[data-block]')
+            : null;
+          const id = card ? card.getAttribute('data-block') : '';
+          block = (state.blocks || []).find((b) => b.id === id) || (state.blocks || [])[0];
+        }
+        if (!block) { toast('Abra um pedido para colar o print.', true); return; }
+        if (!Array.isArray(block.noteImages)) block.noteImages = [];
+        if (block.noteImages.length >= 4) { toast('Máximo de 4 imagens neste pedido.', true); return; }
+        block.noteImages.push(url);
+        state.activeNoteBlockId = block.id;
+        paintBlockImages(block.id);
+        toast('Print colado no Pedido.');
+        return;
+      }
+      if (state.noteImages.length >= 4) { toast('Máximo de 4 imagens.', true); return; }
       state.noteImages.push(url);
       paintImages();
       toast('Imagem colada nas anotações.');
