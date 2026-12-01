@@ -2528,5 +2528,14 @@ function fetchOrderImages(session, orderIds, orderCodes) {
 }
 
 const listenPort = Number(process.env.DFS_PORT || 8767) || 8767;
+server.on('error', (err) => {
+  console.error('[pedidos] servidor:', err && err.message ? err.message : err);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[pedidos] uncaughtException:', err && err.stack ? err.stack : err);
+});
+process.on('unhandledRejection', (err) => {
+  console.error('[pedidos] unhandledRejection:', err && err.stack ? err.stack : err);
+});
 server.listen(listenPort, '127.0.0.1');
 console.log('[pedidos] http://127.0.0.1:' + listenPort);

@@ -307,8 +307,20 @@ function toast(msg, err) {
 function postHost(msg) {
   if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg);
 }
+function localFetchError(err) {
+  const msg = String((err && err.message) || err || '');
+  if (/failed to fetch|networkerror|load failed|fetch.*abort/i.test(msg)) {
+    return 'O serviço local do Registro parou. Espere 3 segundos e tente de novo — ou feche e abra o app.';
+  }
+  return msg || 'Não registrei o pedido.';
+}
 async function postJson(url, body) {
-  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  let res;
+  try {
+    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  } catch (err) {
+    throw new Error(localFetchError(err));
+  }
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; }
