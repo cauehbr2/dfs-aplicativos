@@ -1,4 +1,5 @@
-﻿- Registro **1.0.68**: corrige pedidos-app UTF-16 da 1.0.67; designar qualquer ativo -> fim (igual site/1.0.65).
+- Registro **1.0.69**: orçamento da Calculadora acompanha a empresa selecionada no Registro (igual ao site).
+- Registro **1.0.68**: corrige pedidos-app UTF-16 da 1.0.67; designar qualquer ativo -> fim (igual site/1.0.65).
 - Registro **1.0.67**: retira a 1.0.66; volta a designar qualquer ativo para o fim (conteudo 1.0.65).
 - Registro **1.0.66**: ao designar, so o 1o da fila vai ao fim; ADM manda qualquer um na Gestao.
 - Registro **1.0.65**: designar qualquer ativo da fila manda para o fim (igual ao site).

@@ -230,6 +230,9 @@ function emptyMontanteBlock() {
     noteImages: [],
   };
 }
+function isFaixaOrderType(type) {
+  return type === 'contas' || type === 'media';
+}
 function defaultBlocksForType(type) {
   if (type === 'montante') return [emptyMontanteBlock()];
   return [emptyContasBlock()];
@@ -271,7 +274,7 @@ function resetFormAfterRegister() {
   state.clientId = '';
   state.pendingId = null;
   state.houseLinks = [''];
-  state.blocks = defaultBlocksForType(state.type === 'montante' ? 'montante' : 'contas');
+  state.blocks = defaultBlocksForType(state.type === 'montante' ? 'montante' : (state.type === 'media' ? 'media' : 'contas'));
   state.noteImages = [];
   state.customRange = false;
   state.promocao = false;
@@ -332,6 +335,7 @@ function savePendingList(list) {
 function pendingLabel(type) {
   if (type === 'montante') return 'Montante';
   if (type === 'multi') return 'Mult';
+  if (type === 'media') return 'Média';
   return 'Contas';
 }
 function hrefLink(link) {
@@ -355,15 +359,59 @@ function dfsRangeCategoryOf(item) {
   }
   return 'Grupo 01';
 }
+function rangesForOrderModule(all) {
+  const list = all || [];
+  if (state.type === 'media') {
+    return list.filter((item) => {
+      const m = String(item.module || item.modulo || 'contas').toLowerCase();
+      return m === 'media' || m === 'média' || m === 'media';
+    });
+  }
+  return list.filter((item) => {
+    const m = String(item.module || item.modulo || 'contas').toLowerCase();
+    return !m || m === 'contas' || m === 'conta';
+  });
+}
+function groupsOfKind(kind) {
+  const bag = state.dados && state.dados.groups;
+  const list = bag && bag[kind];
+  if (Array.isArray(list) && list.length) return list;
+  if (kind === 'montante') return ['Grupo 01', 'Grupo 02'];
+  return ['Grupo 01', 'Grupo 02', 'Grupo 03'];
+}
+function sumRangeDeposit(qty, start, end) {
+  const num = (v) => {
+    if (v == null || v === '') return null;
+    const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  };
+  const a = num(start);
+  const b = num(end);
+  if (a == null && b == null) return null;
+  const count = Math.max(0, Math.floor(Number(qty) || 0));
+  if (count === 0) return 0;
+  if (a == null) return count * b;
+  if (b == null || a === b) return count * a;
+  const step = a <= b ? 1 : -1;
+  const seq = [];
+  let cursor = a;
+  while (seq.length < 10000 && (step > 0 ? cursor <= b + 1e-9 : cursor >= b - 1e-9)) {
+    seq.push(Math.round(cursor * 100) / 100);
+    cursor += step;
+  }
+  if (!seq.length) seq.push(a);
+  let total = 0;
+  for (let i = 0; i < count; i += 1) total += seq[i % seq.length];
+  return Math.round(total * 100) / 100;
+}
 function rangesOfGrupo() {
-  const all = (state.dados && state.dados.ranges) || [];
+  const all = rangesForOrderModule((state.dados && state.dados.ranges) || []);
   return all.filter((item) => sameDepositGroup(dfsRangeCategoryOf(item), state.grupo));
 }
 function ratesOfGrupo() {
   const all = (state.dados && state.dados.rates) || [];
-  const g = state.montanteGrupo;
-  const hit = all.filter((item) => String(item.grupo || 'Grupo 01') === g);
-  return hit.length ? hit : all.filter((item) => String(item.grupo || '') === 'Grupo 01' || !item.grupo);
+  const g = state.montanteGrupo || 'Grupo 01';
+  return all.filter((item) => sameDepositGroup(item.grupo || item.categoria, g));
 }
 /** Espelho de src/utils/campaignDiscount.ts + useActiveCampaign (site 1.4.24). */
 function normalizeCategoryLabel(raw) {
@@ -392,6 +440,7 @@ function isAllGroupsLabel(group) {
 function ruleIsModule(rule, moduleKey) {
   const raw = String((rule && (rule.module || rule.tipo)) || '').trim().toLowerCase();
   if (moduleKey === 'Contas') return raw === 'contas';
+  if (moduleKey === 'Media') return raw === 'media' || raw === 'média';
   return raw === 'montantes' || raw === 'montante';
 }
 function hasMontanteThreshold(montante) {
@@ -408,15 +457,16 @@ function ruleMatchesMontanteValue(rule, value) {
 }
 function campaignHasModuleDiscounts(campaign, module) {
   if (!campaign) return false;
-  const moduleKey = module === 'contas' ? 'Contas' : 'Montantes';
+  const moduleKey = module === 'contas' ? 'Contas' : module === 'media' ? 'Media' : 'Montantes';
   if ((campaign.groupDiscounts || []).some((r) => ruleIsModule(r, moduleKey))) return true;
-  return module === 'contas'
-    ? (Number(campaign.discountContas) || 0) > 0
-    : (Number(campaign.discountMontantes) || 0) > 0;
+  if (module === 'contas') return (Number(campaign.discountContas) || 0) > 0;
+  if (module === 'media') return (Number(campaign.discountMedia) || 0) > 0;
+  return (Number(campaign.discountMontantes) || 0) > 0;
 }
 function campaignAppliesToModule(campaign, module) {
   if (campaignHasModuleDiscounts(campaign, module)) return true;
   if (campaign.category === 'Contas') return module === 'contas';
+  if (campaign.category === 'Media') return module === 'media';
   if (campaign.category === 'Montantes' || campaign.category === 'Montante') return module === 'montante';
   return true;
 }
@@ -468,11 +518,13 @@ function pickPercentByThreshold(scoped, value) {
 }
 function resolveCampaignDiscountPercent(campaign, module, groupLabel, montanteValue, quantidade) {
   if (!campaign) return 0;
-  const moduleKey = module === 'contas' ? 'Contas' : 'Montantes';
+  const moduleKey = module === 'contas' ? 'Contas' : module === 'media' ? 'Media' : 'Montantes';
   const rules = (campaign.groupDiscounts || []).filter((r) => ruleIsModule(r, moduleKey));
   if (!rules.length) {
     return module === 'contas'
       ? Number(campaign.discountContas) || 0
+      : module === 'media'
+      ? Number(campaign.discountMedia) || 0
       : Number(campaign.discountMontantes) || 0;
   }
   const scoped = rulesForGroup(rules, groupLabel);
@@ -522,6 +574,7 @@ function discountFieldValue(module, camp) {
 function queueSectorsForType() {
   const queue = (state.dados && state.dados.queue) || { contas: [], montante: [] };
   if (state.type === 'montante') return [queue.montante || []];
+  if (state.type === 'media') return [queue.media || queue.contas || []];
   if (state.type === 'multi') return [queue.contas || [], queue.montante || []];
   return [queue.contas || []];
 }
@@ -546,6 +599,7 @@ function allEligibleOperators() {
   return ops.filter((op) => {
     const perms = op.permissions || [];
     if (state.type === 'montante') return perms.includes('montante') || perms.includes('dashboard') || op.role === 'ATENDENTE';
+    if (state.type === 'media') return perms.includes('media') || perms.includes('contas') || perms.includes('dashboard') || op.role === 'ATENDENTE';
     if (state.type === 'multi') return perms.includes('contas') || perms.includes('montante') || perms.includes('dashboard') || op.role === 'ATENDENTE';
     return perms.includes('contas') || perms.includes('dashboard') || op.role === 'ATENDENTE';
   });
@@ -564,7 +618,7 @@ function operatorsForType() {
     });
 }
 function queueLabel() {
-  const sectorName = state.type === 'montante' ? 'Montante' : state.type === 'multi' ? 'Contas+Montante' : 'Contas';
+  const sectorName = state.type === 'montante' ? 'Montante' : state.type === 'multi' ? 'Contas+Montante' : state.type === 'media' ? 'Média' : 'Contas';
   const all = allEligibleOperators().length;
   const posMap = queueOperatorPosMap();
   const inQueue = allEligibleOperators().filter((op) => posMap.has(String(op.id))).length;
@@ -661,7 +715,9 @@ function blockContasMoney(block) {
   const valor = Number(block.valor) || 0;
   const discountObj = parseDiscountInput(block.desconto);
   const percent = discountObj.error ? 0 : discountObj.num;
-  const subtotal = Math.round(qtd * valor * 100) / 100;
+  const ranged = (state.dados && state.dados.ranges || []).find((r) => r.id === block.faixaId);
+  const summed = ranged ? sumRangeDeposit(qtd, ranged.somaInicio, ranged.somaFim) : null;
+  const subtotal = summed != null ? summed : Math.round(qtd * valor * 100) / 100;
   const discountAmount = Math.round(((subtotal * percent) / 100) * 100) / 100;
   const finalAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
   return { subtotal, discountPercent: percent, discountAmount, finalAmount, qtd, valor, discountError: discountObj.error };
@@ -699,24 +755,28 @@ function blockMontanteMoney(block) {
   };
 }
 function rangesForGrupo(grupo) {
-  const all = (state.dados && state.dados.ranges) || [];
+  const all = rangesForOrderModule((state.dados && state.dados.ranges) || []);
   const g = grupo || 'Grupo 01';
   return all.filter((item) => sameDepositGroup(dfsRangeCategoryOf(item), g));
 }
 function ratesForGrupo(grupo) {
   const all = (state.dados && state.dados.rates) || [];
-  const hit = all.filter((item) => String(item.grupo || 'Grupo 01') === (grupo || 'Grupo 01'));
-  return hit.length ? hit : all.filter((item) => String(item.grupo || '') === 'Grupo 01' || !item.grupo);
+  const g = grupo || 'Grupo 01';
+  return all.filter((item) => sameDepositGroup(item.grupo || item.categoria, g));
+}
+function campForFaixaBlock(block) {
+  const mod = state.type === 'media' ? 'media' : 'contas';
+  return campaignPct(mod, block.grupo || 'Grupo 01', null, Number(block.qtd) || 1);
 }
 function campForContasBlock(block) {
-  return campaignPct('contas', block.grupo || 'Grupo 01', null, Number(block.qtd) || 1);
+  return campForFaixaBlock(block);
 }
 function campForMontanteBlock(block) {
   return campaignPct('montante', block.grupo || state.montanteGrupo || 'Grupo 01', Number(block.montante) || 0, null);
 }
 function applyCampDiscountToBlock(block, kind) {
   if (!block || block.descontoManual || state.semDesconto) return;
-  const camp = kind === 'montante' ? campForMontanteBlock(block) : campForContasBlock(block);
+  const camp = kind === 'montante' ? campForMontanteBlock(block) : campForFaixaBlock(block);
   if (camp != null) block.desconto = String(camp);
 }
 function renderContasCard(block, index) {
@@ -725,9 +785,9 @@ function renderContasCard(block, index) {
   const grupo = block.grupo || 'Grupo 01';
   const groupRanges = rangesForGrupo(grupo);
   const selected = (!block.customRange && groupRanges.find((r) => r.id === block.faixaId)) || groupRanges[0];
-  const valor = block.valor !== '' && block.valor != null ? block.valor : (selected ? selected.valor : 0);
-  applyCampDiscountToBlock(block, 'contas');
-  const campContas = campForContasBlock(block);
+  const valor = (!block.customRange && selected) ? selected.valor : ((block.valor !== '' && block.valor != null) ? block.valor : (selected ? selected.valor : 0));
+  applyCampDiscountToBlock(block, state.type === 'media' ? 'media' : 'contas');
+  const campContas = campForFaixaBlock(block);
   const disc = block.descontoManual || state.semDesconto
     ? (block.desconto || '0')
     : (campContas != null ? String(campContas) : (block.desconto || '0'));
@@ -735,11 +795,11 @@ function renderContasCard(block, index) {
   return '<div class="pedido-card" data-block="' + attrEsc(block.id) + '">'
     + '<div class="card-head"><div class="left"><strong>Pedido ' + n + '</strong>'
     + (fixed ? '<span class="pill fixo">Fixo</span>' : '')
-    + '<span class="pill">Op. Contas</span></div>'
+    + '<span class="pill">' + (state.type === 'media' ? 'Op. Média' : 'Op. Contas') + '</span></div>'
     + (fixed ? '' : '<button type="button" class="rm" data-rm="' + attrEsc(block.id) + '" title="Remover">×</button>')
     + '</div>'
     + '<div><label class="cap">Faixa de Depósito</label><div class="groups" data-role="groups">'
-    + ['Grupo 01','Grupo 02','Grupo 03'].map((g) => '<button type="button" data-f="grupo" data-g="' + g + '"' + (grupo === g ? ' class="on"' : '') + '>' + g + '</button>').join('')
+    + groupsOfKind(state.type === 'media' ? 'media' : 'contas').map((g) => '<button type="button" data-f="grupo" data-g="' + g + '"' + (grupo === g ? ' class="on"' : '') + '>' + g + '</button>').join('')
     + '</div><select data-f="faixa">'
     + (groupRanges.length
       ? groupRanges.map((r) => '<option value="' + attrEsc(r.id) + '" data-valor="' + attrEsc(r.valor) + '" data-nome="' + attrEsc(r.nome) + '"' + (selected && selected.id === r.id ? ' selected' : '') + '>' + attrEsc(r.nome) + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
@@ -772,8 +832,7 @@ function renderMontanteCard(block, index) {
     + (fixed ? '' : '<button type="button" class="rm" data-rm="' + attrEsc(block.id) + '" title="Remover">×</button>')
     + '</div>'
     + '<div class="groups" data-role="mgroups">'
-    + '<button type="button" data-f="grupo" data-g="Grupo 01"' + (grupo === 'Grupo 01' ? ' class="on"' : '') + '>Grupo 01</button>'
-    + '<button type="button" data-f="grupo" data-g="Grupo 02"' + (grupo === 'Grupo 02' ? ' class="on"' : '') + '>Grupo 02</button></div>'
+    + groupsOfKind('montante').map((g) => '<button type="button" data-f="grupo" data-g="' + g + '"' + (grupo === g ? ' class="on"' : '') + '>' + g + '</button>').join('') + '</div>'
     + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">'
     + '<div><label class="cap">Valor Montante (R$)</label><input data-f="montante" type="number" min="0" step="0.01" value="' + attrEsc(block.montante || '0') + '"></div>'
     + '<div><label class="cap">Quantidade</label><input data-f="qtdm" type="number" min="0" value="' + attrEsc(block.qtdm || '0') + '"></div>'
@@ -794,9 +853,9 @@ function blockLooksLikeContas(b) {
   return !!(b && b.qtd != null && b.montante == null && b.taxaId == null && b.qtdm == null);
 }
 function renderPedidoBlocksHtml() {
-  if (state.type === 'contas') {
+  if (state.type === 'contas' || state.type === 'media') {
     if (!state.blocks || !state.blocks.length || blockLooksLikeMontante(state.blocks[0])) {
-      state.blocks = defaultBlocksForType('contas');
+      state.blocks = defaultBlocksForType(state.type === 'media' ? 'media' : 'contas');
     }
     return '<div class="pedido-blocks" id="pedido-blocks">'
       + state.blocks.map((b, i) => renderContasCard(b, i)).join('')
@@ -818,12 +877,12 @@ function addPedidoBlock() {
   const last = (state.blocks || [])[(state.blocks || []).length - 1];
   if (last) {
     base.grupo = last.grupo || base.grupo;
-    if (state.type === 'contas') {
+    if (state.type === 'contas' || state.type === 'media') {
       base.faixaId = last.faixaId || '';
       base.valor = last.valor || base.valor;
       base.desconto = last.desconto || base.desconto;
       base.descontoManual = false;
-      applyCampDiscountToBlock(base, 'contas');
+      applyCampDiscountToBlock(base, state.type === 'media' ? 'media' : 'contas');
     } else {
       base.taxaId = last.taxaId || '';
       base.desconto = last.desconto || base.desconto;
@@ -831,7 +890,7 @@ function addPedidoBlock() {
       applyCampDiscountToBlock(base, 'montante');
     }
   } else {
-    applyCampDiscountToBlock(base, state.type === 'montante' ? 'montante' : 'contas');
+    applyCampDiscountToBlock(base, state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
   }
   state.blocks = (state.blocks || []).concat([base]);
   paint();
@@ -949,7 +1008,7 @@ function bindPedidoBlocks() {
       if (field === 'qtd' || field === 'montante') {
         const block = (state.blocks || []).find((b) => b.id === id);
         if (block && !block.descontoManual) {
-          applyCampDiscountToBlock(block, state.type === 'montante' ? 'montante' : 'contas');
+          applyCampDiscountToBlock(block, state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
           const desc = card && card.querySelector('[data-f="desconto"]');
           if (desc) desc.value = block.desconto || '0';
         }
@@ -1008,7 +1067,7 @@ function montanteSummaryOf() {
   return { subtotal, discountPercent: percent, discountAmount, finalAmount, montante, taxa, qtdm, discountError: discountObj.error };
 }
 function summary() {
-  if (state.type === 'contas' && document.getElementById('pedido-blocks')) {
+  if ((state.type === 'contas' || state.type === 'media') && document.getElementById('pedido-blocks')) {
     syncBlocksFromDom();
     const parts = (state.blocks || []).map(blockContasMoney);
     const subtotal = Math.round(parts.reduce((s, p) => s + p.subtotal, 0) * 100) / 100;
@@ -1050,6 +1109,7 @@ function summary() {
   }
   const contas = contasSummaryOf();
   const montante = montanteSummaryOf();
+  if (state.type === 'media') return { ...contasSummaryOf(), module: 'media' };
   if (state.type === 'montante') return { ...montante, qtd: montante.qtdm, valor: 0, contas: null, montantePart: montante };
   if (state.type === 'multi') {
     return {
@@ -1091,7 +1151,7 @@ function applyBudgetText(text) {
   const taxaMatch = raw.match(/Taxa:\s*([^\n]+)/i);
 
   paint();
-  if (state.type === 'contas' || state.type === 'multi') {
+  if (state.type === 'contas' || state.type === 'media' || state.type === 'multi') {
     if (faixaMatch) {
       const label = faixaMatch[1].replace(/\s*[—\-]\s*R\$.*$/i, '').replace(/\s*\(R\$.*$/i, '').trim();
       const ranges = rangesOfGrupo();
@@ -1183,7 +1243,7 @@ function paintSummary() {
   const blog = blogueiraValor();
   const totalShow = state.promocao ? blog : s.finalAmount;
   box.innerHTML =
-    '<div class="top"><span>Resumo Financeiro do Pedido</span><em>' + (state.type === 'montante' ? 'montante × taxa − desconto' : state.type === 'multi' ? 'contas + montante' : 'contas × faixa − desconto') + '</em></div>'
+    '<div class="top"><span>Resumo Financeiro do Pedido</span><em>' + (state.type === 'montante' ? 'montante × taxa − desconto' : state.type === 'multi' ? 'contas + montante' : state.type === 'media' ? 'média × faixa − desconto' : 'contas × faixa − desconto') + '</em></div>'
     + '<div class="sum-grid">'
     + '<div class="sum-card"><span>Subtotal</span><strong>' + money(s.subtotal) + '</strong></div>'
     + '<div class="sum-card"><span>Desconto</span><strong class="amber">' + descLabel + '</strong></div>'
@@ -1263,9 +1323,9 @@ function applyDraft(d) {
   state.customRange = !!d.isCustomRange;
   state.noteImages = Array.isArray(d.noteImages) ? d.noteImages.slice(0, 4) : [];
   state.pendingId = d.id || state.pendingId;
-  if (Array.isArray(d.blocks) && d.blocks.length && (state.type === 'contas' || state.type === 'montante')) {
+  if (Array.isArray(d.blocks) && d.blocks.length && (state.type === 'contas' || state.type === 'media' || state.type === 'montante')) {
     state.blocks = d.blocks.map((b) => Object.assign({}, b, { id: b.id || newBlockId() }));
-  } else if (state.type === 'contas' || state.type === 'montante') {
+  } else if (state.type === 'contas' || state.type === 'media' || state.type === 'montante') {
     state.blocks = defaultBlocksForType(state.type);
   }
   paint();
@@ -1432,7 +1492,7 @@ function paintInner() {
   const discMontante = discountFieldValue('montante', campMontante);
   const selectedRange = (snap.faixa && ranges.find((r) => r.id === snap.faixa)) || ranges[0];
   const app = document.getElementById('app');
-  const showContas = state.type === 'contas' || state.type === 'multi';
+  const showContas = state.type === 'contas' || state.type === 'media' || state.type === 'multi';
   const showMontante = state.type === 'montante' || state.type === 'multi';
   const companyField = showCompanySelect
     ? ('<div><label class="cap">Empresa <span class="req">*</span></label><select id="company-pick">'
@@ -1479,6 +1539,7 @@ function paintInner() {
     + '<div class="paste-hint">Ctrl+V cola orçamento da calculadora nos campos · Ctrl+V com print cola imagem nas anotações (até 4)</div>'
     + '<div><label class="cap">Tipo do Pedido <span class="req">*</span></label><div class="seg" id="types">'
     + '<button type="button" data-type="contas" class="' + (state.type === 'contas' ? 'on' : '') + '">Op. Contas</button>'
+    + '<button type="button" data-type="media" class="' + (state.type === 'media' ? 'on' : '') + '">Op. Média</button>'
     + '<button type="button" data-type="montante" class="' + (state.type === 'montante' ? 'on' : '') + '">Op. Montantes</button>'
     + '<button type="button" data-type="multi" class="' + (state.type === 'multi' ? 'on' : '') + '">Mult Serviço</button>'
     + '</div></div>'
@@ -1490,12 +1551,12 @@ function paintInner() {
     + '<div class="grid2"><div class="rel"><label class="cap">Cliente <span class="req">*</span> ' + (state.clientId ? '<span class="badge">Cadastrado</span>' : '') + '</label>'
     + '<input id="cliente" placeholder="Digite o nome do cliente..." autocomplete="off" required><div class="suggest" id="suggest"></div></div>'
     + '<div class="rel"><label class="cap">WhatsApp / Telefone</label><input id="phone" placeholder="(00) 00000-0000" autocomplete="off"><div class="suggest" id="suggest-phone"></div></div></div>'
-    + ((state.type === 'contas' || state.type === 'montante')
+    + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante')
       ? renderPedidoBlocksHtml()
       : '')
     + (state.type === 'multi' && showContas
       ? ('<div><label class="cap">Faixa de Depósito</label><div class="groups" id="groups">'
-        + ['Grupo 01','Grupo 02','Grupo 03'].map((g) => '<button type="button" data-g="' + g + '" class="' + (state.grupo === g ? 'on' : '') + '">' + g + '</button>').join('')
+        + groupsOfKind('contas').map((g) => '<button type="button" data-g="' + g + '" class="' + (state.grupo === g ? 'on' : '') + '">' + g + '</button>').join('')
         + '</div><select id="faixa">'
         + (ranges.length
           ? ranges.map((r) => '<option value="' + r.id + '" data-valor="' + r.valor + '" data-nome="' + String(r.nome || '').replace(/"/g, '&quot;') + '"' + (selectedRange && selectedRange.id === r.id ? ' selected' : '') + '>' + r.nome + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
@@ -1508,8 +1569,7 @@ function paintInner() {
       : '')
     + (state.type === 'multi' && showMontante
       ? ('<div class="mont-box"><div class="title">Parâmetros de Op. Montantes</div><div class="groups" id="mgroups">'
-        + '<button type="button" data-mg="Grupo 01" class="' + (state.montanteGrupo === 'Grupo 01' ? 'on' : '') + '">Grupo 01</button>'
-        + '<button type="button" data-mg="Grupo 02" class="' + (state.montanteGrupo === 'Grupo 02' ? 'on' : '') + '">Grupo 02</button></div>'
+        + groupsOfKind('montante').map((g) => '<button type="button" data-mg="' + g + '" class="' + (state.montanteGrupo === g ? 'on' : '') + '">' + g + '</button>').join('') + '</div>'
         + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">'
         + '<div><label class="cap">Valor Montante (R$)</label><input id="montante" type="number" min="0" step="0.01" value="' + (snap.montante || '0') + '"></div>'
         + '<div><label class="cap">Quantidade</label><input id="qtdm" type="number" min="0" value="' + (snap.qtdm || '0') + '" title="Preenchida pelo valor do montante, como na calculadora"></div>'
@@ -1531,7 +1591,7 @@ function paintInner() {
         + '<textarea id="notes" rows="2" placeholder="Instruções específicas para a operação... Ctrl+V cola uma imagem"></textarea>'
         + '<div class="imgs" id="imgs"></div><div class="hint">Ctrl+V cola um print. Até 4 imagens.</div></div>')
       : '')
-    + ((state.type === 'contas' || state.type === 'montante') ? operadorERepasseBlock : '')
+    + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante') ? operadorERepasseBlock : '')
     + '</div>'
     + '<div class="summary" id="summary"></div>'
     + '<div class="foot">'
@@ -1542,6 +1602,7 @@ function paintInner() {
 
   // type colors
   const types = document.getElementById('types');
+  if (state.type === 'media') types.classList.add('violet');
   if (state.type === 'montante') types.classList.add('blue');
   if (state.type === 'multi') types.classList.add('amber');
 
@@ -1550,8 +1611,8 @@ function paintInner() {
     if (!btn) return;
     state.type = btn.dataset.type;
     state.customRange = false;
-    if (state.type === 'contas' || state.type === 'montante') {
-      state.blocks = defaultBlocksForType(state.type);
+    if (state.type === 'contas' || state.type === 'media' || state.type === 'montante') {
+      state.blocks = defaultBlocksForType(state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
     }
     paint();
   };
@@ -1777,7 +1838,7 @@ function buildBodyFromContasBlock(block, money, index, total) {
   const shareBlog = promoOn && total > 0 ? (blogueiraValor() * (money.finalAmount / total)) : money.finalAmount;
   const imgs = Array.isArray(block.noteImages) ? block.noteImages.filter((src) => typeof src === 'string' && src.indexOf('data:image/') === 0).slice(0, 4) : [];
   return Object.assign(sharedClientFields(), {
-    type: 'contas',
+    type: state.type === 'media' ? 'media' : 'contas',
     notes: String(block.notes || '').trim(),
     noteImages: imgs,
     links: String(block.link || '').trim(),
@@ -1820,7 +1881,7 @@ function buildBodyFromMontanteBlock(block, money, index, total) {
 }
 /** Payload igual ao OrderRegistrationModal do site 1.4.24. */
 function buildBody(kind) {
-  const type = kind || (state.type === 'montante' ? 'montante' : 'contas');
+  const type = kind || (state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
   const contas = contasSummaryOf();
   const montante = montanteSummaryOf();
   const moneySide = type === 'montante' ? montante : contas;
@@ -1876,8 +1937,8 @@ async function submitForm(ev) {
   const contas = contasSummaryOf();
   const montante = montanteSummaryOf();
   if (state.type !== 'montante' && contas.discountError) { toast(contas.discountError, true); return; }
-  if (state.type !== 'contas' && montante.discountError) { toast(montante.discountError, true); return; }
-  if (state.type === 'contas') {
+  if (state.type !== 'contas' && state.type !== 'media' && montante.discountError) { toast(montante.discountError, true); return; }
+  if (state.type === 'contas' || state.type === 'media') {
     for (let i = 0; i < (state.blocks || []).length; i++) {
       const m = blockContasMoney(state.blocks[i]);
       if (!(m.qtd > 0)) { toast('Informe a quantidade de contas no Pedido ' + String(i + 1).padStart(2, '0') + '.', true); return; }
@@ -1899,12 +1960,13 @@ async function submitForm(ev) {
   state.submitting = true;
   btn.disabled = true;
   try {
-    if (state.type === 'contas') {
+    if (state.type === 'contas' || state.type === 'media') {
       const parts = (state.blocks || []).map(blockContasMoney);
       const total = parts.reduce((s, p) => s + p.finalAmount, 0) || 1;
       const codes = [];
+      const label = state.type === 'media' ? 'Média' : 'Contas';
       for (let i = 0; i < state.blocks.length; i++) {
-        const data = assertCreated(await postJson('/registro/criar', buildBodyFromContasBlock(state.blocks[i], parts[i], i, total)), 'Contas');
+        const data = assertCreated(await postJson('/registro/criar', buildBodyFromContasBlock(state.blocks[i], parts[i], i, total)), label);
         codes.push(data.orderCode);
       }
       toast(codes.length > 1
@@ -1951,6 +2013,23 @@ async function submitForm(ev) {
 function rangesSig(list) {
   return (list || []).map((r) => String(r.id || '') + ':' + String(r.valor || '') + ':' + String(r.nome || '') + ':' + String(r.grupo || r.categoria || '')).join('|');
 }
+function notifyEmpresaChanged(data) {
+  const payload = {
+    companyId: String((data && data.me && data.me.companyId) || (data && data.companyId) || '').trim(),
+    companyName: String((data && data.companyName) || '').trim(),
+    ts: Date.now(),
+  };
+  if (!payload.companyId) return;
+  // Calculadora (outra janela) escuta e puxa calculator_budget_ da empresa, igual ao site.
+  try {
+    const bc = new BroadcastChannel('dfs-registro-empresa');
+    bc.postMessage(payload);
+    bc.close();
+  } catch (e) {}
+  try {
+    localStorage.setItem('dfs-registro-empresa', JSON.stringify(payload));
+  } catch (e) {}
+}
 async function switchCompany(companyId) {
   const id = String(companyId || '').trim();
   if (!id) return;
@@ -1967,6 +2046,7 @@ async function switchCompany(companyId) {
     state.clientId = '';
     state.blocks = defaultBlocksForType(state.type);
     paint();
+    notifyEmpresaChanged(data);
     toast('Empresa: ' + (data.companyName || 'ok'));
   } catch (err) {
     toast(err.message || 'Não troquei a empresa.', true);

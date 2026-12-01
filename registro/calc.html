@@ -61,7 +61,7 @@
 <body>
 <div class="shell">
   <div class="head">
-    <h1><span>▣</span> Calculadora Operacional</h1>
+    <h1><span>▣</span> Calculadora Operacional <small id="company-label" style="color:#a1a1aa;font-weight:700;letter-spacing:0;text-transform:none;font-size:11px"></small></h1>
     <button type="button" class="ghost" id="refresh" style="width:auto;padding:6px 10px">Atualizar</button>
   </div>
   <div class="tabs" id="tabs">
@@ -74,9 +74,12 @@
 <div class="toast" id="toast"></div>
 <script>
 const CALC_ONLY_QUEUE_KEY = 'dfs_calc_only_queue';
+const EMPRESA_CHANNEL = 'dfs-registro-empresa';
+const EMPRESA_STORAGE_KEY = 'dfs-registro-empresa';
 const state = {
   tab: 'montante',
   dados: null,
+  companyId: '',
   grupo: 'Grupo 01',
   mgrupo: 'Grupo 01',
   // Padrão ligado: Pix da fila sempre filtrado até o usuário desmarcar.
@@ -90,6 +93,26 @@ const state = {
   multi: [],
   copied: false,
 };
+function companyIdOf(data){
+  return String((data && data.me && data.me.companyId) || (data && data.companyId) || '').trim();
+}
+function companyNameOf(data){
+  return String((data && data.companyName) || (data && data.me && data.me.companyName) || '').trim();
+}
+function paintCompanyLabel(data){
+  const el=document.getElementById('company-label');
+  if(!el) return;
+  const name=companyNameOf(data);
+  el.textContent=name?('· '+name):'';
+}
+// Igual ao site (selectedCompanyId → calculator_budget_{id}): troca empresa = texto novo.
+function resetBudgetForCompany(){
+  state.edited={ contas:false, montante:false, multiplo:false };
+  state.descontoManual={ contas:false, montante:false };
+  state.text={ contas:'', montante:'', multiplo:'' };
+  state.formSnap=null;
+  state.pixFollowFirst=true;
+}
 function money(n){ return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
 function plain(n){ return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function toast(msg){ const el=document.getElementById('toast'); el.textContent=msg; el.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>el.style.display='none',2200); }
@@ -108,12 +131,8 @@ function normalizeMontanteGrupo(value){
   const raw=String(value||'').trim();
   if(!raw) return 'Grupo 01';
   const match=raw.match(/(?:grupo|lista)\s*0*(\d+)/i);
-  if(match){
-    const n=match[1].padStart(2,'0');
-    if(n==='01') return 'Grupo 01';
-    if(n==='02') return 'Grupo 02';
-  }
-  return 'Grupo 01';
+  if(match) return 'Grupo '+match[1].padStart(2,'0');
+  return normalizeCategoryLabel(raw)||raw;
 }
 function rangeCategoryOf(r){
   const explicit=normalizeCategoryLabel(String((r&&(r.grupo||r.categoria))||''));
@@ -121,7 +140,18 @@ function rangeCategoryOf(r){
   const match=String((r&&r.nome)||'').trim().match(/\s+(lista\s*\d+)\s*$/i);
   return match?normalizeCategoryLabel(match[1]):'';
 }
+function savedGroupList(kind){
+  const bag=state.dados&&state.dados.groups;
+  const list=bag&&bag[kind];
+  if(!Array.isArray(list)||!list.length) return null;
+  return list.map(g=>normalizeCategoryLabel(g)).filter(Boolean);
+}
+function montanteGroups(){
+  return savedGroupList('montante')||['Grupo 01','Grupo 02'];
+}
 function contasGroups(){
+  const saved=savedGroupList('contas');
+  if(saved) return saved;
   const all=(state.dados&&state.dados.ranges)||[];
   const seen={}; const list=[];
   all.forEach(r=>{
@@ -150,10 +180,7 @@ function rates(){
   const all=(state.dados&&state.dados.rates)||[];
   const target=normalizeMontanteGrupo(state.mgrupo);
   state.mgrupo=target;
-  const matched=all.filter(r=>normalizeMontanteGrupo(r.grupo)===target);
-  if(matched.length) return matched;
-  if(target!=='Grupo 01') return all.filter(r=>normalizeMontanteGrupo(r.grupo)==='Grupo 01');
-  return matched;
+  return all.filter(r=>normalizeMontanteGrupo(r.grupo)===target);
 }
 function pixAll(tab){ return ((state.dados&&state.dados.pix)||[]).filter(p=>tab==='montante'?p.montante!==false:p.contas!==false); }
 function pix(tab){
@@ -284,7 +311,6 @@ function qtdRule(value){
   const target=normalizeMontanteGrupo(state.mgrupo);
   const all=((state.dados&&state.dados.rules)||[]);
   let rules=all.filter(r=>normalizeMontanteGrupo(r.grupo)===target);
-  if(!rules.length && target!=='Grupo 01') rules=all.filter(r=>normalizeMontanteGrupo(r.grupo)==='Grupo 01');
   let best=null; const n=Number(value)||0;
   rules.forEach(r=>{ if(n>=Number(r.montante||0)) best=r; });
   return best?Number(best.qtdContas)||0:0;
@@ -449,6 +475,10 @@ function markPixChoice(select){
 function paint(){
   const box=document.getElementById('box');
   if(!state.dados||!state.dados.ok){ box.innerHTML='<div class="hint">'+(state.dados&&state.dados.message||'Entre na empresa.')+'</div>'; return; }
+  const mg=montanteGroups();
+  if(mg.length&&!mg.some(g=>normalizeMontanteGrupo(g)===normalizeMontanteGrupo(state.mgrupo))) state.mgrupo=mg[0];
+  const cg=contasGroups();
+  if(cg.length&&!cg.some(g=>sameDepositGroup(g,state.grupo))) state.grupo=cg[0];
   snapCalc();
   const snap=state.formSnap||{};
   const cContas=camp('contas', state.grupo, null, Number(snap.qtd)||1);
@@ -459,7 +489,7 @@ function paint(){
     const disc=discountValue('montante', c);
     box.innerHTML=
       '<div><label class="cap">Valor Montante (R$)</label><input id="montante" type="number" min="0" step="0.01" placeholder="Ex: 1000" value="'+(snap.montante||'')+'"></div>'
-      +'<div class="groups" id="groups"><button type="button" data-g="Grupo 01" class="'+(normalizeMontanteGrupo(state.mgrupo)==='Grupo 01'?'on':'')+'">Grupo 01</button><button type="button" data-g="Grupo 02" class="'+(normalizeMontanteGrupo(state.mgrupo)==='Grupo 02'?'on':'')+'">Grupo 02</button></div>'
+      +'<div class="groups" id="groups">'+montanteGroups().map(g=>'<button type="button" data-g="'+g+'" class="'+(normalizeMontanteGrupo(state.mgrupo)===normalizeMontanteGrupo(g)?'on':'')+'">'+g+'</button>').join('')+'</div>'
       +'<div class="row3"><div><label class="cap">Taxa</label><select id="taxa">'+list.map(r=>'<option value="'+r.id+'" data-taxa="'+r.taxa+'" data-mult="'+(r.multiplicador||0)+'" data-label="'+String(r.label||r.taxa).replace(/"/g,'&quot;')+'"'+(snap.taxa===r.id?' selected':'')+'>'+(r.label||(r.taxa+'%'))+'</option>').join('')+'</select><div class="aposta" id="aposta"></div></div>'
       +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'%'):'')+'"></div>'
       +'<div><label class="cap">Qtd. Contas</label><input id="qtdm" type="number" min="0" value="'+(snap.qtdm||'0')+'"></div></div>'
@@ -688,11 +718,29 @@ document.getElementById('tabs').onclick=(ev)=>{
   [...document.getElementById('tabs').children].forEach(x=>x.classList.toggle('on',x===b));
   paint();
 };
-document.getElementById('refresh').onclick=()=>load();
-async function load(){
+document.getElementById('refresh').onclick=()=>load(true);
+function applyDados(data, opts){
+  const force=!!(opts&&opts.force);
+  const nextId=companyIdOf(data);
+  const prevId=String(state.companyId||'');
+  const companyChanged=!!nextId && nextId!==prevId;
+  if(companyChanged) resetBudgetForCompany();
+  const keepQueue=(!companyChanged && state.dados && state.dados.queue) ? state.dados.queue : null;
+  state.dados=data;
+  if(keepQueue && data && data.ok) state.dados.queue=keepQueue;
+  state.companyId=nextId;
+  state._budgetSig=JSON.stringify((data&&data.budgetDefaults)||{});
+  paintCompanyLabel(data);
+  if(force || companyChanged || !document.getElementById('text')){
+    paint();
+    return true;
+  }
+  return false;
+}
+async function load(force){
   const res=await fetch('/registro/dados',{cache:'no-store'});
-  state.dados=await res.json();
-  paint();
+  const data=await res.json();
+  applyDados(data, { force: force!==false });
 }
 function queueSig(data){
   const pack=(list)=> (Array.isArray(list)?list:[]).map(x=>String((x&& (x.userId||x.id||''))+'|'+(x&&x.position!=null?x.position:''))).join(',');
@@ -733,15 +781,15 @@ async function refreshQueueSoft(){
     if(queueChanged && state.onlyQueue && state.pixFollowFirst) refresh();
   }catch(e){}
 }
-async function refreshCatalogSoft(){
+async function refreshCatalogSoft(forceCompany){
   try{
-    if(!state.dados) return;
+    if(!state.dados && !forceCompany) return;
     const res=await fetch('/registro/dados',{cache:'no-store'});
     const data=await res.json();
     if(!data) return;
-    const keepQueue=state.dados.queue;
-    state.dados=data;
-    if(keepQueue) state.dados.queue=keepQueue;
+    // Empresa trocou: remonta e puxa calculator_budget_ dela (igual ao site).
+    if(applyDados(data, { force: !!forceCompany })) return;
+    paintCompanyLabel(data);
     // Atualiza faixas/taxas/Pix sem remontar o formulário inteiro.
     const tab=state.tab;
     if(tab==='contas'||tab==='montante'||tab==='multiplo'){
@@ -770,13 +818,34 @@ async function refreshCatalogSoft(){
         const count=document.getElementById('qcount');
         if(count) count.textContent=pixCountLabel(tab==='montante'?'montante':'contas');
       }
+      const budgetSig=JSON.stringify((data&&data.budgetDefaults)||{});
+      if(budgetSig!==state._budgetSig){
+        state._budgetSig=budgetSig;
+        resetBudgetForCompany();
+        refresh();
+        return;
+      }
       refresh();
     }
   }catch(e){}
 }
+function onEmpresaSync(msg){
+  const nextId=String((msg&&msg.companyId)||'').trim();
+  if(!nextId) return;
+  if(nextId===String(state.companyId||'')) return;
+  refreshCatalogSoft(true).catch(()=>{});
+}
+try{
+  const bc=new BroadcastChannel(EMPRESA_CHANNEL);
+  bc.onmessage=(ev)=>onEmpresaSync(ev&&ev.data);
+}catch(e){}
+window.addEventListener('storage',(ev)=>{
+  if(!ev || ev.key!==EMPRESA_STORAGE_KEY || !ev.newValue) return;
+  try{ onEmpresaSync(JSON.parse(ev.newValue)); }catch(e){}
+});
 load().catch(err=>{ document.getElementById('box').textContent=err.message||'Falha ao carregar.'; });
 setInterval(refreshQueueSoft, 2500);
-setInterval(refreshCatalogSoft, 12000);
+setInterval(refreshCatalogSoft, 4000);
 window.addEventListener('focus', ()=>{ refreshQueueSoft(); refreshCatalogSoft(); });
 </script>
 </body>
