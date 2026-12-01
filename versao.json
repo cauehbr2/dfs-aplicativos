@@ -49,10 +49,11 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.0.34",
+                    "version":  "1.0.35",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
+                                  "app-versao-pedidos.txt",
                                   "FilaPedidos.exe",
                                   "FilaPedidos.dll",
                                   "FilaPedidos.deps.json",

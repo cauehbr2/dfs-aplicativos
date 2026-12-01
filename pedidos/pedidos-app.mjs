@@ -937,28 +937,68 @@ async function actOnOrder(session, id, action, reason) {
 }
 
 let saqueCache = null;
+let opsCache = { at: 0, token: '', rows: [], raw: [] };
+const OPS_CACHE_MS = 45e3;
 const saqueWritten = new Set();
+function compactOperation(op) {
+  const module = String(op.module || op.type || '').toLowerCase();
+  const dateRaw = String(op.date || op.createdAt || '');
+  return {
+    id: op.id || '',
+    orderId: op.orderId || '',
+    companyId: String(op.companyId || ''),
+    module: module === 'media' ? 'media' : (module === 'montante' ? 'montante' : 'contas'),
+    date: dateRaw.slice(0, 10),
+    deposit: moneyOf(op.deposit),
+    withdrawal: withdrawalOf(op),
+    blogger: moneyOf(op.blogger),
+    commission: moneyOf(op.commission) + moneyOf(op.commissionAbatement),
+    grossProfit: moneyOf(op.grossProfit),
+    netProfit: moneyOf(op.netProfit),
+    requestedAccounts: Number(op.requestedAccounts || op.qtdContas || 0) || 0,
+  };
+}
+async function loadOpsCache(session) {
+  const token = String(session && session.token || '');
+  if (!token) return [];
+  if (opsCache.rows.length && opsCache.token === token && (Date.now() - opsCache.at) < OPS_CACHE_MS) {
+    return opsCache.rows;
+  }
+  try {
+    const result = await panelRequest('query', { collection: 'operations', limit: 0, dfs_token: token });
+    const raw = rowsOf(result);
+    const rows = raw.map(compactOperation);
+    const nextSaque = new Map();
+    raw.forEach((op) => {
+      const info = saqueLinesOf(op);
+      if (!(info.withdrawal > 0) && !info.saques.length) return;
+      const pack = { withdrawal: info.withdrawal, saques: info.saques };
+      if (op.id) nextSaque.set('op:' + op.id, pack);
+      if (op.orderId) nextSaque.set('order:' + op.orderId, pack);
+    });
+    saqueCache = nextSaque;
+    opsCache = { at: Date.now(), token, rows, raw };
+    return rows;
+  } catch (err) {
+    if (opsCache.token === token && opsCache.rows.length) return opsCache.rows;
+    return [];
+  }
+}
+function operationsForSession(session, rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const companyId = String(session.companyId || '');
+  const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
+  const allowed = new Set([companyId, ...linkIds].filter(Boolean));
+  if (session.role === 'ADM_MASTER' || !allowed.size) return list.slice();
+  return list.filter((op) => allowed.has(String(op.companyId || '')));
+}
 async function copySaquesFromOperations(session, orders) {
   const missing = (order) => (order.status === 'Concluído' || order.status === 'Finalizado')
     && !(moneyOf(order.withdrawal) > 0)
     && !(Array.isArray(order.saques) && order.saques.some((item) => moneyOf(item) > 0));
   if (!orders.some(missing) && saqueCache) return;
-  if (!saqueCache) {
-    saqueCache = new Map();
-    try {
-      const result = await panelRequest('query', { collection: 'operations', limit: 0, dfs_token: session.token });
-      rowsOf(result).forEach((op) => {
-        const info = saqueLinesOf(op);
-        if (!(info.withdrawal > 0) && !info.saques.length) return;
-        const pack = { withdrawal: info.withdrawal, saques: info.saques };
-        if (op.id) saqueCache.set('op:' + op.id, pack);
-        if (op.orderId) saqueCache.set('order:' + op.orderId, pack);
-      });
-    } catch (err) {
-      saqueCache = null;
-      return;
-    }
-  }
+  await loadOpsCache(session);
+  if (!saqueCache) return;
   for (const order of orders) {
     if (!missing(order)) continue;
     const pack = saqueCache.get('op:' + (order.operationId || '')) || saqueCache.get('order:' + order.id);
@@ -2239,6 +2279,7 @@ const server = http.createServer((req, res) => {
           orders = orders.filter((order) => allowed.has(String(order.companyId || '')));
         }
         orders = orders.filter((order) => canSeeOrder(session, order));
+        const opsRows = await loadOpsCache(session).catch(() => []);
         await copySaquesFromOperations(session, orders);
         orders.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
         if (!promoteStarted) {
@@ -2258,6 +2299,7 @@ const server = http.createServer((req, res) => {
             permissions: Array.isArray(session.permissions) ? session.permissions : [],
           },
           orders: orders.map(publicOrder),
+          operations: operationsForSession(session, opsRows),
         });
       })
       .catch((err) => sendJson(res, 200, { ok: false, message: err.message || 'Não li os pedidos.' }));

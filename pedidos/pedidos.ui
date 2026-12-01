@@ -56,6 +56,36 @@
   .menu button.on { background:#10b981; color:#09090b; }
   .company { display:flex; align-items:center; gap:8px; color:#a1a1aa; background:rgba(24,24,27,.6); }
   .company strong { color:#e4e4e7; font-weight:700; }
+  .kpi-strip {
+    display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:12px;
+    padding:12px 16px 0; background:rgba(9,9,11,.9);
+  }
+  .kpi {
+    border:1px solid #27272a; background:rgba(24,24,27,.55); border-radius:16px; padding:12px 14px; min-width:0;
+  }
+  .kpi .kpi-top { display:flex; align-items:center; gap:8px; margin-bottom:8px; min-width:0; }
+  .kpi .kpi-ico {
+    width:28px; height:28px; border-radius:8px; display:grid; place-items:center; flex:none;
+  }
+  .kpi .kpi-ico svg { width:14px; height:14px; }
+  .kpi .kpi-label {
+    font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .kpi .kpi-value {
+    font-size:16px; font-weight:900; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .kpi.split { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .kpi.split .kpi-col { min-width:0; }
+  .kpi.tone-red .kpi-label, .kpi .tone-red { color:#f87171; }
+  .kpi.tone-red .kpi-ico { background:rgba(239,68,68,.12); color:#ef4444; }
+  .kpi.tone-emerald .kpi-label, .kpi .tone-emerald { color:#34d399; }
+  .kpi.tone-emerald .kpi-ico { background:rgba(16,185,129,.12); color:#10b981; }
+  .kpi.tone-blue .kpi-label, .kpi .tone-blue { color:#60a5fa; }
+  .kpi.tone-blue .kpi-ico { background:rgba(59,130,246,.12); color:#3b82f6; }
+  .kpi.tone-amber .kpi-label, .kpi .tone-amber { color:#fbbf24; }
+  .kpi.tone-amber .kpi-ico { background:rgba(245,158,11,.12); color:#f59e0b; }
+  .kpi.tone-zinc .kpi-label, .kpi .tone-zinc { color:#a1a1aa; }
+  .kpi.tone-zinc .kpi-ico { background:rgba(63,63,70,.35); color:#a1a1aa; }
   .list { flex:1; overflow:auto; padding:24px; }
   .cards { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
   .empty { height:256px; border:2px dashed rgba(39,39,42,.8); border-radius:24px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; background:rgba(24,24,27,.2); color:#71717a; }
@@ -220,7 +250,11 @@
   .alert-error { margin:8px 0 0; color:#f87171; font-size:12px; }
   .spin { width:32px; height:32px; border:2px solid #10b981; border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
-  @media (max-width: 980px) { .grid4, .cards { grid-template-columns:1fr; } }
+  @media (max-width: 1200px) { .kpi-strip { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 980px) {
+    .grid4, .cards { grid-template-columns:1fr; }
+    .kpi-strip { grid-template-columns:1fr 1fr; }
+  }
 </style>
 </head>
 <body>
@@ -246,6 +280,7 @@
     </div>
   </header>
   <span class="corner-version" id="app-version"></span>
+  <div class="kpi-strip" id="kpi-strip" aria-label="Resumo financeiro"></div>
   <section class="filters">
     <div class="row" id="periods"></div>
     <div class="row" id="tabs"></div>
@@ -318,7 +353,7 @@ const tabs = [
   ['concluidos', '✓ Concluído'],
   ['cancelados', 'Cancelados'],
 ];
-const state = { period: 'todos', tab: 'todos', orders: [], me: {}, companyName: '', images: {}, imageFresh: {}, imagesReady: false };
+const state = { period: 'todos', tab: 'todos', orders: [], operations: [], me: {}, companyName: '', images: {}, imageFresh: {}, imagesReady: false };
 const saqueDraft = {};
 let focusSaque = null;
 let skipSaqueSnapshot = false;
@@ -347,9 +382,9 @@ function localKey(iso) {
   if (!iso || Number.isNaN(date.getTime())) return '';
   return day(date);
 }
-function inPeriod(order) {
+function inPeriodKey(key) {
   const today = new Date();
-  const key = localKey(order.createdAt);
+  if (!key) return state.period === 'todos' || state.period === 'tudo';
   if (state.period === 'hoje') return key === day(today);
   if (state.period === 'ontem') {
     const y = new Date(today); y.setDate(y.getDate() - 1);
@@ -358,12 +393,12 @@ function inPeriod(order) {
   if (state.period === 'semana') {
     const start = startOfWeek(today);
     const end = new Date(start); end.setDate(start.getDate() + 6);
-    return inRange(order.createdAt, start, end);
+    return key >= day(start) && key <= day(end);
   }
   if (state.period === 'semanaPassada') {
     const start = startOfWeek(today); start.setDate(start.getDate() - 7);
     const end = new Date(start); end.setDate(start.getDate() + 6);
-    return inRange(order.createdAt, start, end);
+    return key >= day(start) && key <= day(end);
   }
   if (state.period === 'mes') return key.slice(0, 7) === day(today).slice(0, 7);
   if (state.period === 'mesPassado') {
@@ -371,6 +406,59 @@ function inPeriod(order) {
     return key.slice(0, 7) === day(prev).slice(0, 7);
   }
   return true;
+}
+function inPeriod(order) {
+  return inPeriodKey(localKey(order.createdAt));
+}
+function inPeriodOp(op) {
+  return inPeriodKey(String(op && op.date || '').slice(0, 10));
+}
+function kpiIcon(kind) {
+  if (kind === 'down') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 7 10 10"/><path d="M17 7v10H7"/></svg>';
+  if (kind === 'up') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>';
+  if (kind === 'users') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+  if (kind === 'layers') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 4.5-9 4.5L3 6.5 12 2z"/><path d="M3 12.5L12 17l9-4.5"/><path d="M3 17.5L12 22l9-4.5"/></svg>';
+  if (kind === 'pulse') return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 7-6-14-3 7H2"/></svg>';
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7H14a3.5 3.5 0 0 1 0 7H6"/></svg>';
+}
+function kpiCard(label, value, tone, icon) {
+  return '<article class="kpi tone-' + tone + '"><div class="kpi-top"><span class="kpi-ico">' + kpiIcon(icon) + '</span><span class="kpi-label">' + esc(label) + '</span></div><div class="kpi-value">' + value + '</div></article>';
+}
+function paintKpis() {
+  const box = document.getElementById('kpi-strip');
+  if (!box) return;
+  const type = (document.getElementById('type') && document.getElementById('type').dataset.value) || 'all';
+  const rows = (state.operations || []).filter((op) => {
+    if (!inPeriodOp(op)) return false;
+    if (type === 'contas') return op.module === 'contas' || op.module === 'media';
+    if (type === 'montante') return op.module === 'montante';
+    return true;
+  });
+  const totals = rows.reduce((acc, op) => {
+    acc.invested += Number(op.deposit) || 0;
+    acc.returned += (Number(op.withdrawal) || 0) + (Number(op.blogger) || 0);
+    acc.blogger += Number(op.blogger) || 0;
+    acc.doneAccounts += Number(op.requestedAccounts) || 0;
+    acc.commission += Number(op.commission) || 0;
+    acc.gross += Number(op.grossProfit) || 0;
+    acc.net += Number(op.netProfit) || 0;
+    return acc;
+  }, { invested: 0, returned: 0, blogger: 0, doneAccounts: 0, commission: 0, gross: 0, net: 0 });
+  const middle = type === 'montante'
+    ? kpiCard('V. Montante', money.format(totals.invested), 'amber', 'layers')
+    : kpiCard('C. Feitas', String(Math.round(totals.doneAccounts)), 'amber', 'layers');
+  const grossTone = totals.gross >= 0 ? 'blue' : 'red';
+  const netTone = totals.net >= 0 ? 'emerald' : 'red';
+  box.innerHTML = ''
+    + '<article class="kpi split">'
+    + '<div class="kpi-col tone-red"><div class="kpi-top"><span class="kpi-ico">' + kpiIcon('down') + '</span><span class="kpi-label">Investido</span></div><div class="kpi-value tone-red">' + money.format(totals.invested) + '</div></div>'
+    + '<div class="kpi-col tone-emerald"><div class="kpi-top"><span class="kpi-ico">' + kpiIcon('up') + '</span><span class="kpi-label">Retornado</span></div><div class="kpi-value tone-emerald">' + money.format(totals.returned) + '</div></div>'
+    + '</article>'
+    + kpiCard('Blogueiras', money.format(totals.blogger), 'blue', 'users')
+    + middle
+    + kpiCard('Comissão', money.format(totals.commission), 'zinc', 'pulse')
+    + kpiCard('Lucro Bruto', money.format(totals.gross), grossTone, 'money')
+    + kpiCard('Lucro Líquido', money.format(totals.net), netTone, 'money');
 }
 function scoped() {
   const term = document.getElementById('search').value.trim().toLowerCase();
@@ -631,6 +719,7 @@ function paint() {
   }
   document.getElementById('periods').innerHTML = '<span class="label">Período:</span>' + periods.map(([id, label]) => '<button type="button" class="pill' + (state.period === id ? ' on' : '') + '" data-period="' + id + '">' + label + '</button>').join('');
   document.getElementById('tabs').innerHTML = tabs.map(([id, label]) => '<button type="button" class="tab' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '"><span>' + label + '</span><span class="badge">' + (counts[id] || 0) + '</span></button>').join('');
+  paintKpis();
   const shown = rows.filter((order) => tabOf(order, state.tab));
   const list = document.getElementById('list');
   if (!shown.length) {
@@ -970,6 +1059,7 @@ async function load() {
     return;
   }
   state.orders = data.orders || [];
+  state.operations = Array.isArray(data.operations) ? data.operations : [];
   state.me = data.me || {};
   state.companyName = data.companyName || state.me.companyName || 'Minha Empresa';
   document.getElementById('company').textContent = state.companyName;
