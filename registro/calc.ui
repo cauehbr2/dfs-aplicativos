@@ -349,17 +349,32 @@ function budgetCfg(){
 }
 function findBudgetTemplate(id, kind){
   const cfg=budgetCfg();
-  const list=cfg.templates.filter(t=>t&&t.kind===kind);
+  const raw=cfg.templates;
+  // Aceita array (Registro) ou mapa id→body (catálogo antigo).
+  const list=Array.isArray(raw)
+    ? raw.filter(t=>t&&t.kind===kind)
+    : (raw && typeof raw==='object'
+      ? Object.keys(raw).map((key)=>({ id:key, kind:(raw[key]&&raw[key].kind)||kind, body:(raw[key]&&raw[key].body)||'' })).filter(t=>t.kind===kind)
+      : []);
   const found=list.find(t=>t.id===id);
   if(found) return found;
   const fallback=kind==='CONTAS'?cfg.templateIdContas:(kind==='MONTANTE'?cfg.templateIdMontante:cfg.templateIdMultiplo);
   return list.find(t=>t.id===fallback)||list[0]||null;
 }
-function resolveBudgetBody(tpl){
-  if(!tpl) return '';
-  const custom=(budgetCfg().templateBodies||{})[tpl.id];
-  if(typeof custom==='string'&&custom.trim()) return custom;
-  return String(tpl.body||'');
+function resolveBudgetBody(tpl, preferredId){
+  const cfg=budgetCfg();
+  const id=String(preferredId||(tpl&&tpl.id)||'').trim();
+  // Texto editado da empresa (calculator_budget_) manda — igual ao site.
+  if(id){
+    const custom=(cfg.templateBodies||{})[id];
+    if(typeof custom==='string'&&custom.trim()) return custom;
+  }
+  if(tpl){
+    const custom=(cfg.templateBodies||{})[tpl.id];
+    if(typeof custom==='string'&&custom.trim()) return custom;
+    return String(tpl.body||'');
+  }
+  return '';
 }
 function renderBudget(body, vars){
   return String(body||'').replace(/\{\{(\w+)\}\}/g,(_,key)=>{
@@ -387,20 +402,25 @@ function pixHeader(opt){
 }
 function templateContas(vals){
   const cfg=budgetCfg();
-  const tpl=findBudgetTemplate(cfg.templateIdContas,'CONTAS');
+  const tplId=cfg.templateIdContas||'contas-formal';
+  const tpl=findBudgetTemplate(tplId,'CONTAS');
+  const vars={
+    ...pixVars(vals.pix),
+    faixa: vals.faixa||'Nenhuma',
+    qtdContas: String(vals.qtd).padStart(2,'0'),
+    desconto: vals.desc,
+    valorUnitario: plain(vals.valor),
+    valorFinal: plain(vals.final),
+  };
   let body='';
-  if(tpl){
-    body=renderBudget(resolveBudgetBody(tpl),{
-      ...pixVars(vals.pix),
-      faixa: vals.faixa||'Nenhuma',
-      qtdContas: String(vals.qtd).padStart(2,'0'),
-      desconto: vals.desc,
-      valorUnitario: plain(vals.valor),
-      valorFinal: plain(vals.final),
-    });
+  const resolved=resolveBudgetBody(tpl, tplId);
+  if(resolved){
+    body=renderBudget(resolved, vars);
   } else {
-    body='📋 --- ORÇAMENTO (CONTAS) ---\n'+pixHeader(vals.pix)
-      +'Faixa: '+vals.faixa+'\nQuantidade de contas: '+String(vals.qtd).padStart(2,'0')+'\nDesconto aplicado: '+vals.desc+'%\n💰 Valor final: R$ '+plain(vals.final);
+    body=renderBudget(
+      '💬 *ORÇAMENTO CONTAS*\n\nChave Pix - {{tipoPix}}\nChave: ```{{chavePix}}```\nNome: {{nomeTitular}}\nBanco: {{banco}}\n\nFaixa: {{faixa}}\nQnt. contas: {{qtdContas}}\nDesconto: {{desconto}}%\n\n✅ *Total: R$ {{valorFinal}}*\n\n*MARCAR ESTA MENSAGEM COM O COMPROVANTE*',
+      vars
+    );
   }
   return stamp(appendBudgetMessage(body, cfg.messageContas));
 }
@@ -412,32 +432,38 @@ function extraLinhasMontante(vals){
 }
 function templateMontante(vals){
   const cfg=budgetCfg();
-  const tpl=findBudgetTemplate(cfg.templateIdMontante,'MONTANTE');
+  const tplId=cfg.templateIdMontante||'montante-formal';
+  const tpl=findBudgetTemplate(tplId,'MONTANTE');
   const grupo=normalizeMontanteGrupo(state.mgrupo);
   const extras=extraLinhasMontante(vals);
+  const vars={
+    ...pixVars(vals.pix),
+    grupo,
+    montante: plain(vals.montante),
+    qtdContas: String(vals.qtd).padStart(2,'0'),
+    taxa: vals.taxa,
+    desconto: vals.desc,
+    valorFinal: plain(vals.final),
+    extraLinhas: extras,
+  };
   let body='';
-  if(tpl){
-    body=renderBudget(resolveBudgetBody(tpl),{
-      ...pixVars(vals.pix),
-      grupo,
-      montante: plain(vals.montante),
-      qtdContas: String(vals.qtd).padStart(2,'0'),
-      taxa: vals.taxa,
-      desconto: vals.desc,
-      valorFinal: plain(vals.final),
-      extraLinhas: extras,
-    });
-    if(grupo && body.indexOf(grupo)<0){
-      body=/Montante:/i.test(body)?body.replace(/Montante:/i,'Grupo: '+grupo+'\nMontante:'):('Grupo: '+grupo+'\n'+body);
-    }
-    if(extras && body.indexOf('aposta valida')<0){
-      body=/Montante:\s*R\$[^\n]*/i.test(body)
-        ? body.replace(/(Montante:\s*R\$[^\n]*)/i,'$1\n'+extras.trim())
-        : (extras+body);
-    }
+  const resolved=resolveBudgetBody(tpl, tplId);
+  if(resolved){
+    body=renderBudget(resolved, vars);
   } else {
-    body='📋 --- ORÇAMENTO (MONTANTE) ---\n'+pixHeader(vals.pix)
-      +'Grupo: '+grupo+'\nMontante: R$ '+plain(vals.montante)+'\n'+extras+'Quantidade de contas: '+String(vals.qtd).padStart(2,'0')+'\nTaxa aplicada: '+vals.taxa+'%\nDesconto aplicado: '+vals.desc+'%\n💰 Valor final: R$ '+plain(vals.final);
+    // Fallback = formal do site (nunca clássico 📋).
+    body=renderBudget(
+      '💬 *ORÇAMENTO MONTANTE*\n\nChave Pix - {{tipoPix}}\nChave: ```{{chavePix}}```\nNome: {{nomeTitular}}\nBanco: {{banco}}\n\nMontante: R$ {{montante}}\n{{extraLinhas}}Qnt. contas: {{qtdContas}}\nTaxa: {{taxa}}%\nDesconto: {{desconto}}%\n\n✅ *Total: R$ {{valorFinal}}*\n\n*MARCAR ESTA MENSAGEM COM O COMPROVANTE*',
+      vars
+    );
+  }
+  if(grupo && body.indexOf(grupo)<0){
+    body=/Montante:/i.test(body)?body.replace(/Montante:/i,'Grupo: '+grupo+'\nMontante:'):('Grupo: '+grupo+'\n'+body);
+  }
+  if(extras && body.indexOf('aposta valida')<0){
+    body=/Montante:\s*R\$[^\n]*/i.test(body)
+      ? body.replace(/(Montante:\s*R\$[^\n]*)/i,'$1\n'+extras.trim())
+      : (extras+body);
   }
   return stamp(appendBudgetMessage(body, cfg.messageMontante));
 }
@@ -685,18 +711,24 @@ function refresh(){
     });
     const tot=document.getElementById('multi-total'); if(tot) tot.textContent=money(total);
     const cfg=budgetCfg();
-    const tpl=findBudgetTemplate(cfg.templateIdMultiplo,'MULTIPLO');
+    const tplId=cfg.templateIdMultiplo||'multi-formal';
+    const tpl=findBudgetTemplate(tplId,'MULTIPLO');
     const pixOpt=document.getElementById('pix')?.selectedOptions?.[0];
+    const vars={
+      ...pixVars(pixOpt),
+      itemsBody: lines.join('\n\n'),
+      totalGeral: plain(total),
+      itemCount: state.multi.length,
+    };
     let body='';
-    if(tpl){
-      body=renderBudget(resolveBudgetBody(tpl),{
-        ...pixVars(pixOpt),
-        itemsBody: lines.join('\n\n'),
-        totalGeral: plain(total),
-        itemCount: state.multi.length,
-      });
+    const resolved=resolveBudgetBody(tpl, tplId);
+    if(resolved){
+      body=renderBudget(resolved, vars);
     } else {
-      body='📋 --- ORÇAMENTO MÚLTIPLO ---\n'+pixHeader(pixOpt)+lines.join('\n\n')+'\n\nTotal geral: R$ '+plain(total);
+      body=renderBudget(
+        '💬 *ORÇAMENTO MÚLTIPLO*\n\nChave Pix - {{tipoPix}}\nChave: ```{{chavePix}}```\nNome: {{nomeTitular}}\nBanco: {{banco}}\n\n{{itemsBody}}\n\n✅ *Total: R$ {{totalGeral}}*\n\n*MARCAR ESTA MENSAGEM COM O COMPROVANTE*',
+        vars
+      );
     }
     body=stamp(appendBudgetMessage(body, cfg.messageMultiplo));
     if(text && !state.edited.multiplo){ state.text.multiplo=body; text.value=body; }
@@ -807,7 +839,7 @@ async function refreshCatalogSoft(forceCompany){
       }
       if(taxa && tab==='montante'){
         const rt=rates();
-        taxa.innerHTML=rt.map(r=>'<option value="'+r.id+'" data-taxa="'+r.taxa+'" data-mult="'+(r.mult||r.multiplier||'')+'">'+(r.label||r.taxa+'%')+'</option>').join('');
+        taxa.innerHTML=rt.map(r=>'<option value="'+r.id+'" data-taxa="'+r.taxa+'" data-mult="'+(r.multiplicador||r.mult||r.multiplier||0)+'">'+(r.label||r.taxa+'%')+'</option>').join('');
         if(snapTaxa && [...taxa.options].some(o=>o.value===snapTaxa)) taxa.value=snapTaxa;
         else if(rt[0]) taxa.value=rt[0].id;
       }

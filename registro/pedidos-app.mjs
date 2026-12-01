@@ -279,7 +279,7 @@ function minuteStamp(iso) {
   return value.getFullYear() + '-' + pad(value.getMonth() + 1) + '-' + pad(value.getDate()) + 'T' + pad(value.getHours()) + ':' + pad(value.getMinutes());
 }
 async function depositFor(session, order) {
-  const contas = order.type === 'contas';
+  const contas = order.type === 'contas' || order.type === 'media';
   if (!contas) {
     return Number((order.amountData && (order.amountData.valorMontante || order.amountData.deposit)) || 0);
   }
@@ -303,8 +303,8 @@ async function depositFor(session, order) {
   return Number((order.accountData && order.accountData.deposit) || 0);
 }
 async function operationFromOrder(session, order) {
-  const contas = order.type === 'contas';
-  const module = contas ? 'contas' : 'montante';
+  const contas = order.type === 'contas' || order.type === 'media';
+  const module = order.type === 'media' ? 'media' : contas ? 'contas' : 'montante';
   const now = new Date().toISOString();
   const deposit = await depositFor(session, order);
   const blogger = contas
@@ -357,7 +357,7 @@ async function operationFromOrder(session, order) {
 }
 async function passTurnIfMine(sector) {
   const state = await localRequest(Number(process.env.DFS_PORT || 8767) || 8767, 'GET', '/fila/estado', null);
-  const ops = sector === 'montante' ? state.montante : state.contas;
+  const ops = sector === 'montante' ? state.montante : sector === 'media' ? (state.media || state.contas) : state.contas;
   const me = String((state.me && state.me.id) || '');
   const active = (Array.isArray(ops) ? ops : []).filter((op) => op && op.active !== false);
   if (!me || !active[0] || String(active[0].userId) !== me || active.length < 2) return 'not-their-turn';
@@ -430,7 +430,7 @@ async function acceptDesignated(session, orderId, options) {
         : 'Pedido ' + code + ' assumido. A operação já está registrada.',
     };
   }
-  const sector = order.type === 'montante' ? 'montante' : 'contas';
+  const sector = order.type === 'montante' ? 'montante' : order.type === 'media' ? 'media' : 'contas';
   const jumped = await passTurnIfMine(sector);
   return { ok: true, skipped: jumped === 'skipped' };
 }
@@ -454,6 +454,7 @@ function markedModules(order) {
   return {
     contas: has ? !!added.contas : order.type === 'contas',
     montante: has ? !!added.montante : order.type === 'montante',
+    media: has ? !!added.media : order.type === 'media',
   };
 }
 function publicOrder(order) {
@@ -564,7 +565,7 @@ async function addHistory(session, order, action, notes) {
   });
 }
 async function toggleModule(session, id, module) {
-  if (module !== 'contas' && module !== 'montante') throw new Error('Módulo inválido.');
+  if (module !== 'contas' && module !== 'montante' && module !== 'media') throw new Error('Módulo inválido.');
   const order = await readOrder(session, id);
   if (!order) throw new Error('Pedido não encontrado.');
   if (!canOversee(session) && order.responsibleOperatorId !== session.userId) {
@@ -1251,7 +1252,7 @@ async function saveQueueAlertSettings(session, settings) {
   return settings;
 }
 async function queueAction(session, action, sector) {
-  const sectorId = sector === 'montante' ? 'montante' : 'contas';
+  const sectorId = sector === 'montante' ? 'montante' : sector === 'media' ? 'media' : 'contas';
   if (!['enter', 'leave', 'pause', 'pass'].includes(action)) {
     throw new Error('Ação inválida.');
   }
@@ -1371,12 +1372,8 @@ function rangeGroupOf(item) {
 }
 function montanteGroupOf(item) {
   const raw = String((item && (item.grupo || item.categoria || item.group)) || '').replace(/\s+/g, ' ').trim();
-  const match = raw.match(/(?:grupo|lista)\s*0*(\d+)/i);
-  if (match) {
-    const n = match[1].padStart(2, '0');
-    if (n === '01') return 'Grupo 01';
-    if (n === '02') return 'Grupo 02';
-  }
+  const explicit = normalizeCategoryLabel(raw);
+  if (explicit) return explicit;
   return 'Grupo 01';
 }
 function loadBudgetTemplatesFile() {
@@ -1523,13 +1520,13 @@ async function loadRegistroDados(session) {
       budgetDefaults: parseBudgetDefaults(null, catalogEmpty.defaults || {}),
       budgetTemplates: catalogEmpty.templates || [],
       budgetDefaultIds: catalogEmpty.defaults || {},
-      queue: { contas: [], montante: [] },
+      queue: { contas: [], montante: [], media: [] },
     };
   }
   const filters = [{ field: 'companyId', op: '==', value: companyId }];
   const token = session.token;
   const catalog = loadBudgetTemplatesFile();
-  const [rangesRes, ratesRes, rulesRes, campaignsRes, usersRes, clientsRes, queueState, budgetRes] = await Promise.all([
+  const [rangesRes, ratesRes, rulesRes, campaignsRes, usersRes, clientsRes, queueState, budgetRes, groupsRes] = await Promise.all([
     panelRequest('query', { collection: 'calculatorRanges', filters, limit: 0, dfs_token: token }),
     panelRequest('query', { collection: 'calculatorMontanteRates', filters, limit: 0, dfs_token: token }),
     panelRequest('query', { collection: 'calculatorMontanteAccountRules', filters, limit: 0, dfs_token: token }),
@@ -1538,6 +1535,7 @@ async function loadRegistroDados(session) {
     panelRequest('query', { collection: 'clients', filters, limit: 0, dfs_token: token }),
     loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [] })),
     panelRequest('read', { collection: 'settings', id: 'calculator_budget_' + companyId, dfs_token: token }).catch(() => null),
+    panelRequest('query', { collection: 'operationGroups', filters, limit: 0, dfs_token: token }).catch(() => null),
   ]);
   const ranges = rowsOf(rangesRes).map((item) => ({
     id: item.id,
@@ -1545,6 +1543,11 @@ async function loadRegistroDados(session) {
     valor: Number(item.valor) || 0,
     categoria: String(item.categoria || item.grupo || item.group || ''),
     grupo: rangeGroupOf(item),
+    module: String(item.module || item.modulo || 'contas').toLowerCase() === 'media' || String(item.module || '').toLowerCase() === 'média'
+      ? 'media'
+      : 'contas',
+    somaInicio: item.somaInicio,
+    somaFim: item.somaFim,
     order: item.order,
   })).filter((item) => item.nome).sort((a, b) => Number(a.order ?? 9999) - Number(b.order ?? 9999));
   const rates = rowsOf(ratesRes).map((item) => {
@@ -1570,6 +1573,22 @@ async function loadRegistroDados(session) {
     qtdContas: Number(item.qtdContas) || 0,
     grupo: montanteGroupOf(item),
   })).filter((item) => item.montante > 0).sort((a, b) => a.montante - b.montante);
+  const groupDocs = rowsOf(groupsRes);
+  const groupDoc = groupDocs.find((row) => String(row.companyId || row.id || '') === String(companyId)) || groupDocs[0] || null;
+  function groupsForSector(sector, fallback) {
+    const by = groupDoc && groupDoc.bySector;
+    const raw = by && by[sector];
+    if (Array.isArray(raw) && raw.length) return raw.map((x) => normalizeCategoryLabel(x)).filter(Boolean);
+    if (groupDoc && Array.isArray(groupDoc.groups) && groupDoc.groups.length && !(by && Object.keys(by).length)) {
+      return groupDoc.groups.map((x) => normalizeCategoryLabel(x)).filter(Boolean);
+    }
+    return fallback.slice();
+  }
+  const groups = {
+    contas: groupsForSector('contas', ['Grupo 01', 'Grupo 02', 'Grupo 03']),
+    media: groupsForSector('media', ['Grupo 01', 'Grupo 02', 'Grupo 03']),
+    montante: groupsForSector('montante', ['Grupo 01', 'Grupo 02']),
+  };
   const campaigns = rowsOf(campaignsRes);
   const users = rowsOf(usersRes).filter((user) => user.status === 'active');
   const operators = users.filter((user) => {
@@ -1610,9 +1629,20 @@ async function loadRegistroDados(session) {
       });
     });
   });
-  const budgetRaw = budgetRes && budgetRes.json
-    ? (budgetRes.json.data || budgetRes.json.doc || budgetRes.json)
-    : null;
+  // read settings → { exists, id, data }. Às vezes data vem aninhado.
+  let budgetRaw = null;
+  if (budgetRes && budgetRes.json) {
+    const j = budgetRes.json;
+    if (j.data && typeof j.data === 'object') {
+      budgetRaw = (j.data.data && typeof j.data.data === 'object' && j.data.templateBodies == null)
+        ? j.data.data
+        : j.data;
+    } else if (j.doc && typeof j.doc === 'object') {
+      budgetRaw = j.doc.data || j.doc;
+    } else if (j.templateBodies || j.templateIdMontante || j.templateIdContas) {
+      budgetRaw = j;
+    }
+  }
   const budgetDefaults = parseBudgetDefaults(budgetRaw, catalog.defaults || {});
   return {
     ok: true,
@@ -1630,6 +1660,7 @@ async function loadRegistroDados(session) {
     },
     companyName: session.companyName || '',
     ranges,
+    groups,
     rates,
     rules,
     campaigns,
@@ -1773,10 +1804,14 @@ function qtdFromMontante(value, rules, grupo) {
 async function skipDesignatedOperatorTurn(session, order) {
   const operatorId = String((order && order.assignedOperatorId) || '').trim();
   if (!operatorId) return;
-  const sectorId = order.type === 'montante' ? 'montante' : 'contas';
+  const sectorId = order.type === 'montante' ? 'montante' : order.type === 'media' ? 'media' : 'contas';
   try {
     const state = await loadQueueState(session);
-    let ops = (sectorId === 'montante' ? state.montante : state.contas) || [];
+    let ops = (sectorId === 'montante'
+      ? state.montante
+      : sectorId === 'media'
+        ? (state.media || state.contas)
+        : state.contas) || [];
     ops = ops.slice();
     const positioned = assignQueuePositions(ops);
     const mine = positioned.find((op) => String(op.userId) === operatorId);

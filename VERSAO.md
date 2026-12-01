@@ -1,3 +1,4 @@
+- Registro **1.0.70**: orçamento usa o texto configurado da empresa (calculator_budget) e a aposta da taxa.
 - Registro **1.0.69**: orçamento da Calculadora acompanha a empresa selecionada no Registro (igual ao site).
 - Registro **1.0.68**: corrige pedidos-app UTF-16 da 1.0.67; designar qualquer ativo -> fim (igual site/1.0.65).
 - Registro **1.0.67**: retira a 1.0.66; volta a designar qualquer ativo para o fim (conteudo 1.0.65).
