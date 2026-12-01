@@ -1076,10 +1076,11 @@ function writeQueuePending(items) {
     fs.writeFileSync(queuePendingFile, JSON.stringify({ items: items || [] }));
   } catch (e) {}
 }
-function queueStateFromOps(session, contas, montante, meta) {
+function queueStateFromOps(session, contas, montante, meta, media) {
   const meId = String(session.userId || '');
   const contasOps = Array.isArray(contas) ? contas : [];
   const montanteOps = Array.isArray(montante) ? montante : [];
+  const mediaOps = Array.isArray(media) ? media : [];
   return {
     ok: true,
     me: { id: meId, name: session.name || '' },
@@ -1091,8 +1092,10 @@ function queueStateFromOps(session, contas, montante, meta) {
     lastResetType: (meta && meta.lastResetType) || '',
     contas: contasOps,
     montante: montanteOps,
+    media: mediaOps,
     meContas: contasOps.find((op) => String(op.userId) === meId) || null,
     meMontante: montanteOps.find((op) => String(op.userId) === meId) || null,
+    meMedia: mediaOps.find((op) => String(op.userId) === meId) || null,
   };
 }
 function buildOnceResetAt(resetDate, resetTime) {
@@ -1181,10 +1184,11 @@ async function ensureQueueAutoReset(session, settingsDoc) {
 }
 async function loadQueueState(session) {
   try {
-    let [settingsDoc, contasDoc, montanteDoc] = await Promise.all([
+    let [settingsDoc, contasDoc, montanteDoc, mediaDoc] = await Promise.all([
       readDoc(session, 'queueSettings', 'global'),
       readDoc(session, 'queueSectors', 'contas'),
       readDoc(session, 'queueSectors', 'montante'),
+      readDoc(session, 'queueSectors', 'media').catch(() => null),
     ]);
     settingsDoc = await ensureQueueAutoReset(session, settingsDoc || {});
     if (settingsDoc && (settingsDoc.lastResetType === 'auto')) {
@@ -1192,15 +1196,18 @@ async function loadQueueState(session) {
       const refreshed = await Promise.all([
         readDoc(session, 'queueSectors', 'contas'),
         readDoc(session, 'queueSectors', 'montante'),
+        readDoc(session, 'queueSectors', 'media').catch(() => null),
       ]);
       contasDoc = refreshed[0];
       montanteDoc = refreshed[1];
+      mediaDoc = refreshed[2];
     }
     const resetTime = (settingsDoc && settingsDoc.resetTime) || '00:00';
     const lastResetAt = settingsDoc && settingsDoc.lastResetAt;
     const lastResetType = (settingsDoc && settingsDoc.lastResetType) || '';
     const contas = filterActiveCycleQueueOperators((contasDoc && contasDoc.operators) || [], resetTime, lastResetAt);
     const montante = filterActiveCycleQueueOperators((montanteDoc && montanteDoc.operators) || [], resetTime, lastResetAt);
+    const media = filterActiveCycleQueueOperators((mediaDoc && mediaDoc.operators) || [], resetTime, lastResetAt);
     const state = queueStateFromOps(session, contas, montante, {
       resetTime,
       lastResetAt,
@@ -1208,7 +1215,7 @@ async function loadQueueState(session) {
       resetDate: (settingsDoc && settingsDoc.resetDate) || '',
       resetMode: (settingsDoc && settingsDoc.resetMode) || '',
       resetArmedAt: (settingsDoc && settingsDoc.resetArmedAt) || '',
-    });
+    }, media);
     writeQueueStateCache(state);
     return state;
   } catch (e) {
@@ -1267,7 +1274,11 @@ async function queueAction(session, action, sector) {
     if (!cached || !cached.ok) throw e;
     state = { ...cached, offline: true };
   }
-  let ops = sectorId === 'contas' ? (state.contas || []).slice() : (state.montante || []).slice();
+  let ops = sectorId === 'montante'
+    ? (state.montante || []).slice()
+    : sectorId === 'media'
+      ? (state.media || state.contas || []).slice()
+      : (state.contas || []).slice();
   const todayStr = localDateString();
   const nowIso = new Date().toISOString();
   let logAction = action;
@@ -1376,27 +1387,49 @@ function montanteGroupOf(item) {
   if (explicit) return explicit;
   return 'Grupo 01';
 }
+function cloneContasTemplatesAsMedia(templates) {
+  return (Array.isArray(templates) ? templates : [])
+    .filter((t) => t && t.kind === 'CONTAS')
+    .map((t) => ({
+      ...t,
+      id: String(t.id || '').replace(/^contas-/, 'media-'),
+      kind: 'MEDIA',
+      body: String(t.body || '')
+        .replace(/--- ORÇAMENTO \(CONTAS\) ---/g, '--- ORÇAMENTO (MÉDIA) ---')
+        .replace(/\*ORÇAMENTO CONTAS\*/g, '*ORÇAMENTO MÉDIA*')
+        .replace(/\*Orçamento Contas\*/g, '*Orçamento Média*')
+        .replace(/Orçamento Contas/g, 'Orçamento Média')
+        .replace(/Checklist do orçamento \(Contas\)/g, 'Checklist do orçamento (Média)')
+        .replace(/exclusivo — Contas/g, 'exclusivo — Média')
+        .replace(/^⚡ Contas:/m, '⚡ Média:'),
+    }));
+}
 function loadBudgetTemplatesFile() {
   try {
     const file = path.join(__dirname, 'budget-templates.json');
-    if (!fs.existsSync(file)) return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal' } };
+    if (!fs.existsSync(file)) {
+      return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' } };
+    }
     const json = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return {
-      templates: Array.isArray(json.templates) ? json.templates : [],
-      defaults: json.defaults && typeof json.defaults === 'object'
-        ? json.defaults
-        : { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal' },
-    };
+    const base = Array.isArray(json.templates) ? json.templates : [];
+    const hasMedia = base.some((t) => t && t.kind === 'MEDIA');
+    const templates = hasMedia ? base : base.concat(cloneContasTemplatesAsMedia(base));
+    const defaults = json.defaults && typeof json.defaults === 'object'
+      ? Object.assign({ MEDIA: 'media-formal' }, json.defaults)
+      : { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' };
+    return { templates, defaults };
   } catch (err) {
-    return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal' } };
+    return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' } };
   }
 }
 function parseBudgetDefaults(data, fallbackIds) {
   const empty = {
     messageMontante: '',
     messageContas: '',
+    messageMedia: '',
     messageMultiplo: '',
     templateIdContas: fallbackIds.CONTAS || 'contas-formal',
+    templateIdMedia: fallbackIds.MEDIA || 'media-formal',
     templateIdMontante: fallbackIds.MONTANTE || 'montante-formal',
     templateIdMultiplo: fallbackIds.MULTIPLO || 'multi-formal',
     templateBodies: {},
@@ -1416,8 +1449,10 @@ function parseBudgetDefaults(data, fallbackIds) {
   return {
     messageMontante: typeof data.messageMontante === 'string' ? data.messageMontante : '',
     messageContas: typeof data.messageContas === 'string' ? data.messageContas : '',
+    messageMedia: typeof data.messageMedia === 'string' ? data.messageMedia : '',
     messageMultiplo: typeof data.messageMultiplo === 'string' ? data.messageMultiplo : '',
     templateIdContas: pickId(data.templateIdContas, empty.templateIdContas),
+    templateIdMedia: pickId(data.templateIdMedia, empty.templateIdMedia),
     templateIdMontante: pickId(data.templateIdMontante, empty.templateIdMontante),
     templateIdMultiplo: pickId(data.templateIdMultiplo, empty.templateIdMultiplo),
     templateBodies: bodies,
@@ -1673,6 +1708,7 @@ async function loadRegistroDados(session) {
     queue: {
       contas: Array.isArray(queueState.contas) ? queueState.contas : [],
       montante: Array.isArray(queueState.montante) ? queueState.montante : [],
+      media: Array.isArray(queueState.media) ? queueState.media : [],
     },
   };
 }
