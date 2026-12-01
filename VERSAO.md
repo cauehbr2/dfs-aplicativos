@@ -1,4 +1,5 @@
-﻿- Registro **1.0.65**: designar qualquer ativo da fila manda para o fim (igual ao site).
+﻿- Registro **1.0.66**: ao designar, so o 1o da fila vai ao fim; ADM manda qualquer um na Gestao.
+- Registro **1.0.65**: designar qualquer ativo da fila manda para o fim (igual ao site).
 - Fila **1.0.28**: status offline/cache e porta 8767; `fila.ui` alinhado ao `fila.html`.
 - Registro **1.0.64**: anotação e print de volta por pedido (não unificado).
 - Operações **1.0.87**: sobe o Node a partir do .pak (corrige ERR_CONNECTION_REFUSED). Calc 1.1.45.
