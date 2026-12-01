@@ -1496,6 +1496,10 @@ function paintInner() {
   const ranges = rangesOfGrupo();
   const rates = ratesOfGrupo();
   const ops = operatorsForType();
+  const allRanges = (dados && dados.ranges) || [];
+  const syncWarn = currentCompanyId && !allRanges.length
+    ? '<div class="empty" style="margin:0 0 12px;padding:12px 14px;border:1px solid rgba(248,113,113,.35);background:rgba(127,29,29,.25)"><strong style="color:#fecaca">Catálogo da empresa vazio</strong><p style="margin:6px 0 0;color:#fca5a5;font-size:12px">Faixas/taxas não vieram do painel. Feche o Registro, abra de novo pelo link da empresa e atualize o app.</p></div>'
+    : '';
   const qtdSnap = Number(snap.qtd) || 1;
   const montSnap = Number(snap.montante) || 0;
   const campContas = campaignPct('contas', state.grupo, null, qtdSnap);
@@ -1550,6 +1554,7 @@ function paintInner() {
     + '<form id="form">'
     + '<div class="form-scroll" id="form-scroll">'
     + '<div class="paste-hint">Ctrl+V cola orçamento da calculadora nos campos · Ctrl+V com print cola imagem nas anotações (até 4)</div>'
+    + syncWarn
     + '<div><label class="cap">Tipo do Pedido <span class="req">*</span></label><div class="seg" id="types">'
     + '<button type="button" data-type="contas" class="' + (state.type === 'contas' ? 'on' : '') + '">Op. Contas</button>'
     + '<button type="button" data-type="media" class="' + (state.type === 'media' ? 'on' : '') + '">Op. Média</button>'

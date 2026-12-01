@@ -151,33 +151,23 @@ function panelRequest(apiPath, payload) {
   const token = payload && payload.dfs_token ? String(payload.dfs_token) : '';
   const jsonStr = JSON.stringify(payload || {});
   // Prints em dataUrl estouram form-urlencoded (HostGator corta). JSON no body aguenta.
-  const hasDataUrl = !!(payload && payload.data && typeof payload.data.dataUrl === 'string');
-  const useJson = hasDataUrl || jsonStr.length > 45000;
+  // Sempre JSON: form-urlencoded + dfs_json falhava em alguns logins de empresa (faixas/Pix vinham vazios).
   return new Promise((resolve, reject) => {
     const url = new URL('/wp-admin/admin-ajax.php', origin);
     url.searchParams.set('action', 'dfs');
     url.searchParams.set('path', String(apiPath || ''));
-    if (token && useJson) url.searchParams.set('dfs_token', token);
-    let data;
-    const headers = { 'Content-Length': 0 };
-    if (useJson) {
-      data = jsonStr;
-      headers['Content-Type'] = 'application/json; charset=utf-8';
-      if (token) {
-        headers.Authorization = 'Bearer ' + token;
-        headers['X-DFS-Token'] = token;
-      }
-    } else {
-      const body = new URLSearchParams();
-      body.set('action', 'dfs');
-      body.set('path', String(apiPath || ''));
-      if (token) body.set('dfs_token', token);
-      body.set('dfs_json', jsonStr);
-      data = body.toString();
-      headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
+    if (token) url.searchParams.set('dfs_token', token);
+    const data = jsonStr;
+    const headers = {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': Buffer.byteLength(data),
+    };
+    if (token) {
+      headers.Authorization = 'Bearer ' + token;
+      headers['X-DFS-Token'] = token;
     }
-    headers['Content-Length'] = Buffer.byteLength(data);
-    const req = https.request(url, {
+    const transport = url.protocol === 'http:' ? http : https;
+    const req = transport.request(url, {
       method: 'POST',
       headers,
       timeout: 90000,
@@ -1509,9 +1499,17 @@ function parseBudgetDefaults(data, fallbackIds) {
 async function listSessionCompanies(session) {
   const token = session.token;
   const role = String(session.role || '');
+  const companyDocs = await panelRequest('query', { collection: 'companies', limit: 0, dfs_token: token })
+    .then((res) => rowsOf(res))
+    .catch(() => []);
+  const nameById = new Map();
+  companyDocs.forEach((item) => {
+    const id = String(item.id || '').trim();
+    if (!id) return;
+    nameById.set(id, String(item.name || item.nome || id));
+  });
   if (role === 'ADM_MASTER') {
-    const res = await panelRequest('query', { collection: 'companies', limit: 0, dfs_token: token });
-    return rowsOf(res)
+    return companyDocs
       .filter((item) => String(item.status || 'active') === 'active')
       .map((item) => ({
         id: String(item.id || ''),
@@ -1529,14 +1527,14 @@ async function listSessionCompanies(session) {
     if (!id || map.has(id)) return;
     map.set(id, {
       id,
-      name: String(link.companyName || link.name || id),
+      name: String(link.companyName || link.name || nameById.get(id) || id),
     });
   });
   const currentId = String(session.companyId || '').trim();
   if (currentId && !map.has(currentId)) {
     map.set(currentId, {
       id: currentId,
-      name: String(session.companyName || currentId),
+      name: String(session.companyName || nameById.get(currentId) || currentId),
     });
   }
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -1618,19 +1616,35 @@ async function loadRegistroDados(session) {
   const filters = [{ field: 'companyId', op: '==', value: companyId }];
   const token = session.token;
   const catalog = loadBudgetTemplatesFile();
-  const [rangesRes, ratesRes, rulesRes, campaignsRes, usersRes, clientsRes, queueState, budgetRes, groupsRes] = await Promise.all([
-    panelRequest('query', { collection: 'calculatorRanges', filters, limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'calculatorMontanteRates', filters, limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'calculatorMontanteAccountRules', filters, limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'campaigns', filters, limit: 0, dfs_token: token }),
-    // Sem filtro companyId: inclui quem só tem vínculo em companyLinks (API já isola por empresa).
-    panelRequest('query', { collection: 'users', filters: [], limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'clients', filters, limit: 0, dfs_token: token }),
+  const safeQuery = (collection, useCompanyFilter) => panelRequest('query', {
+    collection,
+    filters: useCompanyFilter ? filters : [],
+    limit: 0,
+    dfs_token: token,
+  }).catch((err) => ({ status: 0, json: { docs: [], _err: String((err && err.message) || err || '') } }));
+  // Faixas/taxas primeiro (crítico). Depois o resto — um POST pesado não pode zerar o catálogo.
+  const [rangesRes, ratesRes, rulesRes] = await Promise.all([
+    safeQuery('calculatorRanges', true),
+    safeQuery('calculatorMontanteRates', true),
+    safeQuery('calculatorMontanteAccountRules', true),
+  ]);
+  const [campaignsRes, usersRes, clientsRes, queueState, budgetRes, groupsRes] = await Promise.all([
+    safeQuery('campaigns', true),
+    // Sem filtro: inclui vínculo só em companyLinks. API já isola por empresa no can_read.
+    safeQuery('users', false),
+    safeQuery('clients', true),
     loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [], media: [] })),
     panelRequest('read', { collection: 'settings', id: 'calculator_budget_' + companyId, dfs_token: token }).catch(() => null),
-    panelRequest('query', { collection: 'operationGroups', filters, limit: 0, dfs_token: token }).catch(() => null),
+    safeQuery('operationGroups', true),
   ]);
-  const ranges = rowsOf(rangesRes).map((item) => ({
+  const sameCompany = (item) => String((item && item.companyId) || '') === companyId;
+  let rangeRows = rowsOf(rangesRes).filter(sameCompany);
+  // Fallback: se o filtro do servidor veio vazio, tenta a coleção visível ao token e filtra aqui.
+  if (!rangeRows.length) {
+    const fallback = await safeQuery('calculatorRanges', false);
+    rangeRows = rowsOf(fallback).filter(sameCompany);
+  }
+  const ranges = rangeRows.map((item) => ({
     id: item.id,
     nome: String(item.nome || ''),
     valor: Number(item.valor) || 0,
@@ -1643,7 +1657,12 @@ async function loadRegistroDados(session) {
     somaFim: item.somaFim,
     order: item.order,
   })).filter((item) => item.nome).sort((a, b) => Number(a.order ?? 9999) - Number(b.order ?? 9999));
-  const rates = rowsOf(ratesRes).map((item) => {
+  let rateRows = rowsOf(ratesRes).filter(sameCompany);
+  if (!rateRows.length) {
+    const fallbackRates = await safeQuery('calculatorMontanteRates', false);
+    rateRows = rowsOf(fallbackRates).filter(sameCompany);
+  }
+  const rates = rateRows.map((item) => {
     const taxa = Number(item.taxa) || 0;
     const multiplicador = Number(item.multiplicador) || 0;
     const multLabel = multiplicador.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -1661,7 +1680,12 @@ async function loadRegistroDados(session) {
       order: item.order,
     };
   }).sort((a, b) => Number(a.order ?? 9999) - Number(b.order ?? 9999));
-  const rules = rowsOf(rulesRes).map((item) => ({
+  let ruleRows = rowsOf(rulesRes).filter(sameCompany);
+  if (!ruleRows.length) {
+    const fallbackRules = await safeQuery('calculatorMontanteAccountRules', false);
+    ruleRows = rowsOf(fallbackRules).filter(sameCompany);
+  }
+  const rules = ruleRows.map((item) => ({
     montante: Number(item.montante) || 0,
     qtdContas: Number(item.qtdContas) || 0,
     grupo: montanteGroupOf(item),
@@ -1771,6 +1795,15 @@ async function loadRegistroDados(session) {
     budgetDefaults,
     budgetTemplates: catalog.templates || [],
     budgetDefaultIds: catalog.defaults || {},
+    sync: {
+      companyId,
+      ranges: ranges.length,
+      rates: rates.length,
+      rules: rules.length,
+      operators: operators.length,
+      clients: clients.length,
+      pix: pix.length,
+    },
     queue: {
       contas: Array.isArray(queueState.contas) ? queueState.contas : [],
       montante: Array.isArray(queueState.montante) ? queueState.montante : [],
