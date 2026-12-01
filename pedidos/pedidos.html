@@ -57,24 +57,24 @@
   .company { display:flex; align-items:center; gap:8px; color:#a1a1aa; background:rgba(24,24,27,.6); }
   .company strong { color:#e4e4e7; font-weight:700; }
   .kpi-strip {
-    display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:12px;
-    padding:12px 16px 0; background:rgba(9,9,11,.9);
+    display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:8px;
+    padding:8px 16px 0; background:rgba(9,9,11,.9);
   }
   .kpi {
-    border:1px solid #27272a; background:rgba(24,24,27,.55); border-radius:16px; padding:12px 14px; min-width:0;
+    border:1px solid #27272a; background:rgba(24,24,27,.55); border-radius:12px; padding:8px 10px; min-width:0;
   }
-  .kpi .kpi-top { display:flex; align-items:center; gap:8px; margin-bottom:8px; min-width:0; }
+  .kpi .kpi-top { display:flex; align-items:center; gap:6px; margin-bottom:4px; min-width:0; }
   .kpi .kpi-ico {
-    width:28px; height:28px; border-radius:8px; display:grid; place-items:center; flex:none;
+    width:20px; height:20px; border-radius:6px; display:grid; place-items:center; flex:none;
   }
-  .kpi .kpi-ico svg { width:14px; height:14px; }
+  .kpi .kpi-ico svg { width:11px; height:11px; }
   .kpi .kpi-label {
-    font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    font-size:9px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
   .kpi .kpi-value {
-    font-size:16px; font-weight:900; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    font-size:13px; font-weight:900; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
-  .kpi.split { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .kpi.split { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
   .kpi.split .kpi-col { min-width:0; }
   .kpi.tone-red .kpi-label, .kpi .tone-red { color:#f87171; }
   .kpi.tone-red .kpi-ico { background:rgba(239,68,68,.12); color:#ef4444; }
