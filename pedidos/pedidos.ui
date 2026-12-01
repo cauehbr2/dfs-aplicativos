@@ -57,24 +57,25 @@
   .company { display:flex; align-items:center; gap:8px; color:#a1a1aa; background:rgba(24,24,27,.6); }
   .company strong { color:#e4e4e7; font-weight:700; }
   .kpi-strip {
-    display:grid; grid-template-columns:repeat(6, minmax(0, 1fr)); gap:8px;
-    padding:8px 16px 0; background:rgba(9,9,11,.9);
+    display:flex; flex-wrap:nowrap; align-items:stretch; gap:8px;
+    padding:8px 16px 0; background:rgba(9,9,11,.9); overflow-x:auto;
   }
   .kpi {
-    border:1px solid #27272a; background:rgba(24,24,27,.55); border-radius:12px; padding:8px 10px; min-width:0;
+    border:1px solid #27272a; background:rgba(24,24,27,.55); border-radius:12px;
+    padding:6px 10px; min-width:0; flex:1 1 0; height:auto;
   }
-  .kpi .kpi-top { display:flex; align-items:center; gap:6px; margin-bottom:4px; min-width:0; }
+  .kpi .kpi-top { display:flex; align-items:center; gap:6px; margin-bottom:2px; min-width:0; }
   .kpi .kpi-ico {
-    width:20px; height:20px; border-radius:6px; display:grid; place-items:center; flex:none;
+    width:22px; height:22px; border-radius:6px; display:grid; place-items:center; flex:none;
   }
-  .kpi .kpi-ico svg { width:11px; height:11px; }
+  .kpi .kpi-ico svg { width:12px; height:12px; }
   .kpi .kpi-label {
-    font-size:9px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    font-size:10px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
   .kpi .kpi-value {
-    font-size:13px; font-weight:900; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    font-size:15px; font-weight:900; letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.15;
   }
-  .kpi.split { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .kpi.split { display:grid; grid-template-columns:1fr 1fr; gap:8px; flex:1.35 1 0; }
   .kpi.split .kpi-col { min-width:0; }
   .kpi.tone-red .kpi-label, .kpi .tone-red { color:#f87171; }
   .kpi.tone-red .kpi-ico { background:rgba(239,68,68,.12); color:#ef4444; }
@@ -250,10 +251,8 @@
   .alert-error { margin:8px 0 0; color:#f87171; font-size:12px; }
   .spin { width:32px; height:32px; border:2px solid #10b981; border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
-  @media (max-width: 1200px) { .kpi-strip { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 980px) {
     .grid4, .cards { grid-template-columns:1fr; }
-    .kpi-strip { grid-template-columns:1fr 1fr; }
   }
 </style>
 </head>
