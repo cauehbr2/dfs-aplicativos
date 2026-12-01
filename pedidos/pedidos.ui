@@ -334,7 +334,6 @@
 <div class="zoom" id="zoom" hidden><img id="zoom-img" alt="Print do pedido"></div>
 <script>
 const periods = [
-  ['todos', 'Todos os Pedidos'],
   ['hoje', 'Hoje'],
   ['ontem', 'Ontem'],
   ['semana', 'Esta Semana'],
@@ -353,7 +352,7 @@ const tabs = [
   ['concluidos', '✓ Concluído'],
   ['cancelados', 'Cancelados'],
 ];
-const state = { period: 'todos', tab: 'todos', orders: [], operations: [], me: {}, companyName: '', images: {}, imageFresh: {}, imagesReady: false };
+const state = { period: 'tudo', tab: 'todos', orders: [], operations: [], me: {}, companyName: '', images: {}, imageFresh: {}, imagesReady: false };
 const saqueDraft = {};
 let focusSaque = null;
 let skipSaqueSnapshot = false;
@@ -384,7 +383,7 @@ function localKey(iso) {
 }
 function inPeriodKey(key) {
   const today = new Date();
-  if (!key) return state.period === 'todos' || state.period === 'tudo';
+  if (!key) return state.period === 'tudo' || state.period === 'todos';
   if (state.period === 'hoje') return key === day(today);
   if (state.period === 'ontem') {
     const y = new Date(today); y.setDate(y.getDate() - 1);
