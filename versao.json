@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.0.29",
+                    "version":  "1.0.30",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -58,10 +58,20 @@
                                   "FilaPedidos.deps.json",
                                   "FilaPedidos.runtimeconfig.json",
                                   "pedidos-app.mjs",
+                                  "pedidos.html",
                                   "pedidos.ui",
                                   "fila-pedidos.ico",
                                   "fila.ui",
-                                  "fila.html"
+                                  "fila.html",
+                                  "icone.ico",
+                                  "icone.png",
+                                  "elite-cpa-logo-4.png",
+                                  "node.exe",
+                                  "Microsoft.Web.WebView2.Core.dll",
+                                  "Microsoft.Web.WebView2.WinForms.dll",
+                                  "Microsoft.Web.WebView2.Wpf.dll",
+                                  "WebView2Loader.dll",
+                                  "runtimes/win-x64/native/WebView2Loader.dll"
                               ]
                 },
     "registro":  {

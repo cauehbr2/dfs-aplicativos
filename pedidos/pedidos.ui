@@ -33,17 +33,11 @@
   .pill, .tab, .field, .select, .company {
     border:1px solid rgba(39,39,42,.8); background:#18181b; color:#a1a1aa; border-radius:8px;
   }
-  /* Mesmo cinza e sem borda do Registro (.groups button) — a borda clara virava círculo branco no vão. */
-  .pill, .tab {
-    background:#27272a; border:0; color:#d4d4d8;
-    -webkit-appearance:none; appearance:none; outline:none; box-shadow:none;
-  }
-  .pill:hover, .tab:hover { background:#3f3f46; color:#f4f4f5; }
-  .pill { padding:6px 10px; font-size:12px; font-weight:700; flex:none; border-radius:10px; }
-  .pill.on { background:#f4f4f5; color:#09090b; font-weight:900; }
+  .pill { padding:6px 10px; font-size:12px; font-weight:700; flex:none; }
+  .pill.on { background:#f4f4f5; color:#09090b; font-weight:900; border-color:transparent; }
   .tab { padding:6px 9px; border-radius:10px; font-size:11px; font-weight:800; letter-spacing:.02em; text-transform:uppercase; display:inline-flex; align-items:center; gap:6px; flex:none; white-space:nowrap; }
-  .tab.on { background:#10b981; color:#09090b; font-weight:900; box-shadow:0 8px 18px rgba(16,185,129,.2); }
-  .badge { padding:1px 8px; border-radius:8px; font-family:ui-monospace, Consolas, monospace; font-size:10px; font-weight:800; background:#3f3f46; color:#e4e4e7; border:0; }
+  .tab.on { background:#10b981; color:#09090b; font-weight:900; border-color:transparent; box-shadow:0 8px 18px rgba(16,185,129,.2); }
+  .badge { padding:1px 8px; border-radius:8px; font-family:ui-monospace, Consolas, monospace; font-size:10px; font-weight:800; background:#27272a; color:#d4d4d8; }
   .tab.on .badge { background:rgba(9,9,11,.2); color:#09090b; }
   .grid4 { display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; gap:12px; }
   .search { position:relative; }
@@ -179,10 +173,8 @@
   .hist span { float:right; color:#71717a; font-size:11px; font-family:ui-monospace, Consolas, monospace; }
   .hist p { margin:6px 0 0; font-size:12px; color:#d4d4d8; }
   .shot { max-height:176px; max-width:240px; width:auto; height:auto; object-fit:contain; border-radius:8px; border:1px solid #3f3f46; background:#09090b; display:block; cursor:zoom-in; }
-  .shots { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; padding:10px; border-radius:14px; border:1px solid rgba(16,185,129,.35); background:rgba(6,78,59,.16); }
+  .shots { display:flex; flex-wrap:wrap; gap:8px; }
   .shots[hidden] { display:none; }
-  .shots-cap { width:100%; margin:0 0 2px; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#6ee7b7; }
-  .shots .shot { width:72px; height:72px; object-fit:cover; border-radius:12px; border:1px solid #3f3f46; background:#09090b; cursor:zoom-in; }
   .zoom { position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.9); display:flex; align-items:center; justify-content:center; padding:24px; }
   .zoom[hidden] { display:none; }
   .zoom img { max-width:100%; max-height:100%; object-fit:contain; }
@@ -326,7 +318,7 @@ const tabs = [
   ['concluidos', '✓ Concluído'],
   ['cancelados', 'Cancelados'],
 ];
-const state = { period: 'hoje', tab: 'todos', orders: [], me: {}, companyName: '', images: {}, imagesByCode: {}, imageFresh: {}, imagesReady: false };
+const state = { period: 'todos', tab: 'todos', orders: [], me: {}, companyName: '', images: {}, imageFresh: {}, imagesReady: false };
 const saqueDraft = {};
 let focusSaque = null;
 let skipSaqueSnapshot = false;
@@ -531,7 +523,7 @@ function card(order) {
         + ' <span>Qtd. contas: <b>' + String(contas ? (order.qtd || 0) : (order.quantidade || 0)).padStart(2, '0') + '</b></span>'
         + '</div>'
       : '';
-  const shotRow = '<div class="shots" data-shots="' + esc(order.id) + '" data-code="' + esc(order.orderCode || '') + '" hidden></div>';
+  const shotRow = '<div class="shots" data-shots="' + esc(order.id) + '" hidden></div>';
   const waiting = order.status === 'Aguardando operador' || order.status === 'Registrado' || order.status === 'Retornado para fila';
   const claim = (waiting || order.assignedOperatorId === state.me.id) && !order.responsibleOperatorId && !closed(order);
   const other = order.status === 'Designado' && !order.responsibleOperatorId && order.assignedOperatorId && order.assignedOperatorId !== state.me.id && oversight();
@@ -556,23 +548,15 @@ function card(order) {
 }
 function fillShots(root) {
   (root || document).querySelectorAll('[data-shots]').forEach((box) => {
-    const id = box.getAttribute('data-shots') || '';
-    const code = String(box.getAttribute('data-code') || '').trim();
-    let list = state.images[id] || [];
-    if ((!list || !list.length) && code && state.imagesByCode) list = state.imagesByCode[code] || [];
+    const list = state.images[box.getAttribute('data-shots')] || [];
     box.replaceChildren();
     if (!list.length) { box.hidden = true; return; }
     box.hidden = false;
-    const cap = document.createElement('p');
-    cap.className = 'shots-cap';
-    cap.textContent = 'Comprovantes';
-    box.appendChild(cap);
     list.forEach((src, index) => {
       const img = document.createElement('img');
       img.className = 'shot';
       img.alt = 'Print ' + (index + 1);
       img.src = src;
-      img.onclick = () => openZoom(src);
       box.appendChild(img);
     });
   });
@@ -982,14 +966,9 @@ async function load() {
   const response = await fetch('/pedidos', { cache: 'no-store' });
   const data = await response.json();
   if (!data || !data.ok) {
-    document.getElementById('list').innerHTML = '<div class="empty"><h4>Entre na empresa</h4><p>' + esc((data && data.message) || 'Entre na empresa para ver os pedidos.') + '</p></div>';
-    if (!state.askedLogin && window.chrome && window.chrome.webview) {
-      state.askedLogin = true;
-      window.chrome.webview.postMessage('login');
-    }
+    document.getElementById('list').innerHTML = '<div class="empty"><h4>Entre na empresa</h4><p>' + esc((data && data.message) || 'A sessão da calculadora não está neste PC.') + '</p></div>';
     return;
   }
-  state.askedLogin = false;
   state.orders = data.orders || [];
   state.me = data.me || {};
   state.companyName = data.companyName || state.me.companyName || 'Minha Empresa';
@@ -1008,33 +987,22 @@ loadVersion();
 if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('ready');
 function loadImages() {
   const ids = [];
-  const codes = [];
-  const push = (box) => {
-    const id = box && box.getAttribute('data-shots');
-    if (!id || ids.indexOf(id) >= 0 || ids.length >= 40) return;
+  const push = (id) => {
+    if (!id || ids.indexOf(id) >= 0 || ids.length >= 6) return;
     const cached = state.images[id];
     if (cached && cached.length) return;
     if (cached && state.imageFresh[id] && Date.now() - state.imageFresh[id] < 4000) return;
     ids.push(id);
-    const code = String(box.getAttribute('data-code') || '').trim();
-    if (code && codes.indexOf(code) < 0) codes.push(code);
   };
-  document.querySelectorAll('#alert [data-shots]').forEach((box) => push(box));
-  document.querySelectorAll('[data-shots]').forEach((box) => push(box));
+  document.querySelectorAll('#alert [data-shots]').forEach((box) => push(box.getAttribute('data-shots')));
+  document.querySelectorAll('[data-shots]').forEach((box) => push(box.getAttribute('data-shots')));
   if (!ids.length || state.imagesLoading) return;
   state.imagesLoading = true;
-  const qs = 'ids=' + encodeURIComponent(ids.join(','))
-    + (codes.length ? ('&codes=' + encodeURIComponent(codes.join(','))) : '');
-  fetch('/pedidos/imagens?' + qs, { cache: 'no-store' }).then((res) => res.json()).then((payload) => {
+  fetch('/pedidos/imagens?ids=' + encodeURIComponent(ids.join(',')), { cache: 'no-store' }).then((res) => res.json()).then((payload) => {
     const images = (payload && payload.images) || {};
-    const byCode = (payload && payload.byCode) || {};
     ids.forEach((id) => {
       state.images[id] = images[id] || [];
       state.imageFresh[id] = Date.now();
-    });
-    Object.keys(byCode).forEach((code) => {
-      if (!state.imagesByCode) state.imagesByCode = {};
-      state.imagesByCode[code] = byCode[code] || [];
     });
     state.imagesLoading = false;
     fillShots();
@@ -1080,7 +1048,7 @@ function syncAlert() {
   document.getElementById('alert-cards').innerHTML = pending.map((order) => {
     const montante = order.type === 'montante';
     const notes = order.notes ? '<p class="notes">"' + esc(order.notes) + '"</p>' : '';
-    return '<article class="alert-card"><h3>' + esc(order.clientName) + '</h3><p>' + (montante ? 'Op. Montante' : 'Op. Contas') + ' · ' + esc(order.companyName || 'Empresa') + '</p><p class="blog ' + (montante ? 'montante' : 'contas') + '">Blogueira ' + (montante ? 'Montante' : 'Contas') + ': ' + money.format(order.blogger || order.totalValue || 0) + '</p><p class="code">' + esc(order.orderCode) + '</p>' + notes + '<div class="shots alert-shots" data-shots="' + esc(order.id) + '" data-code="' + esc(order.orderCode || '') + '" hidden></div><button type="button" class="accept" data-accept="' + esc(order.id) + '"' + (acceptingId ? ' disabled' : '') + '>' + (acceptingId === order.id ? 'Aceitando...' : 'Aceitar pedido') + '</button></article>';
+    return '<article class="alert-card"><h3>' + esc(order.clientName) + '</h3><p>' + (montante ? 'Op. Montante' : 'Op. Contas') + ' · ' + esc(order.companyName || 'Empresa') + '</p><p class="blog ' + (montante ? 'montante' : 'contas') + '">Blogueira ' + (montante ? 'Montante' : 'Contas') + ': ' + money.format(order.blogger || order.totalValue || 0) + '</p><p class="code">' + esc(order.orderCode) + '</p>' + notes + '<div class="shots alert-shots" data-shots="' + esc(order.id) + '" hidden></div><button type="button" class="accept" data-accept="' + esc(order.id) + '"' + (acceptingId ? ' disabled' : '') + '>' + (acceptingId === order.id ? 'Aceitando...' : 'Aceitar pedido') + '</button></article>';
   }).join('');
   box.hidden = false;
   fillShots(box);
@@ -1125,7 +1093,7 @@ document.getElementById('alert').addEventListener('click', async (event) => {
 load().catch(() => {
   document.getElementById('list').innerHTML = '<div class="empty"><h4>Não carregou a fila</h4><p>O programa não conseguiu ler os pedidos.</p></div>';
 });
-setInterval(() => { load().catch(() => {}); }, 2000);
+setInterval(() => { load().catch(() => {}); }, 8000);
 </script>
 </body>
 </html>

@@ -130,18 +130,19 @@ async function adoptPanelToken(token) {
     } catch (e) { /* mantém a empresa do perfil */ }
   }
   const permissions = Array.isArray(profile.permissions) ? profile.permissions.slice() : [];
-  writeSession({
+  // Cargo e módulos efetivos vêm do vínculo da empresa (igual AuthContext do site).
+  writeSession(applyCompanyContext({
     token,
     userId: auth.uid || profile.id || '',
     name: auth.displayName || profile.name || '',
     email: auth.email || profile.email || '',
-    role: profile.role || '',
-    permissions,
+    role: profile.role || (link && link.role) || '',
+    permissions: (link && Array.isArray(link.permissions)) ? link.permissions.slice() : permissions,
     companyLinks: links,
     companyId,
     companyName,
     companySlug: slug,
-  });
+  }, companyId));
   return readSession();
 }
 function panelRequest(apiPath, payload) {
@@ -150,33 +151,23 @@ function panelRequest(apiPath, payload) {
   const token = payload && payload.dfs_token ? String(payload.dfs_token) : '';
   const jsonStr = JSON.stringify(payload || {});
   // Prints em dataUrl estouram form-urlencoded (HostGator corta). JSON no body aguenta.
-  const hasDataUrl = !!(payload && payload.data && typeof payload.data.dataUrl === 'string');
-  const useJson = hasDataUrl || jsonStr.length > 45000;
+  // Sempre JSON: form-urlencoded + dfs_json falhava em alguns logins de empresa (faixas/Pix vinham vazios).
   return new Promise((resolve, reject) => {
     const url = new URL('/wp-admin/admin-ajax.php', origin);
     url.searchParams.set('action', 'dfs');
     url.searchParams.set('path', String(apiPath || ''));
-    if (token && useJson) url.searchParams.set('dfs_token', token);
-    let data;
-    const headers = { 'Content-Length': 0 };
-    if (useJson) {
-      data = jsonStr;
-      headers['Content-Type'] = 'application/json; charset=utf-8';
-      if (token) {
-        headers.Authorization = 'Bearer ' + token;
-        headers['X-DFS-Token'] = token;
-      }
-    } else {
-      const body = new URLSearchParams();
-      body.set('action', 'dfs');
-      body.set('path', String(apiPath || ''));
-      if (token) body.set('dfs_token', token);
-      body.set('dfs_json', jsonStr);
-      data = body.toString();
-      headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
+    if (token) url.searchParams.set('dfs_token', token);
+    const data = jsonStr;
+    const headers = {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Length': Buffer.byteLength(data),
+    };
+    if (token) {
+      headers.Authorization = 'Bearer ' + token;
+      headers['X-DFS-Token'] = token;
     }
-    headers['Content-Length'] = Buffer.byteLength(data);
-    const req = https.request(url, {
+    const transport = url.protocol === 'http:' ? http : https;
+    const req = transport.request(url, {
       method: 'POST',
       headers,
       timeout: 90000,
@@ -279,7 +270,7 @@ function minuteStamp(iso) {
   return value.getFullYear() + '-' + pad(value.getMonth() + 1) + '-' + pad(value.getDate()) + 'T' + pad(value.getHours()) + ':' + pad(value.getMinutes());
 }
 async function depositFor(session, order) {
-  const contas = order.type === 'contas';
+  const contas = order.type === 'contas' || order.type === 'media';
   if (!contas) {
     return Number((order.amountData && (order.amountData.valorMontante || order.amountData.deposit)) || 0);
   }
@@ -303,8 +294,8 @@ async function depositFor(session, order) {
   return Number((order.accountData && order.accountData.deposit) || 0);
 }
 async function operationFromOrder(session, order) {
-  const contas = order.type === 'contas';
-  const module = contas ? 'contas' : 'montante';
+  const contas = order.type === 'contas' || order.type === 'media';
+  const module = order.type === 'media' ? 'media' : contas ? 'contas' : 'montante';
   const now = new Date().toISOString();
   const deposit = await depositFor(session, order);
   const blogger = contas
@@ -357,7 +348,7 @@ async function operationFromOrder(session, order) {
 }
 async function passTurnIfMine(sector) {
   const state = await localRequest(Number(process.env.DFS_PORT || 8767) || 8767, 'GET', '/fila/estado', null);
-  const ops = sector === 'montante' ? state.montante : state.contas;
+  const ops = sector === 'montante' ? state.montante : sector === 'media' ? (state.media || state.contas) : state.contas;
   const me = String((state.me && state.me.id) || '');
   const active = (Array.isArray(ops) ? ops : []).filter((op) => op && op.active !== false);
   if (!me || !active[0] || String(active[0].userId) !== me || active.length < 2) return 'not-their-turn';
@@ -430,7 +421,7 @@ async function acceptDesignated(session, orderId, options) {
         : 'Pedido ' + code + ' assumido. A operação já está registrada.',
     };
   }
-  const sector = order.type === 'montante' ? 'montante' : 'contas';
+  const sector = order.type === 'montante' ? 'montante' : order.type === 'media' ? 'media' : 'contas';
   const jumped = await passTurnIfMine(sector);
   return { ok: true, skipped: jumped === 'skipped' };
 }
@@ -454,6 +445,7 @@ function markedModules(order) {
   return {
     contas: has ? !!added.contas : order.type === 'contas',
     montante: has ? !!added.montante : order.type === 'montante',
+    media: has ? !!added.media : order.type === 'media',
   };
 }
 function publicOrder(order) {
@@ -495,6 +487,53 @@ function publicOrder(order) {
     withdrawal: moneyOf(order.withdrawal),
     saques: Array.isArray(order.saques) ? order.saques.map((item) => String(item)) : [],
   };
+}
+/** Cargo/perms efetivos da empresa (igual AuthContext do site: companyLinks do vínculo). */
+function companyLinkOf(userOrSession, companyId) {
+  const cid = String(companyId || '').trim();
+  const links = Array.isArray(userOrSession && userOrSession.companyLinks) ? userOrSession.companyLinks : [];
+  if (!cid || !links.length) return null;
+  return links.find((link) => link && String(link.companyId || '') === cid) || null;
+}
+function applyCompanyContext(session, companyId) {
+  const next = { ...(session || {}) };
+  const cid = String(companyId || next.companyId || '').trim();
+  if (cid) next.companyId = cid;
+  if (String(next.role || '') === 'ADM_MASTER') return next;
+  const link = companyLinkOf(next, cid);
+  if (link) {
+    if (link.role) next.role = String(link.role);
+    if (Array.isArray(link.permissions)) next.permissions = link.permissions.slice();
+    if (link.companyName || link.name) next.companyName = String(link.companyName || link.name);
+  }
+  return next;
+}
+function userBelongsToCompany(user, companyId) {
+  const cid = String(companyId || '').trim();
+  if (!cid || !user) return false;
+  if (String(user.companyId || '') === cid) return true;
+  const links = Array.isArray(user.companyLinks) ? user.companyLinks : [];
+  return links.some((link) => {
+    if (!link || String(link.companyId || '') !== cid) return false;
+    if (link.status && String(link.status) !== 'active') return false;
+    return true;
+  });
+}
+function effectiveUserRole(user, companyId) {
+  if (!user) return '';
+  if (String(user.role || '') === 'ADM_MASTER') return 'ADM_MASTER';
+  const link = companyLinkOf(user, companyId);
+  if (link && link.role) return String(link.role);
+  return String(user.role || '');
+}
+function effectiveUserPermissions(user, companyId) {
+  if (!user) return [];
+  if (String(user.role || '') === 'ADM_MASTER') {
+    return Array.isArray(user.permissions) ? user.permissions.slice() : [];
+  }
+  const link = companyLinkOf(user, companyId);
+  if (link && Array.isArray(link.permissions)) return link.permissions.slice();
+  return Array.isArray(user.permissions) ? user.permissions.slice() : [];
 }
 function isManager(session) {
   return session.role === 'ADM_MASTER' || session.role === 'SOCIO';
@@ -564,7 +603,7 @@ async function addHistory(session, order, action, notes) {
   });
 }
 async function toggleModule(session, id, module) {
-  if (module !== 'contas' && module !== 'montante') throw new Error('Módulo inválido.');
+  if (module !== 'contas' && module !== 'montante' && module !== 'media') throw new Error('Módulo inválido.');
   const order = await readOrder(session, id);
   if (!order) throw new Error('Pedido não encontrado.');
   if (!canOversee(session) && order.responsibleOperatorId !== session.userId) {
@@ -1075,10 +1114,11 @@ function writeQueuePending(items) {
     fs.writeFileSync(queuePendingFile, JSON.stringify({ items: items || [] }));
   } catch (e) {}
 }
-function queueStateFromOps(session, contas, montante, meta) {
+function queueStateFromOps(session, contas, montante, meta, media) {
   const meId = String(session.userId || '');
   const contasOps = Array.isArray(contas) ? contas : [];
   const montanteOps = Array.isArray(montante) ? montante : [];
+  const mediaOps = Array.isArray(media) ? media : [];
   return {
     ok: true,
     me: { id: meId, name: session.name || '' },
@@ -1090,8 +1130,10 @@ function queueStateFromOps(session, contas, montante, meta) {
     lastResetType: (meta && meta.lastResetType) || '',
     contas: contasOps,
     montante: montanteOps,
+    media: mediaOps,
     meContas: contasOps.find((op) => String(op.userId) === meId) || null,
     meMontante: montanteOps.find((op) => String(op.userId) === meId) || null,
+    meMedia: mediaOps.find((op) => String(op.userId) === meId) || null,
   };
 }
 function buildOnceResetAt(resetDate, resetTime) {
@@ -1180,10 +1222,11 @@ async function ensureQueueAutoReset(session, settingsDoc) {
 }
 async function loadQueueState(session) {
   try {
-    let [settingsDoc, contasDoc, montanteDoc] = await Promise.all([
+    let [settingsDoc, contasDoc, montanteDoc, mediaDoc] = await Promise.all([
       readDoc(session, 'queueSettings', 'global'),
       readDoc(session, 'queueSectors', 'contas'),
       readDoc(session, 'queueSectors', 'montante'),
+      readDoc(session, 'queueSectors', 'media').catch(() => null),
     ]);
     settingsDoc = await ensureQueueAutoReset(session, settingsDoc || {});
     if (settingsDoc && (settingsDoc.lastResetType === 'auto')) {
@@ -1191,15 +1234,18 @@ async function loadQueueState(session) {
       const refreshed = await Promise.all([
         readDoc(session, 'queueSectors', 'contas'),
         readDoc(session, 'queueSectors', 'montante'),
+        readDoc(session, 'queueSectors', 'media').catch(() => null),
       ]);
       contasDoc = refreshed[0];
       montanteDoc = refreshed[1];
+      mediaDoc = refreshed[2];
     }
     const resetTime = (settingsDoc && settingsDoc.resetTime) || '00:00';
     const lastResetAt = settingsDoc && settingsDoc.lastResetAt;
     const lastResetType = (settingsDoc && settingsDoc.lastResetType) || '';
     const contas = filterActiveCycleQueueOperators((contasDoc && contasDoc.operators) || [], resetTime, lastResetAt);
     const montante = filterActiveCycleQueueOperators((montanteDoc && montanteDoc.operators) || [], resetTime, lastResetAt);
+    const media = filterActiveCycleQueueOperators((mediaDoc && mediaDoc.operators) || [], resetTime, lastResetAt);
     const state = queueStateFromOps(session, contas, montante, {
       resetTime,
       lastResetAt,
@@ -1207,7 +1253,7 @@ async function loadQueueState(session) {
       resetDate: (settingsDoc && settingsDoc.resetDate) || '',
       resetMode: (settingsDoc && settingsDoc.resetMode) || '',
       resetArmedAt: (settingsDoc && settingsDoc.resetArmedAt) || '',
-    });
+    }, media);
     writeQueueStateCache(state);
     return state;
   } catch (e) {
@@ -1251,7 +1297,7 @@ async function saveQueueAlertSettings(session, settings) {
   return settings;
 }
 async function queueAction(session, action, sector) {
-  const sectorId = sector === 'montante' ? 'montante' : 'contas';
+  const sectorId = sector === 'montante' ? 'montante' : sector === 'media' ? 'media' : 'contas';
   if (!['enter', 'leave', 'pause', 'pass'].includes(action)) {
     throw new Error('Ação inválida.');
   }
@@ -1266,7 +1312,11 @@ async function queueAction(session, action, sector) {
     if (!cached || !cached.ok) throw e;
     state = { ...cached, offline: true };
   }
-  let ops = sectorId === 'contas' ? (state.contas || []).slice() : (state.montante || []).slice();
+  let ops = sectorId === 'montante'
+    ? (state.montante || []).slice()
+    : sectorId === 'media'
+      ? (state.media || state.contas || []).slice()
+      : (state.contas || []).slice();
   const todayStr = localDateString();
   const nowIso = new Date().toISOString();
   let logAction = action;
@@ -1371,35 +1421,53 @@ function rangeGroupOf(item) {
 }
 function montanteGroupOf(item) {
   const raw = String((item && (item.grupo || item.categoria || item.group)) || '').replace(/\s+/g, ' ').trim();
-  const match = raw.match(/(?:grupo|lista)\s*0*(\d+)/i);
-  if (match) {
-    const n = match[1].padStart(2, '0');
-    if (n === '01') return 'Grupo 01';
-    if (n === '02') return 'Grupo 02';
-  }
+  const explicit = normalizeCategoryLabel(raw);
+  if (explicit) return explicit;
   return 'Grupo 01';
+}
+function cloneContasTemplatesAsMedia(templates) {
+  return (Array.isArray(templates) ? templates : [])
+    .filter((t) => t && t.kind === 'CONTAS')
+    .map((t) => ({
+      ...t,
+      id: String(t.id || '').replace(/^contas-/, 'media-'),
+      kind: 'MEDIA',
+      body: String(t.body || '')
+        .replace(/--- ORÇAMENTO \(CONTAS\) ---/g, '--- ORÇAMENTO (MÉDIA) ---')
+        .replace(/\*ORÇAMENTO CONTAS\*/g, '*ORÇAMENTO MÉDIA*')
+        .replace(/\*Orçamento Contas\*/g, '*Orçamento Média*')
+        .replace(/Orçamento Contas/g, 'Orçamento Média')
+        .replace(/Checklist do orçamento \(Contas\)/g, 'Checklist do orçamento (Média)')
+        .replace(/exclusivo — Contas/g, 'exclusivo — Média')
+        .replace(/^⚡ Contas:/m, '⚡ Média:'),
+    }));
 }
 function loadBudgetTemplatesFile() {
   try {
     const file = path.join(__dirname, 'budget-templates.json');
-    if (!fs.existsSync(file)) return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal' } };
+    if (!fs.existsSync(file)) {
+      return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' } };
+    }
     const json = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return {
-      templates: Array.isArray(json.templates) ? json.templates : [],
-      defaults: json.defaults && typeof json.defaults === 'object'
-        ? json.defaults
-        : { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal' },
-    };
+    const base = Array.isArray(json.templates) ? json.templates : [];
+    const hasMedia = base.some((t) => t && t.kind === 'MEDIA');
+    const templates = hasMedia ? base : base.concat(cloneContasTemplatesAsMedia(base));
+    const defaults = json.defaults && typeof json.defaults === 'object'
+      ? Object.assign({ MEDIA: 'media-formal' }, json.defaults)
+      : { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' };
+    return { templates, defaults };
   } catch (err) {
-    return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal' } };
+    return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' } };
   }
 }
 function parseBudgetDefaults(data, fallbackIds) {
   const empty = {
     messageMontante: '',
     messageContas: '',
+    messageMedia: '',
     messageMultiplo: '',
     templateIdContas: fallbackIds.CONTAS || 'contas-formal',
+    templateIdMedia: fallbackIds.MEDIA || 'media-formal',
     templateIdMontante: fallbackIds.MONTANTE || 'montante-formal',
     templateIdMultiplo: fallbackIds.MULTIPLO || 'multi-formal',
     templateBodies: {},
@@ -1419,8 +1487,10 @@ function parseBudgetDefaults(data, fallbackIds) {
   return {
     messageMontante: typeof data.messageMontante === 'string' ? data.messageMontante : '',
     messageContas: typeof data.messageContas === 'string' ? data.messageContas : '',
+    messageMedia: typeof data.messageMedia === 'string' ? data.messageMedia : '',
     messageMultiplo: typeof data.messageMultiplo === 'string' ? data.messageMultiplo : '',
     templateIdContas: pickId(data.templateIdContas, empty.templateIdContas),
+    templateIdMedia: pickId(data.templateIdMedia, empty.templateIdMedia),
     templateIdMontante: pickId(data.templateIdMontante, empty.templateIdMontante),
     templateIdMultiplo: pickId(data.templateIdMultiplo, empty.templateIdMultiplo),
     templateBodies: bodies,
@@ -1429,9 +1499,17 @@ function parseBudgetDefaults(data, fallbackIds) {
 async function listSessionCompanies(session) {
   const token = session.token;
   const role = String(session.role || '');
+  const companyDocs = await panelRequest('query', { collection: 'companies', limit: 0, dfs_token: token })
+    .then((res) => rowsOf(res))
+    .catch(() => []);
+  const nameById = new Map();
+  companyDocs.forEach((item) => {
+    const id = String(item.id || '').trim();
+    if (!id) return;
+    nameById.set(id, String(item.name || item.nome || id));
+  });
   if (role === 'ADM_MASTER') {
-    const res = await panelRequest('query', { collection: 'companies', limit: 0, dfs_token: token });
-    return rowsOf(res)
+    return companyDocs
       .filter((item) => String(item.status || 'active') === 'active')
       .map((item) => ({
         id: String(item.id || ''),
@@ -1449,14 +1527,14 @@ async function listSessionCompanies(session) {
     if (!id || map.has(id)) return;
     map.set(id, {
       id,
-      name: String(link.companyName || link.name || id),
+      name: String(link.companyName || link.name || nameById.get(id) || id),
     });
   });
   const currentId = String(session.companyId || '').trim();
   if (currentId && !map.has(currentId)) {
     map.set(currentId, {
       id: currentId,
-      name: String(session.companyName || currentId),
+      name: String(session.companyName || nameById.get(currentId) || currentId),
     });
   }
   return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
@@ -1484,12 +1562,21 @@ async function setSessionCompany(session, companyId) {
 async function loadRegistroDados(session) {
   const companies = await listSessionCompanies(session).catch(() => []);
   let companyId = String(session.companyId || '').trim();
-  if (!companyId && companies.length === 1) {
-    writeSession({
+  if (!companyId && companies.length >= 1) {
+    companyId = companies[0].id;
+    session = applyCompanyContext({
       ...session,
-      companyId: companies[0].id,
+      companyId,
       companyName: companies[0].name,
-    });
+    }, companyId);
+    writeSession(session);
+    session = readSession();
+  } else if (companyId) {
+    // Reaplica vínculo: cargo/perms da empresa (sessão antiga sem isso ficava sem fila/módulos).
+    session = applyCompanyContext(session, companyId);
+    const hit = companies.find((item) => item.id === companyId);
+    if (hit && hit.name && !session.companyName) session.companyName = hit.name;
+    writeSession(session);
     session = readSession();
     companyId = String(session.companyId || '').trim();
   }
@@ -1523,31 +1610,59 @@ async function loadRegistroDados(session) {
       budgetDefaults: parseBudgetDefaults(null, catalogEmpty.defaults || {}),
       budgetTemplates: catalogEmpty.templates || [],
       budgetDefaultIds: catalogEmpty.defaults || {},
-      queue: { contas: [], montante: [] },
+      queue: { contas: [], montante: [], media: [] },
     };
   }
   const filters = [{ field: 'companyId', op: '==', value: companyId }];
   const token = session.token;
   const catalog = loadBudgetTemplatesFile();
-  const [rangesRes, ratesRes, rulesRes, campaignsRes, usersRes, clientsRes, queueState, budgetRes] = await Promise.all([
-    panelRequest('query', { collection: 'calculatorRanges', filters, limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'calculatorMontanteRates', filters, limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'calculatorMontanteAccountRules', filters, limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'campaigns', filters, limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'users', filters, limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'clients', filters, limit: 0, dfs_token: token }),
-    loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [] })),
-    panelRequest('read', { collection: 'settings', id: 'calculator_budget_' + companyId, dfs_token: token }).catch(() => null),
+  const safeQuery = (collection, useCompanyFilter) => panelRequest('query', {
+    collection,
+    filters: useCompanyFilter ? filters : [],
+    limit: 0,
+    dfs_token: token,
+  }).catch((err) => ({ status: 0, json: { docs: [], _err: String((err && err.message) || err || '') } }));
+  // Faixas/taxas primeiro (crítico). Depois o resto — um POST pesado não pode zerar o catálogo.
+  const [rangesRes, ratesRes, rulesRes] = await Promise.all([
+    safeQuery('calculatorRanges', true),
+    safeQuery('calculatorMontanteRates', true),
+    safeQuery('calculatorMontanteAccountRules', true),
   ]);
-  const ranges = rowsOf(rangesRes).map((item) => ({
+  const [campaignsRes, usersRes, clientsRes, queueState, budgetRes, groupsRes] = await Promise.all([
+    safeQuery('campaigns', true),
+    // Sem filtro: inclui vínculo só em companyLinks. API já isola por empresa no can_read.
+    safeQuery('users', false),
+    safeQuery('clients', true),
+    loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [], media: [] })),
+    panelRequest('read', { collection: 'settings', id: 'calculator_budget_' + companyId, dfs_token: token }).catch(() => null),
+    safeQuery('operationGroups', true),
+  ]);
+  const sameCompany = (item) => String((item && item.companyId) || '') === companyId;
+  let rangeRows = rowsOf(rangesRes).filter(sameCompany);
+  // Fallback: se o filtro do servidor veio vazio, tenta a coleção visível ao token e filtra aqui.
+  if (!rangeRows.length) {
+    const fallback = await safeQuery('calculatorRanges', false);
+    rangeRows = rowsOf(fallback).filter(sameCompany);
+  }
+  const ranges = rangeRows.map((item) => ({
     id: item.id,
     nome: String(item.nome || ''),
     valor: Number(item.valor) || 0,
     categoria: String(item.categoria || item.grupo || item.group || ''),
     grupo: rangeGroupOf(item),
+    module: String(item.module || item.modulo || 'contas').toLowerCase() === 'media' || String(item.module || '').toLowerCase() === 'média'
+      ? 'media'
+      : 'contas',
+    somaInicio: item.somaInicio,
+    somaFim: item.somaFim,
     order: item.order,
   })).filter((item) => item.nome).sort((a, b) => Number(a.order ?? 9999) - Number(b.order ?? 9999));
-  const rates = rowsOf(ratesRes).map((item) => {
+  let rateRows = rowsOf(ratesRes).filter(sameCompany);
+  if (!rateRows.length) {
+    const fallbackRates = await safeQuery('calculatorMontanteRates', false);
+    rateRows = rowsOf(fallbackRates).filter(sameCompany);
+  }
+  const rates = rateRows.map((item) => {
     const taxa = Number(item.taxa) || 0;
     const multiplicador = Number(item.multiplicador) || 0;
     const multLabel = multiplicador.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -1565,23 +1680,50 @@ async function loadRegistroDados(session) {
       order: item.order,
     };
   }).sort((a, b) => Number(a.order ?? 9999) - Number(b.order ?? 9999));
-  const rules = rowsOf(rulesRes).map((item) => ({
+  let ruleRows = rowsOf(rulesRes).filter(sameCompany);
+  if (!ruleRows.length) {
+    const fallbackRules = await safeQuery('calculatorMontanteAccountRules', false);
+    ruleRows = rowsOf(fallbackRules).filter(sameCompany);
+  }
+  const rules = ruleRows.map((item) => ({
     montante: Number(item.montante) || 0,
     qtdContas: Number(item.qtdContas) || 0,
     grupo: montanteGroupOf(item),
   })).filter((item) => item.montante > 0).sort((a, b) => a.montante - b.montante);
+  const groupDocs = rowsOf(groupsRes);
+  const groupDoc = groupDocs.find((row) => String(row.companyId || row.id || '') === String(companyId)) || groupDocs[0] || null;
+  function groupsForSector(sector, fallback) {
+    const by = groupDoc && groupDoc.bySector;
+    const raw = by && by[sector];
+    if (Array.isArray(raw) && raw.length) return raw.map((x) => normalizeCategoryLabel(x)).filter(Boolean);
+    if (groupDoc && Array.isArray(groupDoc.groups) && groupDoc.groups.length && !(by && Object.keys(by).length)) {
+      return groupDoc.groups.map((x) => normalizeCategoryLabel(x)).filter(Boolean);
+    }
+    return fallback.slice();
+  }
+  const groups = {
+    contas: groupsForSector('contas', ['Grupo 01', 'Grupo 02', 'Grupo 03']),
+    media: groupsForSector('media', ['Grupo 01', 'Grupo 02', 'Grupo 03']),
+    montante: groupsForSector('montante', ['Grupo 01', 'Grupo 02']),
+  };
   const campaigns = rowsOf(campaignsRes);
-  const users = rowsOf(usersRes).filter((user) => user.status === 'active');
+  const users = rowsOf(usersRes)
+    .filter((user) => userBelongsToCompany(user, companyId))
+    .filter((user) => String(user.status || 'active') === 'active');
   const operators = users.filter((user) => {
-    const role = String(user.role || '');
+    const role = effectiveUserRole(user, companyId);
     if (role !== 'OPERADOR' && role !== 'ATENDENTE' && role !== 'GERENTE') return false;
-    const perms = Array.isArray(user.permissions) ? user.permissions : [];
-    return perms.includes('contas') || perms.includes('montante') || perms.includes('dashboard') || role === 'ATENDENTE';
+    const perms = effectiveUserPermissions(user, companyId);
+    return perms.includes('contas')
+      || perms.includes('montante')
+      || perms.includes('media')
+      || perms.includes('dashboard')
+      || role === 'ATENDENTE';
   }).map((user) => ({
     id: user.id,
     name: user.name || user.displayName || user.email || 'Operador',
-    role: user.role || 'OPERADOR',
-    permissions: Array.isArray(user.permissions) ? user.permissions : [],
+    role: effectiveUserRole(user, companyId) || 'OPERADOR',
+    permissions: effectiveUserPermissions(user, companyId),
   })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   const clients = rowsOf(clientsRes).filter((item) => item.active !== false).map((item) => ({
     id: item.id,
@@ -1607,13 +1749,26 @@ async function loadRegistroDados(session) {
         nome: key.nomeCompleto || key.nome || user.name || '',
         contas: key.exibirContas !== false && (key.contas !== false),
         montante: key.exibirMontante !== false && (key.montante !== false),
+        media: key.exibirMedia !== false && (key.media !== false),
       });
     });
   });
-  const budgetRaw = budgetRes && budgetRes.json
-    ? (budgetRes.json.data || budgetRes.json.doc || budgetRes.json)
-    : null;
+  // read settings → { exists, id, data }. Às vezes data vem aninhado.
+  let budgetRaw = null;
+  if (budgetRes && budgetRes.json) {
+    const j = budgetRes.json;
+    if (j.data && typeof j.data === 'object') {
+      budgetRaw = (j.data.data && typeof j.data.data === 'object' && j.data.templateBodies == null)
+        ? j.data.data
+        : j.data;
+    } else if (j.doc && typeof j.doc === 'object') {
+      budgetRaw = j.doc.data || j.doc;
+    } else if (j.templateBodies || j.templateIdMontante || j.templateIdContas) {
+      budgetRaw = j;
+    }
+  }
   const budgetDefaults = parseBudgetDefaults(budgetRaw, catalog.defaults || {});
+  const companyName = session.companyName || (companies.find((item) => item.id === companyId) || {}).name || companyId;
   return {
     ok: true,
     needsCompany: false,
@@ -1625,11 +1780,12 @@ async function loadRegistroDados(session) {
       name: session.name || '',
       role: session.role || '',
       companyId,
-      companyName: session.companyName || '',
+      companyName,
       permissions: Array.isArray(session.permissions) ? session.permissions : [],
     },
-    companyName: session.companyName || '',
+    companyName,
     ranges,
+    groups,
     rates,
     rules,
     campaigns,
@@ -1639,9 +1795,19 @@ async function loadRegistroDados(session) {
     budgetDefaults,
     budgetTemplates: catalog.templates || [],
     budgetDefaultIds: catalog.defaults || {},
+    sync: {
+      companyId,
+      ranges: ranges.length,
+      rates: rates.length,
+      rules: rules.length,
+      operators: operators.length,
+      clients: clients.length,
+      pix: pix.length,
+    },
     queue: {
       contas: Array.isArray(queueState.contas) ? queueState.contas : [],
       montante: Array.isArray(queueState.montante) ? queueState.montante : [],
+      media: Array.isArray(queueState.media) ? queueState.media : [],
     },
   };
 }
@@ -1773,10 +1939,14 @@ function qtdFromMontante(value, rules, grupo) {
 async function skipDesignatedOperatorTurn(session, order) {
   const operatorId = String((order && order.assignedOperatorId) || '').trim();
   if (!operatorId) return;
-  const sectorId = order.type === 'montante' ? 'montante' : 'contas';
+  const sectorId = order.type === 'montante' ? 'montante' : order.type === 'media' ? 'media' : 'contas';
   try {
     const state = await loadQueueState(session);
-    let ops = (sectorId === 'montante' ? state.montante : state.contas) || [];
+    let ops = (sectorId === 'montante'
+      ? state.montante
+      : sectorId === 'media'
+        ? (state.media || state.contas)
+        : state.contas) || [];
     ops = ops.slice();
     const positioned = assignQueuePositions(ops);
     const mine = positioned.find((op) => String(op.userId) === operatorId);
@@ -1804,12 +1974,18 @@ async function skipDesignatedOperatorTurn(session, order) {
 }
 
 async function createRegisteredOrder(session, body) {
+  const companyIdEarly = String(session.companyId || '').trim();
+  if (companyIdEarly) {
+    session = applyCompanyContext(session, companyIdEarly);
+    writeSession(session);
+    session = readSession();
+  }
   if (!canRegisterOrder(session)) {
     throw new Error('Sem permissão para registrar pedidos. Fale com o administrador e peça permissão.');
   }
   const companyId = String(session.companyId || '').trim();
   if (!companyId) throw new Error('Entre na empresa para registrar o pedido.');
-  const type = body.type === 'montante' ? 'montante' : 'contas';
+  const type = body.type === 'montante' ? 'montante' : body.type === 'media' ? 'media' : 'contas';
   const clientName = String(body.clientName || '').trim();
   if (!clientName) throw new Error('Informe o nome do cliente.');
   const qtd = Math.max(1, Math.round(Number(body.qtdContas) || 1));
@@ -1823,7 +1999,7 @@ async function createRegisteredOrder(session, body) {
   discountPercentage = Math.round(discountPercentage * 100) / 100;
   // Mesma conta do OrderRegistrationModal do site.
   let subtotal = 0;
-  if (type === 'contas') subtotal = Math.round(qtd * valorPorConta * 100) / 100;
+  if (type === 'contas' || type === 'media') subtotal = Math.round(qtd * valorPorConta * 100) / 100;
   else subtotal = Math.round(valorMontante * (taxa / 100) * 100) / 100;
   const discountAmount = Math.round(((subtotal * discountPercentage) / 100) * 100) / 100;
   const computedFinal = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
@@ -1877,7 +2053,7 @@ async function createRegisteredOrder(session, body) {
     blogger,
     promocao,
     version: 1,
-    accountData: type === 'contas' ? {
+    accountData: (type === 'contas' || type === 'media') ? {
       grupo: String(body.grupo || 'Grupo 01'),
       faixaDeposito: String(body.faixaDeposito || ''),
       qtdContas: qtd,
@@ -2385,5 +2561,14 @@ function fetchOrderImages(session, orderIds, orderCodes) {
 }
 
 const listenPort = Number(process.env.DFS_PORT || 8767) || 8767;
+server.on('error', (err) => {
+  console.error('[pedidos] servidor:', err && err.message ? err.message : err);
+});
+process.on('uncaughtException', (err) => {
+  console.error('[pedidos] uncaughtException:', err && err.stack ? err.stack : err);
+});
+process.on('unhandledRejection', (err) => {
+  console.error('[pedidos] unhandledRejection:', err && err.stack ? err.stack : err);
+});
 server.listen(listenPort, '127.0.0.1');
 console.log('[pedidos] http://127.0.0.1:' + listenPort);
