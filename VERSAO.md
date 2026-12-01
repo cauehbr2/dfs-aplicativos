@@ -1,3 +1,4 @@
+﻿- Fila **1.0.32**: pede link de entrada igual ao Registro (ADM #/login ou empresa #/login/nome).
 - Fila **1.0.30**: aplicativo independente (licença própria, pasta própria); abre o Registro Central só se estiver instalado à parte.
 - Registro **1.0.70**: orçamento usa o texto configurado da empresa (calculator_budget) e a aposta da taxa.
 - Registro **1.0.69**: orçamento da Calculadora acompanha a empresa selecionada no Registro (igual ao site).
