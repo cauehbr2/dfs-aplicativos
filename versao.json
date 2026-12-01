@@ -73,7 +73,8 @@
             "Microsoft.Web.WebView2.Wpf.dll",
             "WebView2Loader.dll",
             "runtimes/win-x64/native/WebView2Loader.dll"
-        ]
+        ],
+        "note": "sem-filtro-todos-pedidos"
     },
     "registro": {
         "version": "1.0.78",
