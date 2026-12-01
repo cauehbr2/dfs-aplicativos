@@ -130,18 +130,19 @@ async function adoptPanelToken(token) {
     } catch (e) { /* mantém a empresa do perfil */ }
   }
   const permissions = Array.isArray(profile.permissions) ? profile.permissions.slice() : [];
-  writeSession({
+  // Cargo e módulos efetivos vêm do vínculo da empresa (igual AuthContext do site).
+  writeSession(applyCompanyContext({
     token,
     userId: auth.uid || profile.id || '',
     name: auth.displayName || profile.name || '',
     email: auth.email || profile.email || '',
-    role: profile.role || '',
-    permissions,
+    role: profile.role || (link && link.role) || '',
+    permissions: (link && Array.isArray(link.permissions)) ? link.permissions.slice() : permissions,
     companyLinks: links,
     companyId,
     companyName,
     companySlug: slug,
-  });
+  }, companyId));
   return readSession();
 }
 function panelRequest(apiPath, payload) {
@@ -496,6 +497,53 @@ function publicOrder(order) {
     withdrawal: moneyOf(order.withdrawal),
     saques: Array.isArray(order.saques) ? order.saques.map((item) => String(item)) : [],
   };
+}
+/** Cargo/perms efetivos da empresa (igual AuthContext do site: companyLinks do vínculo). */
+function companyLinkOf(userOrSession, companyId) {
+  const cid = String(companyId || '').trim();
+  const links = Array.isArray(userOrSession && userOrSession.companyLinks) ? userOrSession.companyLinks : [];
+  if (!cid || !links.length) return null;
+  return links.find((link) => link && String(link.companyId || '') === cid) || null;
+}
+function applyCompanyContext(session, companyId) {
+  const next = { ...(session || {}) };
+  const cid = String(companyId || next.companyId || '').trim();
+  if (cid) next.companyId = cid;
+  if (String(next.role || '') === 'ADM_MASTER') return next;
+  const link = companyLinkOf(next, cid);
+  if (link) {
+    if (link.role) next.role = String(link.role);
+    if (Array.isArray(link.permissions)) next.permissions = link.permissions.slice();
+    if (link.companyName || link.name) next.companyName = String(link.companyName || link.name);
+  }
+  return next;
+}
+function userBelongsToCompany(user, companyId) {
+  const cid = String(companyId || '').trim();
+  if (!cid || !user) return false;
+  if (String(user.companyId || '') === cid) return true;
+  const links = Array.isArray(user.companyLinks) ? user.companyLinks : [];
+  return links.some((link) => {
+    if (!link || String(link.companyId || '') !== cid) return false;
+    if (link.status && String(link.status) !== 'active') return false;
+    return true;
+  });
+}
+function effectiveUserRole(user, companyId) {
+  if (!user) return '';
+  if (String(user.role || '') === 'ADM_MASTER') return 'ADM_MASTER';
+  const link = companyLinkOf(user, companyId);
+  if (link && link.role) return String(link.role);
+  return String(user.role || '');
+}
+function effectiveUserPermissions(user, companyId) {
+  if (!user) return [];
+  if (String(user.role || '') === 'ADM_MASTER') {
+    return Array.isArray(user.permissions) ? user.permissions.slice() : [];
+  }
+  const link = companyLinkOf(user, companyId);
+  if (link && Array.isArray(link.permissions)) return link.permissions.slice();
+  return Array.isArray(user.permissions) ? user.permissions.slice() : [];
 }
 function isManager(session) {
   return session.role === 'ADM_MASTER' || session.role === 'SOCIO';
@@ -1516,12 +1564,21 @@ async function setSessionCompany(session, companyId) {
 async function loadRegistroDados(session) {
   const companies = await listSessionCompanies(session).catch(() => []);
   let companyId = String(session.companyId || '').trim();
-  if (!companyId && companies.length === 1) {
-    writeSession({
+  if (!companyId && companies.length >= 1) {
+    companyId = companies[0].id;
+    session = applyCompanyContext({
       ...session,
-      companyId: companies[0].id,
+      companyId,
       companyName: companies[0].name,
-    });
+    }, companyId);
+    writeSession(session);
+    session = readSession();
+  } else if (companyId) {
+    // Reaplica vínculo: cargo/perms da empresa (sessão antiga sem isso ficava sem fila/módulos).
+    session = applyCompanyContext(session, companyId);
+    const hit = companies.find((item) => item.id === companyId);
+    if (hit && hit.name && !session.companyName) session.companyName = hit.name;
+    writeSession(session);
     session = readSession();
     companyId = String(session.companyId || '').trim();
   }
@@ -1566,9 +1623,10 @@ async function loadRegistroDados(session) {
     panelRequest('query', { collection: 'calculatorMontanteRates', filters, limit: 0, dfs_token: token }),
     panelRequest('query', { collection: 'calculatorMontanteAccountRules', filters, limit: 0, dfs_token: token }),
     panelRequest('query', { collection: 'campaigns', filters, limit: 0, dfs_token: token }),
-    panelRequest('query', { collection: 'users', filters, limit: 0, dfs_token: token }),
+    // Sem filtro companyId: inclui quem só tem vínculo em companyLinks (API já isola por empresa).
+    panelRequest('query', { collection: 'users', filters: [], limit: 0, dfs_token: token }),
     panelRequest('query', { collection: 'clients', filters, limit: 0, dfs_token: token }),
-    loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [] })),
+    loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [], media: [] })),
     panelRequest('read', { collection: 'settings', id: 'calculator_budget_' + companyId, dfs_token: token }).catch(() => null),
     panelRequest('query', { collection: 'operationGroups', filters, limit: 0, dfs_token: token }).catch(() => null),
   ]);
@@ -1625,17 +1683,23 @@ async function loadRegistroDados(session) {
     montante: groupsForSector('montante', ['Grupo 01', 'Grupo 02']),
   };
   const campaigns = rowsOf(campaignsRes);
-  const users = rowsOf(usersRes).filter((user) => user.status === 'active');
+  const users = rowsOf(usersRes)
+    .filter((user) => userBelongsToCompany(user, companyId))
+    .filter((user) => String(user.status || 'active') === 'active');
   const operators = users.filter((user) => {
-    const role = String(user.role || '');
+    const role = effectiveUserRole(user, companyId);
     if (role !== 'OPERADOR' && role !== 'ATENDENTE' && role !== 'GERENTE') return false;
-    const perms = Array.isArray(user.permissions) ? user.permissions : [];
-    return perms.includes('contas') || perms.includes('montante') || perms.includes('dashboard') || role === 'ATENDENTE';
+    const perms = effectiveUserPermissions(user, companyId);
+    return perms.includes('contas')
+      || perms.includes('montante')
+      || perms.includes('media')
+      || perms.includes('dashboard')
+      || role === 'ATENDENTE';
   }).map((user) => ({
     id: user.id,
     name: user.name || user.displayName || user.email || 'Operador',
-    role: user.role || 'OPERADOR',
-    permissions: Array.isArray(user.permissions) ? user.permissions : [],
+    role: effectiveUserRole(user, companyId) || 'OPERADOR',
+    permissions: effectiveUserPermissions(user, companyId),
   })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
   const clients = rowsOf(clientsRes).filter((item) => item.active !== false).map((item) => ({
     id: item.id,
@@ -1661,6 +1725,7 @@ async function loadRegistroDados(session) {
         nome: key.nomeCompleto || key.nome || user.name || '',
         contas: key.exibirContas !== false && (key.contas !== false),
         montante: key.exibirMontante !== false && (key.montante !== false),
+        media: key.exibirMedia !== false && (key.media !== false),
       });
     });
   });
@@ -1679,6 +1744,7 @@ async function loadRegistroDados(session) {
     }
   }
   const budgetDefaults = parseBudgetDefaults(budgetRaw, catalog.defaults || {});
+  const companyName = session.companyName || (companies.find((item) => item.id === companyId) || {}).name || companyId;
   return {
     ok: true,
     needsCompany: false,
@@ -1690,10 +1756,10 @@ async function loadRegistroDados(session) {
       name: session.name || '',
       role: session.role || '',
       companyId,
-      companyName: session.companyName || '',
+      companyName,
       permissions: Array.isArray(session.permissions) ? session.permissions : [],
     },
-    companyName: session.companyName || '',
+    companyName,
     ranges,
     groups,
     rates,
@@ -1875,12 +1941,18 @@ async function skipDesignatedOperatorTurn(session, order) {
 }
 
 async function createRegisteredOrder(session, body) {
+  const companyIdEarly = String(session.companyId || '').trim();
+  if (companyIdEarly) {
+    session = applyCompanyContext(session, companyIdEarly);
+    writeSession(session);
+    session = readSession();
+  }
   if (!canRegisterOrder(session)) {
     throw new Error('Sem permissão para registrar pedidos. Fale com o administrador e peça permissão.');
   }
   const companyId = String(session.companyId || '').trim();
   if (!companyId) throw new Error('Entre na empresa para registrar o pedido.');
-  const type = body.type === 'montante' ? 'montante' : 'contas';
+  const type = body.type === 'montante' ? 'montante' : body.type === 'media' ? 'media' : 'contas';
   const clientName = String(body.clientName || '').trim();
   if (!clientName) throw new Error('Informe o nome do cliente.');
   const qtd = Math.max(1, Math.round(Number(body.qtdContas) || 1));
@@ -1894,7 +1966,7 @@ async function createRegisteredOrder(session, body) {
   discountPercentage = Math.round(discountPercentage * 100) / 100;
   // Mesma conta do OrderRegistrationModal do site.
   let subtotal = 0;
-  if (type === 'contas') subtotal = Math.round(qtd * valorPorConta * 100) / 100;
+  if (type === 'contas' || type === 'media') subtotal = Math.round(qtd * valorPorConta * 100) / 100;
   else subtotal = Math.round(valorMontante * (taxa / 100) * 100) / 100;
   const discountAmount = Math.round(((subtotal * discountPercentage) / 100) * 100) / 100;
   const computedFinal = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
@@ -1948,7 +2020,7 @@ async function createRegisteredOrder(session, body) {
     blogger,
     promocao,
     version: 1,
-    accountData: type === 'contas' ? {
+    accountData: (type === 'contas' || type === 'media') ? {
       grupo: String(body.grupo || 'Grupo 01'),
       faixaDeposito: String(body.faixaDeposito || ''),
       qtdContas: qtd,

@@ -1455,7 +1455,8 @@ function paintInner() {
   snapForm();
   const snap = state.formSnap || {};
   const companies = Array.isArray(dados.companies) ? dados.companies : [];
-  const showCompanySelect = !!dados.showCompanySelect || String((dados.me && dados.me.role) || '') === 'ADM_MASTER' || companies.length > 1;
+  // Só ADM geral escolhe empresa. Quem já entra pelo vínculo/link da empresa não vê o seletor.
+  const showCompanySelect = !!dados.showCompanySelect;
   const currentCompanyId = String((dados.me && dados.me.companyId) || '') || '';
   document.getElementById('company').textContent = dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa');
   const topPick = document.getElementById('company-pick-bar');

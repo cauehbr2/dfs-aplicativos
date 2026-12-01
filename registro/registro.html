@@ -1,0 +1,2219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Registro Central de Pedido</title>
+<style>
+  :root { color-scheme: dark; --bg:#09090b; --card:#18181b; --line:#27272a; --text:#fafafa; --muted:#a1a1aa; --green:#10b981; --amber:#f59e0b; --pink:#f472b6; --blue:#3b82f6; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; margin:0; overflow:hidden; }
+  body { font-family: Inter, Segoe UI, system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; }
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); background:#0c0c0e; flex-shrink:0; }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+  .mark { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.25); color:var(--green); flex-shrink:0; }
+  .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .brand p { margin:2px 0 0; font-size:11px; color:var(--muted); }
+  .actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  button { font-family:inherit; }
+  .ghost, .fab, .go, .soft, .pend { border:0; cursor:pointer; border-radius:12px; font-weight:800; }
+  .ghost { background:#18181b; color:#e4e4e7; border:1px solid var(--line); padding:9px 12px; font-size:11px; }
+  .fab { width:38px; height:38px; display:grid; place-items:center; background:linear-gradient(180deg,#34d399,#059669); color:#052e16; box-shadow:0 8px 18px rgba(16,185,129,.25); }
+  .fab.on { background:#27272a; color:#fafafa; box-shadow:none; }
+  .fab svg { width:18px; height:18px; }
+  main { flex:1; min-height:0; overflow:hidden; padding:10px 12px; display:flex; }
+  .panel { width:100%; max-width:896px; margin:0 auto; background:#09090b; border:1px solid var(--line); border-radius:24px; overflow:hidden; display:flex; flex-direction:column; min-height:0; flex:1; box-shadow:0 25px 50px rgba(0,0,0,.35); }
+  .head { display:flex; justify-content:space-between; gap:12px; padding:12px 20px; border-bottom:1px solid rgba(39,39,42,.8); background:rgba(24,24,27,.45); align-items:flex-start; flex-shrink:0; }
+  .head h2 { margin:0; font-size:15px; font-weight:800; letter-spacing:.02em; }
+  .head .sub { margin:3px 0 0; font-size:11px; color:var(--muted); }
+  .who { font-size:11px; color:var(--muted); text-align:right; margin-top:6px; }
+  .pending-box { text-align:right; min-width:150px; max-width:260px; }
+  .pending-box > span { display:block; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#fbbf24; margin-bottom:6px; }
+  .pending-empty { font-size:11px; color:#71717a; }
+  .pending-list { display:flex; flex-direction:column; gap:4px; max-height:88px; overflow:auto; }
+  .pending-item { display:flex; align-items:center; gap:6px; border:1px solid #27272a; background:#09090b; color:#d4d4d8; border-radius:12px; padding:6px 8px; cursor:pointer; text-align:left; width:100%; font-size:11px; font-weight:800; }
+  .pending-item.on { border-color:rgba(245,158,11,.5); background:rgba(245,158,11,.15); color:#fde68a; }
+  .pending-item .x { margin-left:auto; color:#71717a; padding:2px 4px; border-radius:6px; }
+  .pending-item .x:hover { color:#f87171; background:rgba(239,68,68,.1); }
+  form { padding:12px 16px 14px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
+  .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:10px; padding-right:2px; }
+  .assign-block { border:1px solid rgba(39,39,42,.8); background:rgba(9,9,11,.5); border-radius:12px; padding:12px; display:grid; gap:10px; }
+  .assign-block .queue-lab { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:700; color:#d4d4d8; cursor:pointer; flex-wrap:wrap; margin:0; }
+  .assign-block .queue-lab input { width:14px; height:14px; accent-color:#10b981; flex-shrink:0; }
+  .assign-block select { width:100%; height:40px; font-size:12px; }
+  .assign-block .repasse { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:8px; border-top:1px solid rgba(39,39,42,.7); font-size:12px; }
+  .assign-block .repasse span { color:#a1a1aa; font-weight:600; }
+  .assign-block .repasse label { display:inline-flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:#d4d4d8; cursor:pointer; margin:0; }
+  .paste-hint { display:none; }
+  label.cap { display:block; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#a1a1aa; margin-bottom:6px; }
+  label.cap .req { color:var(--green); }
+  label.cap .hint { text-transform:none; letter-spacing:0; font-weight:600; color:#71717a; font-size:9px; margin-left:6px; }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:4px; background:#18181b; border:1px solid var(--line); border-radius:16px; }
+  .seg.two { grid-template-columns:1fr 1fr; max-width:280px; height:42px; align-items:center; }
+  .seg button { border:0; border-radius:12px; padding:10px 8px; background:transparent; color:#a1a1aa; font-size:11px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
+  .seg button.on { background:var(--green); color:#052e16; box-shadow:0 4px 12px rgba(16,185,129,.25); }
+  .seg.blue button.on { background:var(--blue); color:#eff6ff; box-shadow:0 4px 12px rgba(59,130,246,.25); }
+  .seg.amber button.on { background:var(--amber); color:#1c1917; box-shadow:0 4px 12px rgba(245,158,11,.25); }
+  .seg.two button.on.hoje { background:var(--green); color:#052e16; }
+  .seg.two button.on.ontem { background:var(--amber); color:#1c1917; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  input, select, textarea { width:100%; background:#18181b; border:1px solid #27272a; border-radius:12px; color:#fff; padding:10px 12px; font-size:13px; outline:none; }
+  input:focus, select:focus, textarea:focus { border-color:#10b981; }
+  textarea { min-height:48px; max-height:48px; resize:none; }
+  .groups { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
+  .groups button { flex:1; min-width:84px; border:0; border-radius:10px; padding:8px; background:#27272a; color:#d4d4d8; font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
+  .groups button.on { background:#10b981; color:#052e16; }
+  .mont-box { padding:14px; background:rgba(59,130,246,.05); border:1px solid rgba(59,130,246,.2); border-radius:16px; display:grid; gap:12px; }
+  .mont-box .title { font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#60a5fa; }
+  .opbox .row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+  .opbox .row label { display:inline-flex; align-items:center; gap:6px; font-size:11px; color:#a1a1aa; cursor:pointer; text-transform:none; letter-spacing:0; font-weight:700; margin:0; }
+  .opbox .row input[type=checkbox] { width:14px; height:14px; accent-color:#10b981; }
+  .qcount { font-size:10px; font-weight:800; color:#71717a; font-variant-numeric:tabular-nums; }
+  .link-row { display:flex; gap:6px; align-items:center; }
+  .plus { width:44px; height:44px; flex-shrink:0; border:1px solid #3f3f46; border-radius:12px; background:#18181b; color:#d4d4d8; font-size:20px; font-weight:700; cursor:pointer; }
+  .plus:hover { color:#34d399; border-color:rgba(16,185,129,.4); }
+  .extra-links { margin-top:8px; border:1px solid #27272a; background:rgba(24,24,27,.4); border-radius:12px; padding:10px; display:grid; gap:8px; }
+  .extra-links p { margin:0; font-size:10px; font-weight:800; color:#71717a; letter-spacing:.08em; text-transform:uppercase; }
+  .extra-line { display:flex; gap:6px; align-items:center; }
+  .extra-line span { width:16px; font-size:10px; color:#52525b; font-weight:800; }
+  .mini { height:36px; width:32px; border:0; background:transparent; color:#71717a; cursor:pointer; border-radius:8px; }
+  .mini:hover { color:#34d399; }
+  .mini.danger:hover { color:#f87171; }
+  .link-actions { display:flex; gap:8px; }
+  .link-actions button, .link-actions a { font-size:10px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:#71717a; text-decoration:none; background:none; border:0; cursor:pointer; padding:0; }
+  .link-actions button:hover, .link-actions a:hover { color:#34d399; }
+  .notes-wrap { display:grid; gap:8px; }
+  .imgs { display:flex; gap:8px; flex-wrap:wrap; }
+  .imgs .shot { position:relative; width:72px; height:72px; border-radius:10px; overflow:hidden; border:1px solid #27272a; background:#18181b; }
+  .imgs img { width:100%; height:100%; object-fit:cover; display:block; }
+  .imgs .shot button { position:absolute; top:2px; right:2px; width:20px; height:20px; border:0; border-radius:6px; background:rgba(0,0,0,.7); color:#fff; cursor:pointer; font-size:12px; }
+  .hint { font-size:10px; color:#71717a; margin-top:2px; }
+  .notes-wrap > .hint { display:none; }
+  .pedido-card .notes-wrap .hint { display:block; }
+  .summary { background:rgba(24,24,27,.9); border:1px solid var(--line); border-radius:16px; padding:10px; display:grid; gap:8px; flex-shrink:0; }
+  .summary .top { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .summary .top span { font-size:11px; color:#a1a1aa; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
+  .summary .top em { font-style:normal; font-size:10px; color:#71717a; }
+  .sum-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .sum-card { background:rgba(9,9,11,.6); border:1px solid rgba(39,39,42,.6); border-radius:12px; padding:10px; }
+  .sum-card.total { background:rgba(6,78,59,.3); border-color:rgba(6,95,70,.4); }
+  .sum-card span { display:block; font-size:10px; color:#71717a; font-weight:800; letter-spacing:.06em; text-transform:uppercase; margin-bottom:2px; }
+  .sum-card.total span { color:rgba(52,211,153,.9); }
+  .sum-card strong { display:block; font-size:13px; }
+  .sum-card .amber { color:#fbbf24; }
+  .sum-card .red { color:#f87171; }
+  .sum-card .green { color:#34d399; font-weight:900; }
+  .blog-line { display:flex; justify-content:space-between; align-items:center; border-top:1px solid rgba(39,39,42,.8); padding-top:10px; font-size:12px; }
+  .blog-line span { color:#a1a1aa; font-weight:600; }
+  .blog-line strong { color:var(--pink); font-weight:800; }
+  .blog-input { width:140px; background:#09090b; border:1px solid #27272a; border-radius:10px; color:#34d399; font-weight:800; padding:8px 10px; font-size:13px; }
+  .foot { display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid rgba(39,39,42,.8); flex-wrap:wrap; }
+  .soft { background:#18181b; color:#d4d4d8; padding:11px 16px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  .pend { background:rgba(245,158,11,.15); color:#fcd34d; border:1px solid rgba(245,158,11,.4); padding:11px 16px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  .go { background:var(--green); color:#052e16; padding:11px 18px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; box-shadow:0 8px 18px rgba(16,185,129,.2); }
+  .go:disabled { opacity:.5; cursor:wait; }
+  .toast { position:fixed; right:18px; bottom:18px; background:#14532d; color:#bbf7d0; border:1px solid #166534; padding:12px 14px; border-radius:12px; font-size:13px; font-weight:700; display:none; z-index:50; max-width:360px; }
+  .toast.err { background:#450a0a; color:#fecaca; border-color:#7f1d1d; }
+  .corner-version { position:fixed; right:14px; bottom:8px; z-index:20; color:#71717a; font-size:11px; font-weight:700; letter-spacing:.04em; pointer-events:none; }
+  .empty { padding:40px 20px; text-align:center; color:var(--muted); }
+  .suggest { position:absolute; left:0; right:0; top:100%; margin-top:4px; background:#18181b; border:1px solid #3f3f46; border-radius:14px; max-height:220px; overflow:auto; z-index:30; display:none; }
+  .suggest .cap-list { padding:6px 12px; font-size:10px; font-weight:800; color:#71717a; text-transform:uppercase; background:#09090b; }
+  .suggest button { display:block; width:100%; text-align:left; border:0; background:transparent; color:#fff; padding:10px 12px; cursor:pointer; border-bottom:1px solid #27272a; font-size:13px; }
+  .suggest button:hover { background:rgba(16,185,129,.1); }
+  .rel { position:relative; }
+  .badge { font-size:10px; color:#34d399; font-weight:800; background:rgba(16,185,129,.1); border:1px solid rgba(16,185,129,.2); padding:2px 8px; border-radius:6px; }
+  .paste-hint { display:none; }
+  .pedido-blocks { display:grid; gap:10px; }
+  .pedido-card { border:1px solid rgba(16,185,129,.45); background:rgba(16,185,129,.04); border-radius:16px; padding:12px; display:grid; gap:10px; }
+  .pedido-card.mont { border-color:rgba(59,130,246,.45); background:rgba(59,130,246,.05); }
+  .pedido-card .card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .pedido-card .card-head .left { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .pedido-card .card-head strong { font-size:12px; letter-spacing:.06em; text-transform:uppercase; }
+  .pedido-card .pill { font-size:10px; font-weight:800; padding:3px 8px; border-radius:999px; border:1px solid rgba(16,185,129,.35); color:#6ee7b7; background:rgba(16,185,129,.12); }
+  .pedido-card.mont .pill { border-color:rgba(59,130,246,.35); color:#93c5fd; background:rgba(59,130,246,.12); }
+  .pedido-card .pill.fixo { color:#a1a1aa; border-color:#3f3f46; background:#18181b; }
+  .pedido-card .rm { width:32px; height:32px; border:0; border-radius:10px; background:transparent; color:#71717a; cursor:pointer; font-size:16px; }
+  .pedido-card .rm:hover { color:#f87171; background:rgba(239,68,68,.1); }
+  .add-pedido { width:100%; border:1px dashed rgba(16,185,129,.45); background:rgba(16,185,129,.06); color:#6ee7b7; border-radius:14px; padding:12px; font-size:11px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
+  .add-pedido.mont { border-color:rgba(59,130,246,.45); background:rgba(59,130,246,.06); color:#93c5fd; }
+  .add-pedido:hover { filter:brightness(1.08); }
+  @media (max-width:900px) {
+    .grid2, .grid3, .grid4, .sum-grid { grid-template-columns:1fr 1fr; }
+    .panel { border-radius:16px; }
+  }
+  @media (max-width:760px) {
+    .grid2, .grid3, .grid4, .sum-grid { grid-template-columns:1fr; }
+    .seg { grid-template-columns:1fr; }
+    .bar { flex-wrap:wrap; height:auto; padding:10px 12px; }
+    main { padding:8px; }
+  }
+  @media (max-height:720px) {
+    .head { padding:8px 14px; }
+    form { padding:10px 12px 12px; gap:8px; }
+    .form-scroll { gap:8px; }
+    .summary { padding:8px; }
+    .sum-card { padding:8px; }
+    .foot { padding-top:8px; }
+    label.cap { margin-bottom:4px; }
+    input, select, textarea { padding:8px 10px; font-size:12px; }
+    .seg button { padding:8px 6px; font-size:10px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="bar">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      </div>
+      <div>
+        <h1>Registro Central — <span id="company">Minha Empresa</span></h1>
+        <p>Cadastre o pedido com bases sincronizadas para a fila operacional</p>
+        <div id="company-pick-bar" style="display:none;margin-top:8px;max-width:320px">
+          <label class="cap" style="margin:0 0 4px">Empresa <span class="req">*</span></label>
+          <select id="company-pick-top" style="width:100%"></select>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button type="button" class="ghost" id="goto-fila">Fila de Pedidos</button>
+      <button type="button" class="ghost" id="logout">Sair</button>
+      <button type="button" class="fab" id="open-calc" title="Orçamento">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 12h2M12 12h2M16 12h2M8 16h2M12 16h2M16 16h2"/></svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <div class="panel" id="app">
+      <div class="empty" id="boot">Carregando registro…</div>
+    </div>
+  </main>
+</div>
+<span class="corner-version" id="app-version"></span>
+<div class="toast" id="toast"></div>
+<script>
+const PENDING_KEY = 'dfs_order_pending_drafts_v1';
+function newBlockId() {
+  return 'b-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+}
+function emptyContasBlock() {
+  return {
+    id: newBlockId(),
+    grupo: 'Grupo 01',
+    faixaId: '',
+    customRange: false,
+    customFaixa: '',
+    qtd: '1',
+    valor: '',
+    desconto: '',
+    descontoManual: false,
+    link: '',
+    notes: '',
+    noteImages: [],
+  };
+}
+function emptyMontanteBlock() {
+  return {
+    id: newBlockId(),
+    grupo: 'Grupo 01',
+    montante: '0',
+    qtdm: '0',
+    taxaId: '',
+    desconto: '',
+    descontoManual: false,
+    link: '',
+    notes: '',
+    noteImages: [],
+  };
+}
+function isFaixaOrderType(type) {
+  return type === 'contas' || type === 'media';
+}
+function defaultBlocksForType(type) {
+  if (type === 'montante') return [emptyMontanteBlock()];
+  return [emptyContasBlock()];
+}
+const state = {
+  type: 'contas',
+  day: 'hoje',
+  grupo: 'Grupo 01',
+  montanteGrupo: 'Grupo 01',
+  dados: null,
+  clientId: '',
+  onlyQueue: localStorage.getItem('dfs_assign_only_queue') === '1',
+  forceAssignFirst: localStorage.getItem('dfs_assign_only_queue') === '1',
+  houseLinks: [''],
+  blocks: defaultBlocksForType('contas'),
+  noteImages: [],
+  activeNoteBlockId: '',
+  pendingId: null,
+  pendingDrafts: [],
+  customRange: false,
+  promocao: false,
+  blogueiraOverride: null,
+  semDesconto: false,
+  descontoManual: { contas: false, montante: false },
+  formSnap: null,
+  skipSnap: false,
+  painting: false,
+  submitting: false,
+};
+function emptyFormSnap() {
+  return {
+    cliente: '', phone: '', notes: '', assign: '',
+    qtd: '1', valor: '', montante: '0', qtdm: '0',
+    desconto: '', descontoM: '', faixa: '', taxa: '', customFaixa: '',
+  };
+}
+/** Igual ao site após registrar: zera tudo para o próximo (sem reaproveitar o DOM antigo). */
+function resetFormAfterRegister() {
+  state.clientId = '';
+  state.pendingId = null;
+  state.houseLinks = [''];
+  state.blocks = defaultBlocksForType(state.type === 'montante' ? 'montante' : (state.type === 'media' ? 'media' : 'contas'));
+  state.noteImages = [];
+  state.customRange = false;
+  state.promocao = false;
+  state.blogueiraOverride = null;
+  state.semDesconto = false;
+  state.descontoManual = { contas: false, montante: false };
+  state.day = 'hoje';
+  state.formSnap = emptyFormSnap();
+  state.skipSnap = true;
+  const imgs = document.getElementById('imgs');
+  if (imgs) imgs.innerHTML = '';
+}
+function money(n) {
+  return Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+function normalizeText(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+function digitsOnly(value) {
+  return String(value || '').replace(/\D/g, '');
+}
+function toast(msg, err) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (err ? ' err' : '');
+  el.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+}
+function postHost(msg) {
+  if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg);
+}
+async function postJson(url, body) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; }
+  catch (e) { throw new Error('Resposta inválida do servidor ao registrar.'); }
+  if (!data || typeof data !== 'object') throw new Error('Resposta vazia do servidor.');
+  return data;
+}
+function assertCreated(data, label) {
+  if (!data || data.ok !== true) throw new Error((data && data.message) || ('Não registrei' + (label ? (' ' + label) : ' o pedido') + '.'));
+  if (!data.id && !(data.order && data.order.id)) throw new Error('O servidor não confirmou o ID do pedido. Nada foi limpo — tente de novo.');
+  if (!data.orderCode) throw new Error('O servidor não devolveu o código do pedido. Confira na fila antes de enviar de novo.');
+  return data;
+}
+function loadPending() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
+    state.pendingDrafts = Array.isArray(raw) ? raw.filter((d) => d && d.id) : [];
+  } catch (e) { state.pendingDrafts = []; }
+}
+function savePendingList(list) {
+  state.pendingDrafts = (list || []).slice(0, 30);
+  try { localStorage.setItem(PENDING_KEY, JSON.stringify(state.pendingDrafts)); } catch (e) {}
+}
+function pendingLabel(type) {
+  if (type === 'montante') return 'Montante';
+  if (type === 'multi') return 'Mult';
+  if (type === 'media') return 'Média';
+  return 'Contas';
+}
+function hrefLink(link) {
+  const t = String(link || '').trim();
+  if (!t) return '';
+  return /^https?:\/\//i.test(t) ? t : ('https://' + t);
+}
+function compactLinks(list) {
+  return (list || []).map((x) => String(x || '').trim()).filter(Boolean);
+}
+function dfsRangeCategoryOf(item) {
+  const explicit = normalizeCategoryLabel(String((item && (item.categoria || item.grupo || item.group)) || '').replace(/\s+/g, ' ').trim());
+  if (explicit) return explicit;
+  const nome = String((item && item.nome) || '').trim();
+  const tagged = nome.match(/\s+((?:lista|grupo)\s*\d+)\s*$/i);
+  if (tagged) return normalizeCategoryLabel(tagged[1]);
+  const afterRange = nome.match(/^\d+(?:[.,]\d+)?(?:\s*a\s*\d+(?:[.,]\d+)?)?\s+(.+)$/i);
+  if (afterRange) {
+    const rest = String(afterRange[1] || '').replace(/\s+/g, ' ').trim();
+    if (rest) return normalizeCategoryLabel(rest);
+  }
+  return 'Grupo 01';
+}
+function rangesForOrderModule(all) {
+  const list = all || [];
+  if (state.type === 'media') {
+    return list.filter((item) => {
+      const m = String(item.module || item.modulo || 'contas').toLowerCase();
+      return m === 'media' || m === 'média' || m === 'media';
+    });
+  }
+  return list.filter((item) => {
+    const m = String(item.module || item.modulo || 'contas').toLowerCase();
+    return !m || m === 'contas' || m === 'conta';
+  });
+}
+function groupsOfKind(kind) {
+  const bag = state.dados && state.dados.groups;
+  const list = bag && bag[kind];
+  if (Array.isArray(list) && list.length) return list;
+  if (kind === 'montante') return ['Grupo 01', 'Grupo 02'];
+  return ['Grupo 01', 'Grupo 02', 'Grupo 03'];
+}
+function sumRangeDeposit(qty, start, end) {
+  const num = (v) => {
+    if (v == null || v === '') return null;
+    const n = typeof v === 'number' ? v : parseFloat(String(v).replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+  };
+  const a = num(start);
+  const b = num(end);
+  if (a == null && b == null) return null;
+  const count = Math.max(0, Math.floor(Number(qty) || 0));
+  if (count === 0) return 0;
+  if (a == null) return count * b;
+  if (b == null || a === b) return count * a;
+  const step = a <= b ? 1 : -1;
+  const seq = [];
+  let cursor = a;
+  while (seq.length < 10000 && (step > 0 ? cursor <= b + 1e-9 : cursor >= b - 1e-9)) {
+    seq.push(Math.round(cursor * 100) / 100);
+    cursor += step;
+  }
+  if (!seq.length) seq.push(a);
+  let total = 0;
+  for (let i = 0; i < count; i += 1) total += seq[i % seq.length];
+  return Math.round(total * 100) / 100;
+}
+function rangesOfGrupo() {
+  const all = rangesForOrderModule((state.dados && state.dados.ranges) || []);
+  return all.filter((item) => sameDepositGroup(dfsRangeCategoryOf(item), state.grupo));
+}
+function ratesOfGrupo() {
+  const all = (state.dados && state.dados.rates) || [];
+  const g = state.montanteGrupo || 'Grupo 01';
+  return all.filter((item) => sameDepositGroup(item.grupo || item.categoria, g));
+}
+/** Espelho de src/utils/campaignDiscount.ts + useActiveCampaign (site 1.4.24). */
+function normalizeCategoryLabel(raw) {
+  const text = String(raw || '').replace(/\s+/g, ' ').trim();
+  const tagged = text.match(/^(lista|grupo)\s*0*(\d+)$/i);
+  if (tagged) {
+    const kind = tagged[1].toLowerCase() === 'grupo' ? 'Grupo' : 'Lista';
+    return kind + ' ' + tagged[2].padStart(2, '0');
+  }
+  return text;
+}
+function sameDepositGroup(a, b) {
+  const left = normalizeCategoryLabel(a || '').toLowerCase();
+  const right = normalizeCategoryLabel(b || '').toLowerCase();
+  if (!left && !right) return true;
+  if (!left || !right) return false;
+  if (left === right) return true;
+  const numA = left.match(/^(?:grupo|lista)\s+(\d+)$/)?.[1];
+  const numB = right.match(/^(?:grupo|lista)\s+(\d+)$/)?.[1];
+  return !!(numA && numB && numA === numB);
+}
+function isAllGroupsLabel(group) {
+  const raw = String(group || '').trim().toLowerCase();
+  return !raw || raw === 'todos' || raw === 'todos os grupos' || raw === 'all';
+}
+function ruleIsModule(rule, moduleKey) {
+  const raw = String((rule && (rule.module || rule.tipo)) || '').trim().toLowerCase();
+  if (moduleKey === 'Contas') return raw === 'contas';
+  if (moduleKey === 'Media') return raw === 'media' || raw === 'média';
+  return raw === 'montantes' || raw === 'montante';
+}
+function hasMontanteThreshold(montante) {
+  const n = Number(montante);
+  return Number.isFinite(n) && n > 0;
+}
+function normalizeMontanteCompare(raw) {
+  return raw === 'abaixo' ? 'abaixo' : 'acima';
+}
+function ruleMatchesMontanteValue(rule, value) {
+  if (!hasMontanteThreshold(rule.montante)) return true;
+  const x = Number(rule.montante) || 0;
+  return normalizeMontanteCompare(rule.montanteCompare) === 'abaixo' ? value <= x + 1e-9 : value + 1e-9 >= x;
+}
+function campaignHasModuleDiscounts(campaign, module) {
+  if (!campaign) return false;
+  const moduleKey = module === 'contas' ? 'Contas' : module === 'media' ? 'Media' : 'Montantes';
+  if ((campaign.groupDiscounts || []).some((r) => ruleIsModule(r, moduleKey))) return true;
+  if (module === 'contas') return (Number(campaign.discountContas) || 0) > 0;
+  if (module === 'media') return (Number(campaign.discountMedia) || 0) > 0;
+  return (Number(campaign.discountMontantes) || 0) > 0;
+}
+function campaignAppliesToModule(campaign, module) {
+  if (campaignHasModuleDiscounts(campaign, module)) return true;
+  if (campaign.category === 'Contas') return module === 'contas';
+  if (campaign.category === 'Media') return module === 'media';
+  if (campaign.category === 'Montantes' || campaign.category === 'Montante') return module === 'montante';
+  return true;
+}
+function isCampaignLive(item) {
+  if (!item) return false;
+  const st = String(item.status || '').toLowerCase();
+  if (st === 'inactive' || st === 'inativa' || st === 'encerrada' || st === 'pausada') return false;
+  // Igual à calculadora: Ativa/Agendada/programada e qualquer status não-inativo entra se a data bater.
+  const today = new Date().toISOString().slice(0, 10);
+  if (item.startDate && today < String(item.startDate).slice(0, 10)) return false;
+  if (item.endDate && today > String(item.endDate).slice(0, 10)) return false;
+  return true;
+}
+function activeCampaignFor(module) {
+  const list = ((state.dados && state.dados.campaigns) || []).filter(isCampaignLive);
+  if (!list.length) return null;
+  return list.find((c) => campaignAppliesToModule(c, module)) || null;
+}
+function rulesForGroup(rules, groupLabel) {
+  const group = normalizeCategoryLabel(groupLabel || '');
+  if (group) {
+    const exact = rules.filter((r) => !isAllGroupsLabel(r.group || r.grupo) && sameDepositGroup(r.group || r.grupo, group));
+    if (exact.length) return exact;
+  }
+  const all = rules.filter((r) => isAllGroupsLabel(r.group || r.grupo));
+  if (all.length) return all;
+  if (!group) return rules;
+  return [];
+}
+function pickPercentByThreshold(scoped, value) {
+  const withThreshold = scoped.filter((r) => hasMontanteThreshold(r.montante));
+  const withoutThreshold = scoped.filter((r) => !hasMontanteThreshold(r.montante));
+  const n = Number(value);
+  if (Number.isFinite(n) && n > 0 && withThreshold.length) {
+    const matched = withThreshold.filter((r) => ruleMatchesMontanteValue(r, n));
+    if (matched.length) {
+      matched.sort((a, b) => {
+        const da = Math.abs((Number(a.montante) || 0) - n);
+        const db = Math.abs((Number(b.montante) || 0) - n);
+        if (da !== db) return da - db;
+        return (Number(b.percent) || 0) - (Number(a.percent) || 0);
+      });
+      return Number(matched[0].percent) || 0;
+    }
+  }
+  if (withoutThreshold.length) return Number(withoutThreshold[0].percent) || 0;
+  if (withThreshold.length) return Math.max(0, ...withThreshold.map((r) => Number(r.percent) || 0));
+  return Number(scoped[0] && scoped[0].percent) || 0;
+}
+function resolveCampaignDiscountPercent(campaign, module, groupLabel, montanteValue, quantidade) {
+  if (!campaign) return 0;
+  const moduleKey = module === 'contas' ? 'Contas' : module === 'media' ? 'Media' : 'Montantes';
+  const rules = (campaign.groupDiscounts || []).filter((r) => ruleIsModule(r, moduleKey));
+  if (!rules.length) {
+    return module === 'contas'
+      ? Number(campaign.discountContas) || 0
+      : module === 'media'
+      ? Number(campaign.discountMedia) || 0
+      : Number(campaign.discountMontantes) || 0;
+  }
+  const scoped = rulesForGroup(rules, groupLabel);
+  if (!scoped.length) return 0;
+  if (module === 'contas') return pickPercentByThreshold(scoped, quantidade);
+  return pickPercentByThreshold(scoped, montanteValue);
+}
+/** % da campanha ativa do módulo/grupo — null se não há campanha. */
+function campaignPct(module, grupo, montanteValue, qtd) {
+  const active = activeCampaignFor(module);
+  if (!active) return null;
+  return resolveCampaignDiscountPercent(active, module, grupo, montanteValue, qtd);
+}
+function snapForm() {
+  if (state.skipSnap) {
+    state.skipSnap = false;
+    if (!state.formSnap) state.formSnap = emptyFormSnap();
+    return;
+  }
+  if (!document.getElementById('form')) return;
+  state.formSnap = {
+    cliente: document.getElementById('cliente')?.value || '',
+    phone: document.getElementById('phone')?.value || '',
+    notes: document.getElementById('notes')?.value || '',
+    assign: document.getElementById('assign')?.value || '',
+    qtd: document.getElementById('qtd')?.value || '1',
+    valor: document.getElementById('valor')?.value || '0',
+    montante: document.getElementById('montante')?.value || '0',
+    qtdm: document.getElementById('qtdm')?.value || '0',
+    desconto: document.getElementById('desconto')?.value || '0',
+    descontoM: document.getElementById('desconto-m')?.value || '0',
+    faixa: document.getElementById('faixa')?.value || '',
+    taxa: document.getElementById('taxa')?.value || '',
+    customFaixa: document.getElementById('custom-faixa')?.value || '',
+  };
+}
+function discountFieldValue(module, camp) {
+  if (state.semDesconto) return '0';
+  const snap = state.formSnap || {};
+  if (module === 'contas') {
+    if (state.descontoManual.contas) return snap.desconto != null ? snap.desconto : '0';
+    return camp != null ? String(camp) : (snap.desconto || '0');
+  }
+  if (state.descontoManual.montante) return snap.descontoM != null ? snap.descontoM : (snap.desconto || '0');
+  return camp != null ? String(camp) : (snap.descontoM || snap.desconto || '0');
+}
+function queueSectorsForType() {
+  const queue = (state.dados && state.dados.queue) || { contas: [], montante: [] };
+  if (state.type === 'montante') return [queue.montante || []];
+  if (state.type === 'media') return [queue.media || queue.contas || []];
+  if (state.type === 'multi') return [queue.contas || [], queue.montante || []];
+  return [queue.contas || []];
+}
+/** Igual ao site: só ativo com position > 0 (pausado/inativo fica de fora). */
+function queueOperatorPosMap() {
+  const posMap = new Map();
+  queueSectorsForType().forEach((ops) => {
+    (ops || []).forEach((op) => {
+      if (!op || !op.userId) return;
+      if (op.active === false) return;
+      const pos = Number(op.position);
+      if (!(pos > 0)) return;
+      const uid = String(op.userId);
+      const prev = posMap.get(uid);
+      if (prev == null || pos < prev) posMap.set(uid, pos);
+    });
+  });
+  return posMap;
+}
+function allEligibleOperators() {
+  const ops = (state.dados && state.dados.operators) || [];
+  return ops.filter((op) => {
+    const perms = op.permissions || [];
+    if (state.type === 'montante') return perms.includes('montante') || perms.includes('dashboard') || op.role === 'ATENDENTE';
+    if (state.type === 'media') return perms.includes('media') || perms.includes('contas') || perms.includes('dashboard') || op.role === 'ATENDENTE';
+    if (state.type === 'multi') return perms.includes('contas') || perms.includes('montante') || perms.includes('dashboard') || op.role === 'ATENDENTE';
+    return perms.includes('contas') || perms.includes('dashboard') || op.role === 'ATENDENTE';
+  });
+}
+function operatorsForType() {
+  const list = allEligibleOperators().slice();
+  if (!state.onlyQueue) return list;
+  const posMap = queueOperatorPosMap();
+  return list
+    .filter((op) => posMap.has(String(op.id)))
+    .sort((a, b) => {
+      const pa = posMap.get(String(a.id)) ?? 9999;
+      const pb = posMap.get(String(b.id)) ?? 9999;
+      if (pa !== pb) return pa - pb;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR', { sensitivity: 'base' });
+    });
+}
+function queueLabel() {
+  const sectorName = state.type === 'montante' ? 'Montante' : state.type === 'multi' ? 'Contas+Montante' : state.type === 'media' ? 'Média' : 'Contas';
+  const all = allEligibleOperators().length;
+  const posMap = queueOperatorPosMap();
+  const inQueue = allEligibleOperators().filter((op) => posMap.has(String(op.id))).length;
+  if (state.onlyQueue) return operatorsForType().length + ' na fila ' + sectorName;
+  return all + ' no painel · ' + inQueue + ' na fila ' + sectorName;
+}
+function clientMatches(client, term) {
+  if (!client || client.active === false) return false;
+  const q = normalizeText(term);
+  if (!q) return false;
+  const name = normalizeText(client.name || '');
+  const phoneDigits = digitsOnly(client.normalizedPhone || client.phone || '');
+  const phoneRaw = String(client.phone || '').toLowerCase();
+  const qDigits = digitsOnly(term);
+  if (name.includes(q)) return true;
+  if (qDigits && phoneDigits.includes(qDigits)) return true;
+  if (phoneRaw.includes(q)) return true;
+  return false;
+}
+function parseDiscountInput(raw) {
+  const clean = String(raw || '0').trim().replace(',', '.');
+  if (clean === '') return { num: 0, error: null };
+  const num = parseFloat(clean);
+  if (isNaN(num)) return { num: 0, error: 'Informe um percentual numérico válido.' };
+  if (num < 0) return { num: 0, error: 'O desconto não pode ser negativo.' };
+  if (num > 100) return { num, error: 'O desconto não pode ser superior a 100%.' };
+  return { num, error: null };
+}
+
+function attrEsc(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+}
+function syncBlocksFromDom() {
+  // Durante o paint o DOM ainda é o antigo — não pode sobrescrever state.blocks (apaga Pedido 02+).
+  if (state.painting) return;
+  if (state.type !== 'contas' && state.type !== 'montante') return;
+  const cards = Array.from(document.querySelectorAll('.pedido-card[data-block]'));
+  if (!cards.length) return;
+  const fromDom = cards.map((card) => {
+    const id = card.getAttribute('data-block');
+    const prev = (state.blocks || []).find((b) => b.id === id) || {};
+    if (state.type === 'montante') {
+      const gBtn = card.querySelector('[data-f="grupo"].on');
+      return {
+        id,
+        grupo: (gBtn && gBtn.getAttribute('data-g')) || prev.grupo || 'Grupo 01',
+        montante: card.querySelector('[data-f="montante"]')?.value || '0',
+        qtdm: card.querySelector('[data-f="qtdm"]')?.value || '0',
+        taxaId: card.querySelector('[data-f="taxa"]')?.value || '',
+        desconto: card.querySelector('[data-f="desconto"]')?.value || '0',
+        descontoManual: !!prev.descontoManual,
+        link: card.querySelector('[data-f="link"]')?.value || '',
+        notes: card.querySelector('[data-f="notes"]')?.value || '',
+        noteImages: Array.isArray(prev.noteImages) ? prev.noteImages.slice(0, 4) : [],
+      };
+    }
+    const faixa = card.querySelector('[data-f="faixa"]');
+    const gBtn = card.querySelector('[data-f="grupo"].on');
+    return {
+      id,
+      grupo: (gBtn && gBtn.getAttribute('data-g')) || prev.grupo || 'Grupo 01',
+      faixaId: faixa ? faixa.value : '',
+      customRange: faixa ? faixa.value === '__custom__' : !!prev.customRange,
+      customFaixa: card.querySelector('[data-f="custom-faixa"]')?.value || '',
+      qtd: card.querySelector('[data-f="qtd"]')?.value || '1',
+      valor: card.querySelector('[data-f="valor"]')?.value || '0',
+      desconto: card.querySelector('[data-f="desconto"]')?.value || '0',
+      descontoManual: !!prev.descontoManual,
+      link: card.querySelector('[data-f="link"]')?.value || '',
+      notes: card.querySelector('[data-f="notes"]')?.value || '',
+      noteImages: Array.isArray(prev.noteImages) ? prev.noteImages.slice(0, 4) : [],
+    };
+  });
+  // Mantém blocos que já estão na memória e ainda não estão no DOM (ex.: acabou de adicionar).
+  const ids = new Set(fromDom.map((b) => b.id));
+  const extras = (state.blocks || []).filter((b) => b && b.id && !ids.has(b.id));
+  state.blocks = fromDom.concat(extras);
+}
+function renderBlockNotesHtml(block) {
+  const imgs = Array.isArray(block.noteImages) ? block.noteImages : [];
+  return '<div class="notes-wrap" style="margin-top:4px">'
+    + '<label class="cap">Anotações / Observações</label>'
+    + '<textarea data-f="notes" rows="2" placeholder="Só deste pedido… Ctrl+V cola um print aqui">' + attrEsc(block.notes || '') + '</textarea>'
+    + '<div class="imgs" data-imgs="' + attrEsc(block.id) + '">'
+    + imgs.map((src, i) =>
+      '<div class="shot"><img src="' + src + '" alt=""><button type="button" data-rm-img="' + i + '" data-block-img="' + attrEsc(block.id) + '">×</button></div>'
+    ).join('')
+    + '</div>'
+    + '<div class="hint" style="display:block;margin-top:4px">Ctrl+V cola um print neste pedido. Até 4 imagens.</div>'
+    + '</div>';
+}
+function blockContasMoney(block) {
+  const qtd = Number(block.qtd) || 1;
+  const valor = Number(block.valor) || 0;
+  const discountObj = parseDiscountInput(block.desconto);
+  const percent = discountObj.error ? 0 : discountObj.num;
+  const ranged = (state.dados && state.dados.ranges || []).find((r) => r.id === block.faixaId);
+  const summed = ranged ? sumRangeDeposit(qtd, ranged.somaInicio, ranged.somaFim) : null;
+  const subtotal = summed != null ? summed : Math.round(qtd * valor * 100) / 100;
+  const discountAmount = Math.round(((subtotal * percent) / 100) * 100) / 100;
+  const finalAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+  return { subtotal, discountPercent: percent, discountAmount, finalAmount, qtd, valor, discountError: discountObj.error };
+}
+function taxaOptionLabel(rate) {
+  if (!rate) return '';
+  const taxa = Number(rate.taxa) || 0;
+  const mult = Number(rate.multiplicador) || 0;
+  const taxaTxt = taxa.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  if (mult > 0) {
+    const multTxt = mult.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+    return multTxt + ' x ' + taxaTxt + '%';
+  }
+  const stored = String(rate.label || '').trim();
+  if (stored && /\d\s*x\s*\d/i.test(stored)) return stored;
+  return stored || (taxaTxt + '%');
+}
+function blockMontanteMoney(block) {
+  const montante = Number(block.montante) || 0;
+  const all = (state.dados && state.dados.rates) || [];
+  const rate = all.find((r) => r.id === block.taxaId) || all.find((r) => String(r.grupo || 'Grupo 01') === (block.grupo || 'Grupo 01')) || all[0];
+  const taxa = Number(rate && rate.taxa) || 0;
+  const discountObj = parseDiscountInput(block.desconto);
+  const percent = discountObj.error ? 0 : discountObj.num;
+  const subtotal = Math.round(montante * (taxa / 100) * 100) / 100;
+  const discountAmount = Math.round(((subtotal * percent) / 100) * 100) / 100;
+  const finalAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+  const qtdm = Math.max(0, Math.round(Number(block.qtdm) || 0));
+  const mult = Number(rate && rate.multiplicador) || 0;
+  return {
+    subtotal, discountPercent: percent, discountAmount, finalAmount, montante, taxa, qtdm,
+    discountError: discountObj.error, rate, mult,
+    aposta: Math.round(montante * mult * 100) / 100,
+    rollover: taxaOptionLabel(rate),
+  };
+}
+function rangesForGrupo(grupo) {
+  const all = rangesForOrderModule((state.dados && state.dados.ranges) || []);
+  const g = grupo || 'Grupo 01';
+  return all.filter((item) => sameDepositGroup(dfsRangeCategoryOf(item), g));
+}
+function ratesForGrupo(grupo) {
+  const all = (state.dados && state.dados.rates) || [];
+  const g = grupo || 'Grupo 01';
+  return all.filter((item) => sameDepositGroup(item.grupo || item.categoria, g));
+}
+function campForFaixaBlock(block) {
+  const mod = state.type === 'media' ? 'media' : 'contas';
+  return campaignPct(mod, block.grupo || 'Grupo 01', null, Number(block.qtd) || 1);
+}
+function campForContasBlock(block) {
+  return campForFaixaBlock(block);
+}
+function campForMontanteBlock(block) {
+  return campaignPct('montante', block.grupo || state.montanteGrupo || 'Grupo 01', Number(block.montante) || 0, null);
+}
+function applyCampDiscountToBlock(block, kind) {
+  if (!block || block.descontoManual || state.semDesconto) return;
+  const camp = kind === 'montante' ? campForMontanteBlock(block) : campForFaixaBlock(block);
+  if (camp != null) block.desconto = String(camp);
+}
+function renderContasCard(block, index) {
+  const n = String(index + 1).padStart(2, '0');
+  const fixed = index === 0;
+  const grupo = block.grupo || 'Grupo 01';
+  const groupRanges = rangesForGrupo(grupo);
+  const selected = (!block.customRange && groupRanges.find((r) => r.id === block.faixaId)) || groupRanges[0];
+  const valor = (!block.customRange && selected) ? selected.valor : ((block.valor !== '' && block.valor != null) ? block.valor : (selected ? selected.valor : 0));
+  applyCampDiscountToBlock(block, state.type === 'media' ? 'media' : 'contas');
+  const campContas = campForFaixaBlock(block);
+  const disc = block.descontoManual || state.semDesconto
+    ? (block.desconto || '0')
+    : (campContas != null ? String(campContas) : (block.desconto || '0'));
+  if (!block.descontoManual && !state.semDesconto && campContas != null) block.desconto = disc;
+  return '<div class="pedido-card" data-block="' + attrEsc(block.id) + '">'
+    + '<div class="card-head"><div class="left"><strong>Pedido ' + n + '</strong>'
+    + (fixed ? '<span class="pill fixo">Fixo</span>' : '')
+    + '<span class="pill">' + (state.type === 'media' ? 'Op. Média' : 'Op. Contas') + '</span></div>'
+    + (fixed ? '' : '<button type="button" class="rm" data-rm="' + attrEsc(block.id) + '" title="Remover">×</button>')
+    + '</div>'
+    + '<div><label class="cap">Faixa de Depósito</label><div class="groups" data-role="groups">'
+    + groupsOfKind(state.type === 'media' ? 'media' : 'contas').map((g) => '<button type="button" data-f="grupo" data-g="' + g + '"' + (grupo === g ? ' class="on"' : '') + '>' + g + '</button>').join('')
+    + '</div><select data-f="faixa">'
+    + (groupRanges.length
+      ? groupRanges.map((r) => '<option value="' + attrEsc(r.id) + '" data-valor="' + attrEsc(r.valor) + '" data-nome="' + attrEsc(r.nome) + '"' + (selected && selected.id === r.id ? ' selected' : '') + '>' + attrEsc(r.nome) + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
+      : '<option value="">Nenhuma faixa neste grupo</option>')
+    + '</select>'
+    + '<div class="grid3" style="margin-top:12px"><div><label class="cap">Qtd Contas</label><input data-f="qtd" type="number" min="1" value="' + attrEsc(block.qtd || '1') + '"></div>'
+    + '<div><label class="cap">Valor por Conta (R$)</label><input data-f="valor" type="number" min="0" step="0.01" value="' + attrEsc(valor) + '"></div>'
+    + '<div><label class="cap">Desconto (%)' + (campContas != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input data-f="desconto" value="' + attrEsc(disc) + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
+    + '</div></div>'
+    + '<div><label class="cap">Link da Casa</label><input data-f="link" placeholder="https://..." value="' + attrEsc(block.link) + '"></div>'
+    + renderBlockNotesHtml(block)
+    + '</div>';
+}
+function renderMontanteCard(block, index) {
+  const n = String(index + 1).padStart(2, '0');
+  const fixed = index === 0;
+  const grupo = block.grupo || 'Grupo 01';
+  const use = ratesForGrupo(grupo);
+  const selected = use.find((r) => r.id === block.taxaId) || use[0];
+  applyCampDiscountToBlock(block, 'montante');
+  const campMontante = campForMontanteBlock(block);
+  const disc = block.descontoManual || state.semDesconto
+    ? (block.desconto || '0')
+    : (campMontante != null ? String(campMontante) : (block.desconto || '0'));
+  if (!block.descontoManual && !state.semDesconto && campMontante != null) block.desconto = disc;
+  return '<div class="pedido-card mont" data-block="' + attrEsc(block.id) + '">'
+    + '<div class="card-head"><div class="left"><strong>Pedido ' + n + '</strong>'
+    + (fixed ? '<span class="pill fixo">Fixo</span>' : '')
+    + '<span class="pill">Op. Montantes</span></div>'
+    + (fixed ? '' : '<button type="button" class="rm" data-rm="' + attrEsc(block.id) + '" title="Remover">×</button>')
+    + '</div>'
+    + '<div class="groups" data-role="mgroups">'
+    + groupsOfKind('montante').map((g) => '<button type="button" data-f="grupo" data-g="' + g + '"' + (grupo === g ? ' class="on"' : '') + '>' + g + '</button>').join('') + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">'
+    + '<div><label class="cap">Valor Montante (R$)</label><input data-f="montante" type="number" min="0" step="0.01" value="' + attrEsc(block.montante || '0') + '"></div>'
+    + '<div><label class="cap">Quantidade</label><input data-f="qtdm" type="number" min="0" value="' + attrEsc(block.qtdm || '0') + '"></div>'
+    + '<div><label class="cap">Taxa</label><select data-f="taxa">' + use.map((r) => {
+      const lab = taxaOptionLabel(r);
+      return '<option value="' + attrEsc(r.id) + '" data-taxa="' + attrEsc(r.taxa) + '" data-mult="' + attrEsc(r.multiplicador || 0) + '" data-label="' + attrEsc(lab) + '"' + (selected && selected.id === r.id ? ' selected' : '') + '>' + attrEsc(lab) + '</option>';
+    }).join('') + '</select></div>'
+    + '<div><label class="cap">Desconto (%)' + (campMontante != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input data-f="desconto" value="' + attrEsc(disc) + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
+    + '</div>'
+    + '<div><label class="cap">Link da Casa</label><input data-f="link" placeholder="https://..." value="' + attrEsc(block.link) + '"></div>'
+    + renderBlockNotesHtml(block)
+    + '</div>';
+}
+function blockLooksLikeMontante(b) {
+  return !!(b && b.montante != null && b.qtd == null && b.faixaId == null);
+}
+function blockLooksLikeContas(b) {
+  return !!(b && b.qtd != null && b.montante == null && b.taxaId == null && b.qtdm == null);
+}
+function renderPedidoBlocksHtml() {
+  if (state.type === 'contas' || state.type === 'media') {
+    if (!state.blocks || !state.blocks.length || blockLooksLikeMontante(state.blocks[0])) {
+      state.blocks = defaultBlocksForType(state.type === 'media' ? 'media' : 'contas');
+    }
+    return '<div class="pedido-blocks" id="pedido-blocks">'
+      + state.blocks.map((b, i) => renderContasCard(b, i)).join('')
+      + '<button type="button" class="add-pedido" id="add-pedido" data-add-pedido="1">+ Adicionar outro pedido</button></div>';
+  }
+  if (state.type === 'montante') {
+    if (!state.blocks || !state.blocks.length || blockLooksLikeContas(state.blocks[0])) {
+      state.blocks = defaultBlocksForType('montante');
+    }
+    return '<div class="pedido-blocks" id="pedido-blocks">'
+      + state.blocks.map((b, i) => renderMontanteCard(b, i)).join('')
+      + '<button type="button" class="add-pedido mont" id="add-pedido" data-add-pedido="1">+ Adicionar outro pedido</button></div>';
+  }
+  return '';
+}
+function addPedidoBlock() {
+  syncBlocksFromDom();
+  const base = state.type === 'montante' ? emptyMontanteBlock() : emptyContasBlock();
+  const last = (state.blocks || [])[(state.blocks || []).length - 1];
+  if (last) {
+    base.grupo = last.grupo || base.grupo;
+    if (state.type === 'contas' || state.type === 'media') {
+      base.faixaId = last.faixaId || '';
+      base.valor = last.valor || base.valor;
+      base.desconto = last.desconto || base.desconto;
+      base.descontoManual = false;
+      applyCampDiscountToBlock(base, state.type === 'media' ? 'media' : 'contas');
+    } else {
+      base.taxaId = last.taxaId || '';
+      base.desconto = last.desconto || base.desconto;
+      base.descontoManual = false;
+      applyCampDiscountToBlock(base, 'montante');
+    }
+  } else {
+    applyCampDiscountToBlock(base, state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
+  }
+  state.blocks = (state.blocks || []).concat([base]);
+  paint();
+}
+function bindPedidoBlocks() {
+  const root = document.getElementById('pedido-blocks');
+  if (!root) return;
+  root.addEventListener('focusin', (ev) => {
+    const card = ev.target && ev.target.closest ? ev.target.closest('.pedido-card[data-block]') : null;
+    if (card) state.activeNoteBlockId = card.getAttribute('data-block') || '';
+  });
+  // Um handler no root (delegation) — evita clique morto no + Adicionar.
+  root.onclick = (ev) => {
+    const addBtn = ev.target && ev.target.closest && ev.target.closest('[data-add-pedido="1"], #add-pedido, button.add-pedido');
+    if (addBtn && root.contains(addBtn)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      addPedidoBlock();
+      return;
+    }
+    const rmBtn = ev.target && ev.target.closest && ev.target.closest('button[data-rm]');
+    if (rmBtn && root.contains(rmBtn)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      syncBlocksFromDom();
+      const id = rmBtn.getAttribute('data-rm');
+      if ((state.blocks || []).length <= 1) return;
+      state.blocks = state.blocks.filter((b) => b.id !== id);
+      paint();
+      return;
+    }
+    const btn = ev.target && ev.target.closest && ev.target.closest('button[data-f="grupo"]');
+    if (!btn || !root.contains(btn)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const card = btn.closest('.pedido-card');
+    const id = card && card.getAttribute('data-block');
+    const g = btn.getAttribute('data-g');
+    if (!id || !g) return;
+    if (card) {
+      card.querySelectorAll('[data-f="grupo"]').forEach((b) => {
+        b.classList.toggle('on', b.getAttribute('data-g') === g);
+      });
+    }
+    syncBlocksFromDom();
+    let block = (state.blocks || []).find((b) => b.id === id);
+    if (!block) {
+      block = state.type === 'montante' ? emptyMontanteBlock() : emptyContasBlock();
+      block.id = id;
+      state.blocks = (state.blocks || []).concat([block]);
+    }
+    block.grupo = g;
+    if (state.type === 'contas') {
+      state.grupo = g;
+      block.customRange = false;
+      block.descontoManual = false;
+      const ranges = rangesForGrupo(g);
+      block.faixaId = ranges[0] ? ranges[0].id : '';
+      block.valor = ranges[0] ? String(ranges[0].valor) : block.valor;
+      applyCampDiscountToBlock(block, 'contas');
+    } else {
+      state.montanteGrupo = g;
+      block.descontoManual = false;
+      const rates = ratesForGrupo(g);
+      block.taxaId = rates[0] ? rates[0].id : '';
+      applyCampDiscountToBlock(block, 'montante');
+    }
+    paint();
+  };
+  root.querySelectorAll('[data-f="faixa"]').forEach((sel) => {
+    sel.onchange = () => {
+      syncBlocksFromDom();
+      const card = sel.closest('.pedido-card');
+      const id = card && card.getAttribute('data-block');
+      const block = (state.blocks || []).find((b) => b.id === id);
+      if (!block) return;
+      block.customRange = false;
+      block.customFaixa = '';
+      block.faixaId = sel.value;
+      const opt = sel.selectedOptions[0];
+      if (opt) block.valor = opt.dataset.valor || block.valor;
+      paint();
+    };
+  });
+  root.querySelectorAll('[data-f="taxa"]').forEach((sel) => {
+    sel.onchange = () => {
+      syncBlocksFromDom();
+      const card = sel.closest('.pedido-card');
+      const id = card && card.getAttribute('data-block');
+      const block = (state.blocks || []).find((b) => b.id === id);
+      if (block) block.taxaId = sel.value;
+      paintSummary();
+      paint();
+    };
+  });
+  root.querySelectorAll('[data-f="qtd"],[data-f="valor"],[data-f="desconto"],[data-f="montante"],[data-f="qtdm"],[data-f="link"]').forEach((el) => {
+    el.oninput = () => {
+      const card = el.closest('.pedido-card');
+      const id = card && card.getAttribute('data-block');
+      const field = el.getAttribute('data-f');
+      if (field === 'desconto') {
+        const block = (state.blocks || []).find((b) => b.id === id);
+        if (block) block.descontoManual = true;
+      }
+      if (field === 'montante') {
+        const qtdm = card && card.querySelector('[data-f="qtdm"]');
+        if (qtdm) {
+          const gBtn = card.querySelector('[data-f="grupo"].on');
+          const g = (gBtn && gBtn.getAttribute('data-g')) || 'Grupo 01';
+          state.montanteGrupo = g;
+          qtdm.value = qtdFromMontanteRules(el.value);
+        }
+      }
+      syncBlocksFromDom();
+      if (field === 'qtd' || field === 'montante') {
+        const block = (state.blocks || []).find((b) => b.id === id);
+        if (block && !block.descontoManual) {
+          applyCampDiscountToBlock(block, state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
+          const desc = card && card.querySelector('[data-f="desconto"]');
+          if (desc) desc.value = block.desconto || '0';
+        }
+      }
+      paintSummary();
+    };
+  });
+}
+
+function readTaxaPercent() {
+  const taxaEl = document.getElementById('taxa');
+  if (!taxaEl) return 0;
+  const opt = taxaEl.selectedOptions && taxaEl.selectedOptions[0];
+  const raw = (opt && (opt.getAttribute('data-taxa') || opt.dataset.taxa)) || '';
+  const fromData = Number(String(raw).replace(',', '.'));
+  if (Number.isFinite(fromData) && fromData > 0) return fromData;
+  const fromValue = Number(String(taxaEl.value || '').replace(',', '.'));
+  if (Number.isFinite(fromValue) && fromValue > 0 && fromValue <= 100) return fromValue;
+  const label = String((opt && (opt.textContent || opt.dataset.label)) || '');
+  const m = label.match(/(\d+(?:[.,]\d+)?)\s*%/);
+  return m ? (Number(String(m[1]).replace(',', '.')) || 0) : 0;
+}
+function contasSummaryOf() {
+  const qtdEl = document.getElementById('qtd');
+  const qtdRaw = qtdEl ? qtdEl.value : (state.formSnap && state.formSnap.qtd);
+  const qtd = Math.max(1, Math.round(Number(qtdRaw) || 1));
+  const valorEl = document.getElementById('valor');
+  const valorRaw = valorEl ? valorEl.value : (state.formSnap && state.formSnap.valor);
+  const valor = Number(String(valorRaw != null ? valorRaw : 0).replace(',', '.')) || 0;
+  const descEl = document.getElementById('desconto');
+  const descRaw = descEl ? descEl.value : (state.formSnap && state.formSnap.desconto);
+  const discountObj = parseDiscountInput(descRaw);
+  const percent = discountObj.error ? 0 : discountObj.num;
+  const subtotal = Math.round(qtd * valor * 100) / 100;
+  const discountAmount = Math.round(((subtotal * percent) / 100) * 100) / 100;
+  const finalAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+  return { subtotal, discountPercent: percent, discountAmount, finalAmount, qtd, valor, discountError: discountObj.error };
+}
+function montanteSummaryOf() {
+  const montEl = document.getElementById('montante');
+  const montRaw = montEl ? montEl.value : (state.formSnap && state.formSnap.montante);
+  const montante = Number(String(montRaw != null ? montRaw : 0).replace(',', '.')) || 0;
+  const taxa = readTaxaPercent();
+  const descEl = document.getElementById('desconto-m') || document.getElementById('desconto');
+  const descRaw = descEl
+    ? descEl.value
+    : ((state.formSnap && (state.formSnap.descontoM || state.formSnap.desconto)) || '0');
+  const discountObj = parseDiscountInput(descRaw);
+  const percent = discountObj.error ? 0 : discountObj.num;
+  const subtotal = Math.round(montante * (taxa / 100) * 100) / 100;
+  const discountAmount = Math.round(((subtotal * percent) / 100) * 100) / 100;
+  const finalAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
+  const qtdmEl = document.getElementById('qtdm');
+  const qtdmRaw = qtdmEl ? qtdmEl.value : (state.formSnap && state.formSnap.qtdm);
+  const qtdm = Math.max(0, Math.round(Number(qtdmRaw) || 0));
+  return { subtotal, discountPercent: percent, discountAmount, finalAmount, montante, taxa, qtdm, discountError: discountObj.error };
+}
+function summary() {
+  if ((state.type === 'contas' || state.type === 'media') && document.getElementById('pedido-blocks')) {
+    syncBlocksFromDom();
+    const parts = (state.blocks || []).map(blockContasMoney);
+    const subtotal = Math.round(parts.reduce((s, p) => s + p.subtotal, 0) * 100) / 100;
+    const discountAmount = Math.round(parts.reduce((s, p) => s + p.discountAmount, 0) * 100) / 100;
+    const finalAmount = Math.round(parts.reduce((s, p) => s + p.finalAmount, 0) * 100) / 100;
+    const first = parts[0] || blockContasMoney(emptyContasBlock());
+    return {
+      subtotal,
+      discountPercent: first.discountPercent,
+      discountAmount,
+      finalAmount,
+      qtd: first.qtd,
+      valor: first.valor,
+      montante: 0,
+      taxa: 0,
+      discountError: parts.map((p) => p.discountError).find(Boolean) || null,
+      contas: null,
+      montantePart: null,
+    };
+  }
+  if (state.type === 'montante' && document.getElementById('pedido-blocks')) {
+    syncBlocksFromDom();
+    const parts = (state.blocks || []).map(blockMontanteMoney);
+    const subtotal = Math.round(parts.reduce((s, p) => s + p.subtotal, 0) * 100) / 100;
+    const discountAmount = Math.round(parts.reduce((s, p) => s + p.discountAmount, 0) * 100) / 100;
+    const finalAmount = Math.round(parts.reduce((s, p) => s + p.finalAmount, 0) * 100) / 100;
+    const first = parts[0] || blockMontanteMoney(emptyMontanteBlock());
+    return {
+      ...first,
+      subtotal,
+      discountAmount,
+      finalAmount,
+      qtd: first.qtdm,
+      valor: 0,
+      discountError: parts.map((p) => p.discountError).find(Boolean) || null,
+      contas: null,
+      montantePart: null,
+    };
+  }
+  const contas = contasSummaryOf();
+  const montante = montanteSummaryOf();
+  if (state.type === 'media') return { ...contasSummaryOf(), module: 'media' };
+  if (state.type === 'montante') return { ...montante, qtd: montante.qtdm, valor: 0, contas: null, montantePart: montante };
+  if (state.type === 'multi') {
+    return {
+      subtotal: Math.round((contas.subtotal + montante.subtotal) * 100) / 100,
+      discountPercent: contas.discountPercent,
+      discountAmount: Math.round((contas.discountAmount + montante.discountAmount) * 100) / 100,
+      finalAmount: Math.round((contas.finalAmount + montante.finalAmount) * 100) / 100,
+      qtd: contas.qtd,
+      valor: contas.valor,
+      montante: montante.montante,
+      taxa: montante.taxa,
+      discountError: contas.discountError || montante.discountError,
+      contas,
+      montantePart: montante,
+    };
+  }
+  return { ...contas, montante: 0, taxa: 0, contas, montantePart: null };
+}
+function parseMoneyLoose(text) {
+  const raw = String(text || '').replace(/[^\d,.-]/g, '').trim();
+  if (!raw) return 0;
+  if (raw.includes(',') && raw.includes('.')) return Number(raw.replace(/\./g, '').replace(',', '.')) || 0;
+  if (raw.includes(',')) return Number(raw.replace(',', '.')) || 0;
+  return Number(raw) || 0;
+}
+function applyBudgetText(text) {
+  const raw = String(text || '');
+  if (!/OR[CÇ]AMENTO|Faixa:|Montante:|Quantidade de contas|Desconto aplicado|Valor final/i.test(raw)) return false;
+  const isMontante = /OR[CÇ]AMENTO\s*\(?\s*MONTANTE|^\s*Montante:/im.test(raw);
+  const isContas = /OR[CÇ]AMENTO\s*\(?\s*CONTAS|Faixa:/i.test(raw);
+  if (isMontante && !isContas) state.type = 'montante';
+  else if (isContas) state.type = 'contas';
+
+  const faixaMatch = raw.match(/Faixa:\s*([^\n]+)/i);
+  const qtdMatch = raw.match(/Quantidade de contas:\s*(\d+)/i) || raw.match(/Qtd\.?\s*contas:\s*(\d+)/i) || raw.match(/Qnt\.?\s*contas:\s*(\d+)/i);
+  const descMatch = raw.match(/Desconto(?:\s+aplicado)?:\s*([\d.,]+)\s*%/i);
+  const valorUnMatch = raw.match(/\(R\$\s*([\d.,]+)\s*\/?\s*un\)/i) || raw.match(/Valor unit[aá]rio[^\d]*([\d.,]+)/i);
+  const montMatch = raw.match(/Montante:\s*R\$\s*([\d.,]+)/i) || raw.match(/Montante:\s*([\d.,]+)/i);
+  const taxaMatch = raw.match(/Taxa:\s*([^\n]+)/i);
+
+  paint();
+  if (state.type === 'contas' || state.type === 'media' || state.type === 'multi') {
+    if (faixaMatch) {
+      const label = faixaMatch[1].replace(/\s*[—\-]\s*R\$.*$/i, '').replace(/\s*\(R\$.*$/i, '').trim();
+      const ranges = rangesOfGrupo();
+      const all = (state.dados && state.dados.ranges) || [];
+      let hit = ranges.find((r) => normalizeText(r.nome).includes(normalizeText(label)) || normalizeText(label).includes(normalizeText(r.nome)));
+      if (!hit) hit = all.find((r) => normalizeText(r.nome).includes(normalizeText(label)) || normalizeText(label).includes(normalizeText(r.nome)));
+      if (hit) {
+        state.grupo = hit.grupo || state.grupo;
+        paint();
+        const faixa = document.getElementById('faixa');
+        if (faixa) {
+          faixa.value = hit.id;
+          const valor = document.getElementById('valor');
+          if (valor) valor.value = hit.valor;
+        }
+      }
+    }
+    if (qtdMatch) {
+      const qtd = document.getElementById('qtd');
+      if (qtd) qtd.value = qtdMatch[1];
+    }
+    if (valorUnMatch) {
+      const valor = document.getElementById('valor');
+      if (valor) valor.value = String(parseMoneyLoose(valorUnMatch[1]));
+    }
+  }
+  if (state.type === 'montante' || state.type === 'multi') {
+    if (montMatch) {
+      const montante = document.getElementById('montante');
+      if (montante) montante.value = String(parseMoneyLoose(montMatch[1]));
+    }
+    if (qtdMatch) {
+      const qtdm = document.getElementById('qtdm');
+      if (qtdm) qtdm.value = qtdMatch[1];
+    }
+    if (taxaMatch) {
+      const taxa = document.getElementById('taxa');
+      const want = normalizeText(taxaMatch[1]);
+      if (taxa) {
+        const opts = Array.from(taxa.options);
+        const hit = opts.find((o) => normalizeText(o.text).includes(want) || want.includes(normalizeText(o.text)) || normalizeText(o.dataset.label || '') === want);
+        if (hit) taxa.value = hit.value;
+      }
+    }
+  }
+  if (descMatch) {
+    const desconto = document.getElementById('desconto');
+    if (desconto) desconto.value = String(descMatch[1]).replace('.', ',');
+  }
+  paintSummary();
+  toast('Orçamento colado no formulário.');
+  return true;
+}
+function paintAssignOnly() {
+  const assign = document.getElementById('assign');
+  const count = document.getElementById('qcount');
+  if (!assign) return;
+  const selected = assign.value;
+  const ops = operatorsForType();
+  assign.innerHTML = '<option value="">Sem operador designado (Livre na fila)</option>'
+    + ops.map((op) => '<option value="' + op.id + '">' + op.name + ' (' + op.role + ')</option>').join('');
+  const stillValid = selected && ops.some((op) => String(op.id) === String(selected));
+  if (stillValid) {
+    assign.value = selected;
+  } else if (state.onlyQueue && ops.length && (state.forceAssignFirst || !selected)) {
+    // 1º da fila ao marcar o filtro; se o usuário trocar, mantém a escolha.
+    assign.value = ops[0].id;
+    state.forceAssignFirst = false;
+  } else {
+    assign.value = '';
+    state.forceAssignFirst = false;
+  }
+  if (count) count.textContent = queueLabel();
+}
+function blogueiraValor() {
+  const s = summary();
+  if (state.promocao && state.blogueiraOverride != null) return Number(state.blogueiraOverride) || 0;
+  return s.finalAmount;
+}
+function paintSummary() {
+  const s = summary();
+  const box = document.getElementById('summary');
+  if (!box) return;
+  const contasPart = s.contas || (state.type === 'multi' ? contasSummaryOf() : null);
+  const montPart = s.montantePart || (state.type === 'multi' ? montanteSummaryOf() : null);
+  const descLabel = state.type === 'multi' && contasPart && montPart
+    ? (contasPart.discountPercent + '% · ' + montPart.discountPercent + '%')
+    : (s.discountPercent + '%');
+  const blog = blogueiraValor();
+  const totalShow = state.promocao ? blog : s.finalAmount;
+  box.innerHTML =
+    '<div class="top"><span>Resumo Financeiro do Pedido</span><em>' + (state.type === 'montante' ? 'montante × taxa − desconto' : state.type === 'multi' ? 'contas + montante' : state.type === 'media' ? 'média × faixa − desconto' : 'contas × faixa − desconto') + '</em></div>'
+    + '<div class="sum-grid">'
+    + '<div class="sum-card"><span>Subtotal</span><strong>' + money(s.subtotal) + '</strong></div>'
+    + '<div class="sum-card"><span>Desconto</span><strong class="amber">' + descLabel + '</strong></div>'
+    + '<div class="sum-card"><span>Valor Desconto</span><strong class="' + (s.discountAmount ? 'red' : '') + '">' + (s.discountAmount ? ('- ' + money(s.discountAmount)) : 'R$ 0,00') + '</strong></div>'
+    + '<div class="sum-card total"><span>Total Final</span><strong class="green">' + money(totalShow) + '</strong></div>'
+    + '</div>'
+    + (state.type === 'multi' && contasPart && montPart
+      ? ('<div class="blog-line"><span>Subtotal Contas (' + contasPart.qtd + ' × ' + money(contasPart.valor) + '):</span><strong style="color:#34d399">' + money(contasPart.subtotal) + '</strong></div>'
+        + '<div class="blog-line"><span>Subtotal Montante (' + money(montPart.montante) + ' × ' + montPart.taxa + '%):</span><strong style="color:#60a5fa">' + money(montPart.subtotal) + '</strong></div>'
+        + '<div class="blog-line"><span>Blogueira Contas:</span><strong style="color:#34d399">' + money(contasPart.finalAmount) + '</strong></div>'
+        + '<div class="blog-line"><span>Blogueira Montante:</span><strong style="color:#60a5fa">' + money(montPart.finalAmount) + '</strong></div>'
+        + '<div class="blog-line"><span>Total Blogueira:</span><strong style="color:#f472b6">' + money(s.finalAmount) + '</strong></div>')
+      : '')
+    + (s.discountError ? '<div class="hint" style="color:#f87171">' + s.discountError + '</div>' : '');
+  bindPromoControls();
+}
+function bindPromoControls() {
+  const promo = document.getElementById('promo');
+  if (promo) promo.onchange = () => {
+    state.promocao = promo.checked;
+    state.blogueiraOverride = promo.checked ? summary().finalAmount : null;
+    // Repinta o bloco Operador+Repasse (contas/montante) e o resumo.
+    paint();
+  };
+  const blogger = document.getElementById('blogger');
+  if (blogger) blogger.oninput = () => {
+    state.blogueiraOverride = parseFloat(blogger.value) || 0;
+    const total = document.querySelector('#summary .sum-card.total strong');
+    if (total) total.textContent = money(blogueiraValor());
+  };
+}
+function paintPendingHeader() {
+  loadPending();
+  if (!state.pendingDrafts.length) return '<span class="pending-empty">Nenhum ainda</span>';
+  return '<div class="pending-list">' + state.pendingDrafts.map((d, i) =>
+    '<button type="button" class="pending-item' + (state.pendingId === d.id ? ' on' : '') + '" data-pend="' + d.id + '">'
+    + '<span>Pedido ' + (i + 1) + ' · ' + pendingLabel(d.type) + '</span>'
+    + '<span class="x" data-del="' + d.id + '" title="Remover">×</span></button>'
+  ).join('') + '</div>';
+}
+function readFormDraft() {
+  return {
+    type: state.type,
+    registerDay: state.day,
+    clientName: document.getElementById('cliente')?.value || '',
+    clientId: state.clientId || '',
+    phone: document.getElementById('phone')?.value || '',
+    houseLinks: state.houseLinks.slice(),
+    notes: document.getElementById('notes')?.value || '',
+    assignedOperatorId: document.getElementById('assign')?.value || '',
+    promocao: !!state.promocao,
+    blogueiraOverride: state.blogueiraOverride,
+    grupo: state.grupo,
+    selectedRangeId: document.getElementById('faixa')?.value || '',
+    faixaDeposito: document.getElementById('faixa')?.selectedOptions?.[0]?.dataset?.nome || document.getElementById('custom-faixa')?.value || '',
+    isCustomRange: !!state.customRange,
+    customRangeText: document.getElementById('custom-faixa')?.value || '',
+    qtdContas: Number(document.getElementById('qtd')?.value) || 1,
+    valorPorConta: Number(document.getElementById('valor')?.value) || 0,
+    valorMontante: Number(document.getElementById('montante')?.value) || 0,
+    quantidadeMontante: Number(document.getElementById('qtdm')?.value) || 0,
+    taxa: Number(document.getElementById('taxa')?.selectedOptions?.[0]?.dataset?.taxa || 0) || 0,
+    selectedMontanteRateId: document.getElementById('taxa')?.value || '',
+    descontoContas: document.getElementById('desconto')?.value || '0',
+    descontoMontante: (document.getElementById('desconto-m') || document.getElementById('desconto'))?.value || '0',
+    noteImages: state.noteImages.slice(),
+    blogger: Number(document.getElementById('blogger')?.value) || null,
+  };
+}
+function applyDraft(d) {
+  if (!d) return;
+  state.type = d.type || 'contas';
+  state.day = d.registerDay || 'hoje';
+  state.clientId = d.clientId || '';
+  state.grupo = d.grupo || 'Grupo 01';
+  state.houseLinks = (d.houseLinks && d.houseLinks.length) ? d.houseLinks.slice() : [''];
+  state.customRange = !!d.isCustomRange;
+  state.noteImages = Array.isArray(d.noteImages) ? d.noteImages.slice(0, 4) : [];
+  state.pendingId = d.id || state.pendingId;
+  if (Array.isArray(d.blocks) && d.blocks.length && (state.type === 'contas' || state.type === 'media' || state.type === 'montante')) {
+    state.blocks = d.blocks.map((b) => Object.assign({}, b, { id: b.id || newBlockId() }));
+  } else if (state.type === 'contas' || state.type === 'media' || state.type === 'montante') {
+    state.blocks = defaultBlocksForType(state.type);
+  }
+  paint();
+  const set = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
+  set('cliente', d.clientName || '');
+  set('phone', d.phone || '');
+  set('notes', d.notes || '');
+  state.promocao = !!d.promocao;
+  state.blogueiraOverride = d.blogueiraOverride != null ? d.blogueiraOverride : null;
+  set('qtd', d.qtdContas || 1);
+  set('valor', d.valorPorConta || 0);
+  set('montante', d.valorMontante || 0);
+  set('qtdm', d.quantidadeMontante || 0);
+  set('desconto', d.descontoContas || '0');
+  set('desconto-m', d.descontoMontante || '0');
+  if (d.selectedRangeId) set('faixa', d.selectedRangeId);
+  if (d.selectedMontanteRateId) set('taxa', d.selectedMontanteRateId);
+  if (d.assignedOperatorId) set('assign', d.assignedOperatorId);
+  if (d.customRangeText) set('custom-faixa', d.customRangeText);
+  paintHouseLinks();
+  paintImages();
+  paintSummary();
+  if (d.blogger != null) {
+    const blog = document.getElementById('blogger');
+    if (blog) blog.value = d.blogger;
+  }
+}
+function paintHouseLinks() {
+  const first = document.getElementById('link0');
+  if (first) first.value = state.houseLinks[0] || '';
+  const actions = document.getElementById('link-actions');
+  if (actions) {
+    const v = String(state.houseLinks[0] || '').trim();
+    actions.innerHTML = v
+      ? '<a href="' + hrefLink(v) + '" target="_blank" rel="noreferrer">[Abrir]</a><button type="button" id="copy-link0">[Copiar]</button>'
+      : '';
+    const copy = document.getElementById('copy-link0');
+    if (copy) copy.onclick = () => { try { navigator.clipboard.writeText(v); toast('Link copiado!'); } catch (e) {} };
+  }
+  const extra = document.getElementById('extra-links');
+  if (!extra) return;
+  if (state.houseLinks.length <= 1) { extra.style.display = 'none'; extra.innerHTML = ''; return; }
+  extra.style.display = 'grid';
+  extra.innerHTML = '<p>Outros links da casa</p>' + state.houseLinks.slice(1).map((link, i) => {
+    const idx = i + 1;
+    return '<div class="extra-line"><span>' + (idx + 1) + '</span>'
+      + '<input data-link="' + idx + '" value="' + String(link || '').replace(/"/g, '&quot;') + '" placeholder="https://...">'
+      + (String(link || '').trim() ? '<a class="mini" href="' + hrefLink(link) + '" target="_blank" title="Abrir">↗</a><button type="button" class="mini" data-copy="' + idx + '" title="Copiar">⧉</button>' : '')
+      + '<button type="button" class="mini danger" data-del-link="' + idx + '" title="Remover">×</button></div>';
+  }).join('');
+  extra.querySelectorAll('input[data-link]').forEach((inp) => {
+    inp.oninput = () => { state.houseLinks[Number(inp.dataset.link)] = inp.value; paintHouseLinks(); };
+  });
+  extra.querySelectorAll('[data-copy]').forEach((btn) => {
+    btn.onclick = () => {
+      const v = state.houseLinks[Number(btn.dataset.copy)] || '';
+      try { navigator.clipboard.writeText(v); toast('Link copiado!'); } catch (e) {}
+    };
+  });
+  extra.querySelectorAll('[data-del-link]').forEach((btn) => {
+    btn.onclick = () => {
+      state.houseLinks = state.houseLinks.filter((_, i) => i !== Number(btn.dataset.delLink));
+      if (!state.houseLinks.length) state.houseLinks = [''];
+      paintHouseLinks();
+    };
+  });
+}
+function paintBlockImages(blockId) {
+  const block = (state.blocks || []).find((b) => b.id === blockId);
+  let box = null;
+  document.querySelectorAll('.imgs[data-imgs]').forEach((el) => {
+    if (el.getAttribute('data-imgs') === blockId) box = el;
+  });
+  if (!box) return;
+  const imgs = block && Array.isArray(block.noteImages) ? block.noteImages : [];
+  box.innerHTML = imgs.map((src, i) =>
+    '<div class="shot"><img src="' + src + '" alt=""><button type="button" data-rm-img="' + i + '" data-block-img="' + attrEsc(blockId) + '">×</button></div>'
+  ).join('');
+  box.querySelectorAll('[data-block-img]').forEach((btn) => {
+    btn.onclick = () => {
+      const id = btn.getAttribute('data-block-img');
+      const idx = Number(btn.getAttribute('data-rm-img'));
+      const b = (state.blocks || []).find((x) => x.id === id);
+      if (!b || !Array.isArray(b.noteImages)) return;
+      b.noteImages.splice(idx, 1);
+      paintBlockImages(id);
+    };
+  });
+}
+function paintImages() {
+  const box = document.getElementById('imgs');
+  if (box) {
+    if (!state.noteImages.length) box.innerHTML = '';
+    else {
+      box.innerHTML = state.noteImages.map((src, i) =>
+        '<div class="shot"><img src="' + src + '" alt=""><button type="button" data-rm-img="' + i + '">×</button></div>'
+      ).join('');
+      box.querySelectorAll('[data-rm-img]').forEach((btn) => {
+        btn.onclick = () => {
+          state.noteImages.splice(Number(btn.dataset.rmImg), 1);
+          paintImages();
+        };
+      });
+    }
+  }
+  (state.blocks || []).forEach((b) => {
+    if (b && b.id) paintBlockImages(b.id);
+  });
+}
+function paint() {
+  state.painting = true;
+  try {
+    paintInner();
+  } finally {
+    state.painting = false;
+  }
+}
+function paintInner() {
+  const dados = state.dados;
+  if (!dados || !dados.ok) {
+    document.getElementById('app').innerHTML = '<div class="empty"><h3>Entre na empresa</h3><p>' + ((dados && dados.message) || 'Entre na empresa para registrar pedidos.') + '</p><p style="margin-top:12px"><button type="button" id="btn-login-host" class="primary">Entrar na empresa</button></p></div>';
+    // Não dispara login sozinho em loop (causava ConnectionAborted ao trocar de PC).
+    const btn = document.getElementById('btn-login-host');
+    if (btn) btn.onclick = () => { if (window.chrome && window.chrome.webview) postHost('login'); };
+    return;
+  }
+  snapForm();
+  const snap = state.formSnap || {};
+  const companies = Array.isArray(dados.companies) ? dados.companies : [];
+  // Só ADM geral escolhe empresa. Quem já entra pelo vínculo/link da empresa não vê o seletor.
+  const showCompanySelect = !!dados.showCompanySelect;
+  const currentCompanyId = String((dados.me && dados.me.companyId) || '') || '';
+  document.getElementById('company').textContent = dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa');
+  const topPick = document.getElementById('company-pick-bar');
+  const topSelect = document.getElementById('company-pick-top');
+  if (topPick && topSelect) {
+    topPick.style.display = showCompanySelect ? 'block' : 'none';
+    topSelect.innerHTML = '<option value="">Selecione uma empresa</option>'
+      + companies.map((c) => '<option value="' + c.id + '"' + (c.id === currentCompanyId ? ' selected' : '') + '>' + (c.name || c.id) + '</option>').join('');
+    topSelect.onchange = () => switchCompany(topSelect.value);
+  }
+  loadPending();
+  if (dados.needsCompany || !currentCompanyId) {
+    document.getElementById('app').innerHTML =
+      '<div class="empty"><h3>Selecione a empresa</h3>'
+      + '<p>Escolha a empresa no topo para carregar faixas, clientes e operadores.</p>'
+      + (showCompanySelect
+        ? ('<div style="margin:16px auto 0;max-width:320px;text-align:left"><label class="cap">Empresa <span class="req">*</span></label>'
+          + '<select id="company-pick">' + topSelect.innerHTML + '</select></div>')
+        : '')
+      + '</div>';
+    const mid = document.getElementById('company-pick');
+    if (mid) mid.onchange = () => switchCompany(mid.value);
+    return;
+  }
+  const ranges = rangesOfGrupo();
+  const rates = ratesOfGrupo();
+  const ops = operatorsForType();
+  const qtdSnap = Number(snap.qtd) || 1;
+  const montSnap = Number(snap.montante) || 0;
+  const campContas = campaignPct('contas', state.grupo, null, qtdSnap);
+  const campMontante = campaignPct('montante', state.montanteGrupo, montSnap, null);
+  const camp = state.type === 'montante' ? campMontante : campContas;
+  const discContas = discountFieldValue('contas', campContas);
+  const discMontante = discountFieldValue('montante', campMontante);
+  const selectedRange = (snap.faixa && ranges.find((r) => r.id === snap.faixa)) || ranges[0];
+  const app = document.getElementById('app');
+  const showContas = state.type === 'contas' || state.type === 'media' || state.type === 'multi';
+  const showMontante = state.type === 'montante' || state.type === 'multi';
+  const companyField = showCompanySelect
+    ? ('<div><label class="cap">Empresa <span class="req">*</span></label><select id="company-pick">'
+      + '<option value="">Selecione uma empresa</option>'
+      + companies.map((c) => '<option value="' + c.id + '"' + (c.id === currentCompanyId ? ' selected' : '') + '>' + (c.name || c.id) + '</option>').join('')
+      + '</select></div>')
+    : '';
+  // Site (contas/montante): Operador + Repasse ficam DEPOIS de Anotações, ANTES do Resumo.
+  const operadorSelect =
+    '<select id="assign"><option value="">Sem operador designado (Livre na fila)</option>'
+    + ops.map((op) => '<option value="' + op.id + '">' + op.name + ' · ' + (op.role === 'OPERADOR' ? 'Operador' : op.role) + '</option>').join('')
+    + '</select>';
+  const operadorFieldMulti =
+    '<div class="opbox" style="margin-top:4px">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px">'
+    + '<label class="cap" style="margin:0">Operador Designado (Opcional)</label>'
+    + '<label style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:#a1a1aa;cursor:pointer;margin:0">'
+    + '<input type="checkbox" id="only-queue"' + (state.onlyQueue ? ' checked' : '') + ' style="width:14px;height:14px;accent-color:#10b981"> Só quem está na fila'
+    + '<span class="qcount" id="qcount" style="margin-left:4px">' + queueLabel() + '</span></label></div>'
+    + operadorSelect + '</div>';
+  const blog = blogueiraValor();
+  const operadorERepasseBlock =
+    '<div class="assign-block" data-dfs-assign-block="1">'
+    + '<label class="queue-lab"><input type="checkbox" id="only-queue"' + (state.onlyQueue ? ' checked' : '') + '> Só quem está na fila'
+    + '<span class="qcount" id="qcount">' + queueLabel() + '</span></label>'
+    + operadorSelect
+    + '<div class="repasse"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">'
+    + '<span>Repasse Blogueira:</span>'
+    + '<label><input type="checkbox" id="promo"' + (state.promocao ? ' checked' : '') + ' style="accent-color:#f59e0b;width:14px;height:14px"> Promoção</label>'
+    + '</div>'
+    + (state.promocao
+      ? '<input id="blogger" type="number" min="0" step="0.01" value="' + blog + '" class="blog-input" style="border-color:rgba(245,158,11,.5);color:#fde68a">'
+      : '<strong style="color:#f472b6">' + money(blog) + '</strong>')
+    + '</div></div>';
+
+  app.innerHTML =
+    '<div class="head"><div class="brand" style="gap:12px;padding:0;border:0;background:transparent">'
+    + '<div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 5.5H20l-4.5 3.3 1.7 5.4L12 14.8 6.8 17.2l1.7-5.4L4 8.5h6.2z"/></svg></div>'
+    + '<div><h2>Registro Central de Pedido</h2><p class="sub">Cadastre o pedido com bases sincronizadas para a fila operacional</p></div></div>'
+    + '<div class="pending-box"><span>Pendentes</span>' + paintPendingHeader()
+    + '<div class="who">Conectado: ' + (dados.me.name || '—') + '</div></div></div>'
+    + '<form id="form">'
+    + '<div class="form-scroll" id="form-scroll">'
+    + '<div class="paste-hint">Ctrl+V cola orçamento da calculadora nos campos · Ctrl+V com print cola imagem nas anotações (até 4)</div>'
+    + '<div><label class="cap">Tipo do Pedido <span class="req">*</span></label><div class="seg" id="types">'
+    + '<button type="button" data-type="contas" class="' + (state.type === 'contas' ? 'on' : '') + '">Op. Contas</button>'
+    + '<button type="button" data-type="media" class="' + (state.type === 'media' ? 'on' : '') + '">Op. Média</button>'
+    + '<button type="button" data-type="montante" class="' + (state.type === 'montante' ? 'on' : '') + '">Op. Montantes</button>'
+    + '<button type="button" data-type="multi" class="' + (state.type === 'multi' ? 'on' : '') + '">Mult Serviço</button>'
+    + '</div></div>'
+    + '<div><label class="cap">Dia do registro</label><div class="seg two" id="days">'
+    + '<button type="button" data-day="ontem" class="' + (state.day === 'ontem' ? 'on ontem' : '') + '">Ontem</button>'
+    + '<button type="button" data-day="hoje" class="' + (state.day === 'hoje' ? 'on hoje' : '') + '">Hoje</button>'
+    + '</div></div>'
+    + companyField
+    + '<div class="grid2"><div class="rel"><label class="cap">Cliente <span class="req">*</span> ' + (state.clientId ? '<span class="badge">Cadastrado</span>' : '') + '</label>'
+    + '<input id="cliente" placeholder="Digite o nome do cliente..." autocomplete="off" required><div class="suggest" id="suggest"></div></div>'
+    + '<div class="rel"><label class="cap">WhatsApp / Telefone</label><input id="phone" placeholder="(00) 00000-0000" autocomplete="off"><div class="suggest" id="suggest-phone"></div></div></div>'
+    + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante')
+      ? renderPedidoBlocksHtml()
+      : '')
+    + (state.type === 'multi' && showContas
+      ? ('<div><label class="cap">Faixa de Depósito</label><div class="groups" id="groups">'
+        + groupsOfKind('contas').map((g) => '<button type="button" data-g="' + g + '" class="' + (state.grupo === g ? 'on' : '') + '">' + g + '</button>').join('')
+        + '</div><select id="faixa">'
+        + (ranges.length
+          ? ranges.map((r) => '<option value="' + r.id + '" data-valor="' + r.valor + '" data-nome="' + String(r.nome || '').replace(/"/g, '&quot;') + '"' + (selectedRange && selectedRange.id === r.id ? ' selected' : '') + '>' + r.nome + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
+          : '<option value="">Nenhuma faixa neste grupo</option>')
+        + '</select>'
+        + '<div class="grid3" style="margin-top:12px"><div><label class="cap">Qtd Contas</label><input id="qtd" type="number" min="1" value="' + (snap.qtd || '1') + '"></div>'
+        + '<div><label class="cap">Valor por Conta (R$)</label><input id="valor" type="number" min="0" step="0.01" value="' + (snap.valor != null && snap.valor !== '' ? snap.valor : (selectedRange ? selectedRange.valor : 0)) + '"></div>'
+        + '<div><label class="cap">Desconto (%)' + (campContas != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input id="desconto" value="' + discContas + '" title="' + (campContas != null ? ('Campanha: ' + campContas + '% pelo grupo da faixa') : '') + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
+        + '</div></div>')
+      : '')
+    + (state.type === 'multi' && showMontante
+      ? ('<div class="mont-box"><div class="title">Parâmetros de Op. Montantes</div><div class="groups" id="mgroups">'
+        + groupsOfKind('montante').map((g) => '<button type="button" data-mg="' + g + '" class="' + (state.montanteGrupo === g ? 'on' : '') + '">' + g + '</button>').join('') + '</div>'
+        + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">'
+        + '<div><label class="cap">Valor Montante (R$)</label><input id="montante" type="number" min="0" step="0.01" value="' + (snap.montante || '0') + '"></div>'
+        + '<div><label class="cap">Quantidade</label><input id="qtdm" type="number" min="0" value="' + (snap.qtdm || '0') + '" title="Preenchida pelo valor do montante, como na calculadora"></div>'
+        + '<div><label class="cap">Taxa</label><select id="taxa">' + rates.map((r) => {
+          const lab = taxaOptionLabel(r);
+          return '<option value="' + r.id + '" data-taxa="' + r.taxa + '" data-mult="' + (r.multiplicador || 0) + '" data-label="' + attrEsc(lab) + '"' + (snap.taxa === r.id ? ' selected' : '') + '>' + attrEsc(lab) + '</option>';
+        }).join('') + '</select><div class="hint" id="aposta-hint" style="color:#fcd34d;font-weight:700;margin-top:4px"></div></div>'
+        + '<div><label class="cap">Desconto (%)' + (campMontante != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + ' <button type="button" id="sem-desc" style="border:0;background:transparent;color:#a1a1aa;font-size:9px;font-weight:900;cursor:pointer">Sem desconto</button></label><div class="rel"><input id="desconto-m" value="' + discMontante + '" title="' + (campMontante != null ? ('Campanha: ' + campMontante + '% pelo grupo/valor do montante') : '') + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
+        + '</div></div>')
+      : '')
+    + (state.type === 'multi' ? operadorFieldMulti : '')
+    + (state.type === 'multi'
+      ? ('<div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label class="cap" style="margin:0">Link da Casa</label><div class="link-actions" id="link-actions"></div></div>'
+        + '<div class="link-row" style="margin-top:6px"><input id="link0" placeholder="https://..."><button type="button" class="plus" id="add-link" title="Adicionar outro link">+</button></div>'
+        + '<div class="extra-links" id="extra-links" style="display:none"></div></div>')
+      : '')
+    + (state.type === 'multi'
+      ? ('<div class="notes-wrap"><label class="cap">Anotações / Observações</label>'
+        + '<textarea id="notes" rows="2" placeholder="Instruções específicas para a operação... Ctrl+V cola uma imagem"></textarea>'
+        + '<div class="imgs" id="imgs"></div><div class="hint">Ctrl+V cola um print. Até 4 imagens.</div></div>')
+      : '')
+    + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante') ? operadorERepasseBlock : '')
+    + '</div>'
+    + '<div class="summary" id="summary"></div>'
+    + '<div class="foot">'
+    + '<button type="button" class="soft" id="cancel">Cancelar</button>'
+    + '<button type="button" class="pend" id="pending">Pendente</button>'
+    + '<button type="submit" class="go" id="save">Registrar Pedido</button>'
+    + '</div></form>';
+
+  // type colors
+  const types = document.getElementById('types');
+  if (state.type === 'media') types.classList.add('violet');
+  if (state.type === 'montante') types.classList.add('blue');
+  if (state.type === 'multi') types.classList.add('amber');
+
+  document.getElementById('types').onclick = (ev) => {
+    const btn = ev.target.closest('button[data-type]');
+    if (!btn) return;
+    state.type = btn.dataset.type;
+    state.customRange = false;
+    if (state.type === 'contas' || state.type === 'media' || state.type === 'montante') {
+      state.blocks = defaultBlocksForType(state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
+    }
+    paint();
+  };
+  document.getElementById('days').onclick = (ev) => {
+    const btn = ev.target.closest('button[data-day]');
+    if (!btn) return;
+    state.day = btn.dataset.day;
+    paint();
+  };
+  const companyPick = document.getElementById('company-pick');
+  if (companyPick) {
+    companyPick.onchange = () => switchCompany(companyPick.value);
+  }
+  document.querySelectorAll('[data-pend]').forEach((btn) => {
+    btn.onclick = (ev) => {
+      if (ev.target.closest('[data-del]')) return;
+      const draft = state.pendingDrafts.find((d) => d.id === btn.dataset.pend);
+      if (!draft) return;
+      applyDraft(draft);
+      toast('Pedido pendente carregado (' + pendingLabel(draft.type) + ').');
+    };
+  });
+  document.querySelectorAll('[data-del]').forEach((btn) => {
+    btn.onclick = (ev) => {
+      ev.stopPropagation();
+      savePendingList(state.pendingDrafts.filter((d) => d.id !== btn.dataset.del));
+      if (state.pendingId === btn.dataset.del) state.pendingId = null;
+      paint();
+    };
+  });
+  const groups = document.getElementById('groups');
+  if (groups) groups.onclick = (ev) => {
+    const btn = ev.target.closest('button[data-g]');
+    if (!btn) return;
+    state.grupo = btn.dataset.g;
+    state.customRange = false;
+    state.descontoManual.contas = false;
+    state.semDesconto = false;
+    paint();
+  };
+  const mgroups = document.getElementById('mgroups');
+  if (mgroups) mgroups.onclick = (ev) => {
+    const btn = ev.target.closest('button[data-mg]');
+    if (!btn) return;
+    state.montanteGrupo = btn.dataset.mg;
+    state.descontoManual.montante = false;
+    state.semDesconto = false;
+    paint();
+  };
+  function refreshMultiDerived(fieldId, el) {
+    if (fieldId === 'desconto') { state.descontoManual.contas = true; state.semDesconto = false; }
+    if (fieldId === 'desconto-m') { state.descontoManual.montante = true; state.semDesconto = false; }
+    if (fieldId === 'montante') {
+      const qtdm = document.getElementById('qtdm');
+      if (qtdm) qtdm.value = qtdFromMontanteRules(el.value);
+      if (!state.descontoManual.montante && !state.semDesconto) {
+        const campNow = campaignPct('montante', state.montanteGrupo, Number(el.value) || 0, null);
+        const desconto = document.getElementById('desconto-m') || document.getElementById('desconto');
+        if (desconto && campNow != null) desconto.value = String(campNow);
+      }
+    }
+    if (fieldId === 'qtd' && !state.descontoManual.contas && !state.semDesconto) {
+      const campNow = campaignPct('contas', state.grupo, null, Number(el.value) || 1);
+      const desconto = document.getElementById('desconto');
+      if (desconto && campNow != null) desconto.value = String(campNow);
+    }
+    if (fieldId === 'faixa') {
+      state.customRange = false;
+      const opt = el.selectedOptions && el.selectedOptions[0];
+      const valor = document.getElementById('valor');
+      if (valor) valor.value = opt ? (opt.dataset.valor || opt.getAttribute('data-valor') || 0) : 0;
+      if (!state.descontoManual.contas) {
+        const campNow = campaignPct('contas', state.grupo, null, Number(document.getElementById('qtd')?.value) || 1);
+        const desconto = document.getElementById('desconto');
+        if (desconto && campNow != null) desconto.value = String(campNow);
+      }
+    }
+    paintSummary();
+    updateApostaHint();
+  }
+  const formEl = document.getElementById('form');
+  if (formEl) {
+    formEl.oninput = (ev) => {
+      const t = ev.target;
+      if (!t || !t.id) return;
+      if (['qtd', 'valor', 'desconto', 'desconto-m', 'montante', 'qtdm', 'taxa', 'faixa'].indexOf(t.id) < 0) return;
+      refreshMultiDerived(t.id, t);
+    };
+    formEl.onchange = (ev) => {
+      const t = ev.target;
+      if (!t || !t.id) return;
+      if (['qtd', 'valor', 'desconto', 'desconto-m', 'montante', 'qtdm', 'taxa', 'faixa'].indexOf(t.id) < 0) return;
+      refreshMultiDerived(t.id, t);
+    };
+  }
+  const semDesc = document.getElementById('sem-desc');
+  if (semDesc) semDesc.onclick = () => {
+    state.semDesconto = true;
+    state.descontoManual.montante = true;
+    const el = document.getElementById('desconto-m') || document.getElementById('desconto');
+    if (el) el.value = '0';
+    paintSummary();
+  };
+  // Restaura campos que não entram no HTML inicial.
+  if (snap.cliente) document.getElementById('cliente').value = snap.cliente;
+  if (snap.phone) document.getElementById('phone').value = snap.phone;
+  if (snap.notes) {
+    const notesEl = document.getElementById('notes');
+    if (notesEl) notesEl.value = snap.notes;
+  }
+  if (snap.assign) { const a = document.getElementById('assign'); if (a) a.value = snap.assign; }
+  if (snap.customFaixa) { const c = document.getElementById('custom-faixa'); if (c) c.value = snap.customFaixa; }
+  updateApostaHint();
+  const only = document.getElementById('only-queue');
+  if (only) only.onchange = () => {
+    state.onlyQueue = only.checked;
+    localStorage.setItem('dfs_assign_only_queue', only.checked ? '1' : '0');
+    if (only.checked) state.forceAssignFirst = true;
+    paint();
+  };
+  const cliente = document.getElementById('cliente');
+  const phoneInput = document.getElementById('phone');
+  const suggest = document.getElementById('suggest');
+  const suggestPhone = document.getElementById('suggest-phone');
+  function renderClientHits(box, term) {
+    if (!box) return;
+    const q = String(term || '').trim();
+    if (q.length < 1) { box.style.display = 'none'; return; }
+    const hits = ((dados.clients) || []).filter((c) => clientMatches(c, q)).slice(0, 8);
+    if (!hits.length) { box.style.display = 'none'; return; }
+    box.style.display = 'block';
+    box.innerHTML = '<div class="cap-list">Clientes encontrados (' + hits.length + ')</div>'
+      + hits.map((c) => '<button type="button" data-id="' + c.id + '"><strong>' + (c.name || 'Sem nome') + '</strong><div style="color:#a1a1aa;font-size:11px">' + (c.phone || 'Sem telefone') + '</div></button>').join('');
+  }
+  function pickClient(id) {
+    const client = (dados.clients || []).find((c) => c.id === id);
+    if (!client) return;
+    state.clientId = client.id;
+    cliente.value = client.name || '';
+    phoneInput.value = client.phone || '';
+    if (suggest) suggest.style.display = 'none';
+    if (suggestPhone) suggestPhone.style.display = 'none';
+  }
+  cliente.oninput = () => { state.clientId = ''; if (suggestPhone) suggestPhone.style.display = 'none'; renderClientHits(suggest, cliente.value); };
+  phoneInput.oninput = () => { state.clientId = ''; if (suggest) suggest.style.display = 'none'; renderClientHits(suggestPhone, phoneInput.value); };
+  suggest.onclick = (ev) => { const btn = ev.target.closest('button[data-id]'); if (btn) pickClient(btn.dataset.id); };
+  if (suggestPhone) suggestPhone.onclick = (ev) => { const btn = ev.target.closest('button[data-id]'); if (btn) pickClient(btn.dataset.id); };
+
+  const link0 = document.getElementById('link0');
+  if (link0) link0.oninput = (ev) => {
+    state.houseLinks[0] = ev.target.value;
+    paintHouseLinks();
+  };
+  const addLink = document.getElementById('add-link');
+  if (addLink) addLink.onclick = () => {
+    state.houseLinks.push('');
+    paintHouseLinks();
+  };
+  document.getElementById('cancel').onclick = () => {
+    resetFormAfterRegister();
+    paint();
+  };
+  document.getElementById('pending').onclick = () => {
+    syncBlocksFromDom();
+    const draft = Object.assign({ id: state.pendingId || ('pend-' + Date.now()), savedAt: Date.now() }, readFormDraft(), {
+      blocks: (state.blocks || []).map((b) => Object.assign({}, b)),
+    });
+    const without = state.pendingDrafts.filter((d) => d.id !== draft.id);
+    savePendingList([draft, ...without]);
+    state.pendingId = draft.id;
+    const idx = state.pendingDrafts.findIndex((d) => d.id === draft.id) + 1;
+    toast('Pedido ' + idx + ' pendente salvo. Clique nele no canto para continuar.');
+    paint();
+  };
+  document.getElementById('form').onsubmit = submitForm;
+  bindPedidoBlocks();
+  if (state.type === 'multi') paintHouseLinks();
+  paintImages();
+  paintSummary();
+  updateApostaHint();
+}
+function qtdFromMontanteRules(value) {
+  const rules = ((state.dados && state.dados.rules) || []).filter((r) => !r.grupo || String(r.grupo) === state.montanteGrupo);
+  let best = null;
+  const n = Number(value) || 0;
+  rules.forEach((r) => { if (n >= Number(r.montante || 0)) best = r; });
+  return best ? Number(best.qtdContas) || 0 : 0;
+}
+function updateApostaHint() {
+  const hint = document.getElementById('aposta-hint');
+  const taxa = document.getElementById('taxa');
+  const montante = Number(document.getElementById('montante')?.value) || 0;
+  if (!hint || !taxa) return;
+  const opt = taxa.selectedOptions[0];
+  const mult = Number(opt && opt.dataset.mult) || 0;
+  if (mult > 0 && montante > 0) {
+    const aposta = Math.round(montante * mult * 100) / 100;
+    hint.textContent = 'Aposta ' + mult.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '×: ' + money(aposta);
+  } else hint.textContent = '';
+}
+function sharedClientFields() {
+  const assign = document.getElementById('assign');
+  const op = ((state.dados && state.dados.operators) || []).find((item) => item.id === (assign && assign.value));
+  return {
+    day: state.day,
+    clientId: state.clientId || null,
+    clientName: String(document.getElementById('cliente').value || '').trim(),
+    phone: String(document.getElementById('phone').value || '').trim(),
+    priority: 'Normal',
+    notes: String(document.getElementById('notes')?.value || '').trim(),
+    noteImages: state.noteImages.slice(0, 4),
+    assignedOperatorId: assign ? assign.value : '',
+    assignedOperatorName: op ? op.name : '',
+  };
+}
+function buildBodyFromContasBlock(block, money, index, total) {
+  const ranges = rangesForGrupo(block.grupo);
+  const selected = (!block.customRange && ranges.find((r) => r.id === block.faixaId)) || ranges[0];
+  const faixaNome = block.customRange
+    ? String(block.customFaixa || '').trim()
+    : (selected ? selected.nome : '');
+  const promoOn = !!state.promocao;
+  const shareBlog = promoOn && total > 0 ? (blogueiraValor() * (money.finalAmount / total)) : money.finalAmount;
+  const imgs = Array.isArray(block.noteImages) ? block.noteImages.filter((src) => typeof src === 'string' && src.indexOf('data:image/') === 0).slice(0, 4) : [];
+  return Object.assign(sharedClientFields(), {
+    type: state.type === 'media' ? 'media' : 'contas',
+    notes: String(block.notes || '').trim(),
+    noteImages: imgs,
+    links: String(block.link || '').trim(),
+    discountPercentage: money.discountPercent,
+    promocao: promoOn && index === 0,
+    blogger: Math.round(shareBlog * 100) / 100,
+    grupo: block.grupo || 'Grupo 01',
+    faixaDeposito: faixaNome,
+    qtdContas: money.qtd,
+    valorPorConta: money.valor,
+    valorMontante: 0,
+    quantidadeMontante: 0,
+    taxa: 0,
+    aposta: 0,
+    rollover: '',
+  });
+}
+function buildBodyFromMontanteBlock(block, money, index, total) {
+  const promoOn = !!state.promocao;
+  const shareBlog = promoOn && total > 0 ? (blogueiraValor() * (money.finalAmount / total)) : money.finalAmount;
+  const imgs = Array.isArray(block.noteImages) ? block.noteImages.filter((src) => typeof src === 'string' && src.indexOf('data:image/') === 0).slice(0, 4) : [];
+  return Object.assign(sharedClientFields(), {
+    type: 'montante',
+    notes: String(block.notes || '').trim(),
+    noteImages: imgs,
+    links: String(block.link || '').trim(),
+    discountPercentage: money.discountPercent,
+    promocao: promoOn && index === 0,
+    blogger: Math.round(shareBlog * 100) / 100,
+    grupo: block.grupo || 'Grupo 01',
+    faixaDeposito: '',
+    qtdContas: 1,
+    valorPorConta: 0,
+    valorMontante: money.montante,
+    quantidadeMontante: money.qtdm,
+    taxa: money.taxa,
+    aposta: money.aposta || 0,
+    rollover: money.rollover || '',
+  });
+}
+/** Payload igual ao OrderRegistrationModal do site 1.4.24. */
+function buildBody(kind) {
+  const type = kind || (state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
+  const contas = contasSummaryOf();
+  const montante = montanteSummaryOf();
+  const moneySide = type === 'montante' ? montante : contas;
+  const faixa = document.getElementById('faixa');
+  const taxa = document.getElementById('taxa');
+  const promoOn = !!state.promocao && (type === state.type || (state.type !== 'multi'));
+  const blog = (promoOn && type === state.type)
+    ? blogueiraValor()
+    : moneySide.finalAmount;
+  const mult = Number(taxa && taxa.selectedOptions[0] && taxa.selectedOptions[0].dataset.mult) || 0;
+  return Object.assign(sharedClientFields(), {
+    type,
+    links: compactLinks(state.houseLinks).join('\n'),
+    discountPercentage: moneySide.discountPercent,
+    promocao: promoOn && type === state.type ? !!state.promocao : false,
+    blogger: blog,
+    grupo: type === 'montante' ? state.montanteGrupo : state.grupo,
+    faixaDeposito: (faixa && faixa.selectedOptions[0] ? faixa.selectedOptions[0].dataset.nome : '') || '',
+    qtdContas: contas.qtd,
+    valorPorConta: contas.valor,
+    valorMontante: montante.montante,
+    quantidadeMontante: montante.qtdm,
+    taxa: montante.taxa,
+    aposta: Math.round((montante.montante || 0) * mult * 100) / 100,
+    rollover: (() => {
+      const opt = taxa && taxa.selectedOptions && taxa.selectedOptions[0];
+      if (!opt) return '';
+      const fromData = String(opt.getAttribute('data-label') || opt.dataset.label || '').trim();
+      if (fromData) return fromData;
+      return taxaOptionLabel({
+        taxa: opt.getAttribute('data-taxa') || opt.dataset.taxa,
+        multiplicador: opt.getAttribute('data-mult') || opt.dataset.mult,
+        label: opt.textContent,
+      });
+    })(),
+  });
+}
+async function submitForm(ev) {
+  ev.preventDefault();
+  if (state.submitting) return;
+  // Lê o checkbox na hora do envio — evita gravar promoção “fantasma”.
+  const promoBox = document.getElementById('promo');
+  if (promoBox) {
+    state.promocao = !!promoBox.checked;
+    if (!state.promocao) state.blogueiraOverride = null;
+  } else {
+    state.promocao = false;
+    state.blogueiraOverride = null;
+  }
+  const clientName = String(document.getElementById('cliente')?.value || '').trim();
+  if (!clientName) { toast('Informe o nome do cliente.', true); return; }
+  syncBlocksFromDom();
+  const contas = contasSummaryOf();
+  const montante = montanteSummaryOf();
+  if (state.type !== 'montante' && contas.discountError) { toast(contas.discountError, true); return; }
+  if (state.type !== 'contas' && state.type !== 'media' && montante.discountError) { toast(montante.discountError, true); return; }
+  if (state.type === 'contas' || state.type === 'media') {
+    for (let i = 0; i < (state.blocks || []).length; i++) {
+      const m = blockContasMoney(state.blocks[i]);
+      if (!(m.qtd > 0)) { toast('Informe a quantidade de contas no Pedido ' + String(i + 1).padStart(2, '0') + '.', true); return; }
+    }
+  }
+  if (state.type === 'montante') {
+    for (let i = 0; i < (state.blocks || []).length; i++) {
+      const m = blockMontanteMoney(state.blocks[i]);
+      if (!(m.montante > 0)) { toast('Informe o valor do montante no Pedido ' + String(i + 1).padStart(2, '0') + '.', true); return; }
+      if (!(m.taxa > 0)) { toast('Selecione a taxa no Pedido ' + String(i + 1).padStart(2, '0') + '.', true); return; }
+    }
+  }
+  if (state.type === 'multi') {
+    if (!(contas.qtd > 0)) { toast('Informe a quantidade de contas.', true); return; }
+    if (!(montante.montante > 0)) { toast('Informe o valor do montante.', true); return; }
+    if (!(montante.taxa > 0)) { toast('Selecione a taxa do montante.', true); return; }
+  }
+  const btn = document.getElementById('save');
+  state.submitting = true;
+  btn.disabled = true;
+  try {
+    if (state.type === 'contas' || state.type === 'media') {
+      const parts = (state.blocks || []).map(blockContasMoney);
+      const total = parts.reduce((s, p) => s + p.finalAmount, 0) || 1;
+      const codes = [];
+      const label = state.type === 'media' ? 'Média' : 'Contas';
+      for (let i = 0; i < state.blocks.length; i++) {
+        const data = assertCreated(await postJson('/registro/criar', buildBodyFromContasBlock(state.blocks[i], parts[i], i, total)), label);
+        codes.push(data.orderCode);
+      }
+      toast(codes.length > 1
+        ? (codes.length + ' pedidos registrados: ' + codes.join(', ') + '.')
+        : ('Pedido ' + codes[0] + ' registrado. Os campos foram limpos para o próximo.'));
+    } else if (state.type === 'montante') {
+      const parts = (state.blocks || []).map(blockMontanteMoney);
+      const total = parts.reduce((s, p) => s + p.finalAmount, 0) || 1;
+      const codes = [];
+      for (let i = 0; i < state.blocks.length; i++) {
+        const data = assertCreated(await postJson('/registro/criar', buildBodyFromMontanteBlock(state.blocks[i], parts[i], i, total)), 'Montante');
+        codes.push(data.orderCode);
+      }
+      toast(codes.length > 1
+        ? (codes.length + ' pedidos registrados: ' + codes.join(', ') + '.')
+        : ('Pedido ' + codes[0] + ' registrado. Os campos foram limpos para o próximo.'));
+    } else if (state.type === 'multi') {
+      const contasRes = assertCreated(await postJson('/registro/criar', buildBody('contas')), 'Contas');
+      try {
+        assertCreated(await postJson('/registro/criar', buildBody('montante')), 'Montante');
+      } catch (secondErr) {
+        throw new Error('Contas ' + (contasRes.orderCode || '') + ' já gravou, mas Montante falhou: ' + (secondErr.message || 'erro') + '. Não envie Contas de novo.');
+      }
+      toast('Os dois serviços foram registrados. Os campos foram limpos para o próximo.');
+    } else {
+      const data = assertCreated(await postJson('/registro/criar', buildBody()));
+      toast('Pedido ' + data.orderCode + ' registrado. Os campos foram limpos para o próximo.');
+    }
+    if (state.pendingId) {
+      savePendingList(state.pendingDrafts.filter((d) => d.id !== state.pendingId));
+      state.pendingId = null;
+    }
+    resetFormAfterRegister();
+    paint();
+    state.noteImages = [];
+    paintImages();
+  } catch (err) {
+    toast(err.message || 'Não registrei o pedido.', true);
+  } finally {
+    state.submitting = false;
+    btn.disabled = false;
+  }
+}
+function rangesSig(list) {
+  return (list || []).map((r) => String(r.id || '') + ':' + String(r.valor || '') + ':' + String(r.nome || '') + ':' + String(r.grupo || r.categoria || '')).join('|');
+}
+function notifyEmpresaChanged(data) {
+  const payload = {
+    companyId: String((data && data.me && data.me.companyId) || (data && data.companyId) || '').trim(),
+    companyName: String((data && data.companyName) || '').trim(),
+    ts: Date.now(),
+  };
+  if (!payload.companyId) return;
+  // Calculadora (outra janela) escuta e puxa calculator_budget_ da empresa, igual ao site.
+  try {
+    const bc = new BroadcastChannel('dfs-registro-empresa');
+    bc.postMessage(payload);
+    bc.close();
+  } catch (e) {}
+  try {
+    localStorage.setItem('dfs-registro-empresa', JSON.stringify(payload));
+  } catch (e) {}
+}
+async function switchCompany(companyId) {
+  const id = String(companyId || '').trim();
+  if (!id) return;
+  try {
+    toast('Carregando empresa…');
+    const res = await fetch('/registro/empresa', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ companyId: id }),
+    });
+    const data = await res.json();
+    if (!data || data.ok === false) throw new Error((data && data.message) || 'Não troquei a empresa.');
+    state.dados = data;
+    state.clientId = '';
+    state.blocks = defaultBlocksForType(state.type);
+    paint();
+    notifyEmpresaChanged(data);
+    toast('Empresa: ' + (data.companyName || 'ok'));
+  } catch (err) {
+    toast(err.message || 'Não troquei a empresa.', true);
+  }
+}
+async function load(full) {
+  const res = await fetch('/registro/dados', { cache: 'no-store' });
+  const data = await res.json();
+  const prevSig = rangesSig(state.dados && state.dados.ranges);
+  const nextSig = rangesSig(data && data.ranges);
+  const rangesChanged = prevSig !== nextSig;
+  const companyChanged = String((state.dados && state.dados.me && state.dados.me.companyId) || '')
+    !== String((data && data.me && data.me.companyId) || '');
+  state.dados = data;
+  if (full || !document.getElementById('form') || rangesChanged || companyChanged || data.needsCompany) paint();
+  else paintAssignOnly();
+}
+async function refreshQueueSoft() {
+  try {
+    const res = await fetch('/fila/estado', { cache: 'no-store' });
+    const data = await res.json();
+    if (!data || !data.ok || !state.dados) return;
+    state.dados.queue = {
+      contas: Array.isArray(data.contas) ? data.contas : [],
+      montante: Array.isArray(data.montante) ? data.montante : [],
+    };
+    paintAssignOnly();
+  } catch (e) {}
+}
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+function compressImageDataUrl(dataUrl, maxW, quality) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, (maxW || 1200) / Math.max(1, img.width));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality == null ? 0.72 : quality));
+      } catch (err) {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+document.addEventListener('paste', async (event) => {
+  if (!document.getElementById('form')) return;
+  const items = event.clipboardData && event.clipboardData.items;
+  let imageFile = null;
+  if (items) {
+    for (const item of items) {
+      if (item.kind === 'file' && String(item.type || '').startsWith('image/')) {
+        imageFile = item.getAsFile();
+        break;
+      }
+    }
+  }
+  if (imageFile) {
+    event.preventDefault();
+    try {
+      const raw = await fileToDataUrl(imageFile);
+      const url = await compressImageDataUrl(raw, 1200, 0.72);
+      // Contas/Montante com vários pedidos: print vai só no pedido focado.
+      if (state.type === 'contas' || state.type === 'montante') {
+        syncBlocksFromDom();
+        let block = (state.blocks || []).find((b) => b.id === state.activeNoteBlockId);
+        if (!block) {
+          const card = document.activeElement && document.activeElement.closest
+            ? document.activeElement.closest('.pedido-card[data-block]')
+            : null;
+          const id = card ? card.getAttribute('data-block') : '';
+          block = (state.blocks || []).find((b) => b.id === id) || (state.blocks || [])[0];
+        }
+        if (!block) { toast('Abra um pedido para colar o print.', true); return; }
+        if (!Array.isArray(block.noteImages)) block.noteImages = [];
+        if (block.noteImages.length >= 4) { toast('Máximo de 4 imagens neste pedido.', true); return; }
+        block.noteImages.push(url);
+        state.activeNoteBlockId = block.id;
+        paintBlockImages(block.id);
+        toast('Print colado no Pedido.');
+        return;
+      }
+      if (state.noteImages.length >= 4) { toast('Máximo de 4 imagens.', true); return; }
+      state.noteImages.push(url);
+      paintImages();
+      toast('Imagem colada nas anotações.');
+    } catch (e) {
+      toast('Não colo a imagem.', true);
+    }
+    return;
+  }
+  const text = event.clipboardData && event.clipboardData.getData('text');
+  if (text && /OR[CÇ]AMENTO|Faixa:|Montante:|Desconto aplicado/i.test(text)) {
+    event.preventDefault();
+    applyBudgetText(text);
+  }
+});
+document.getElementById('open-calc').onclick = () => {
+  document.getElementById('open-calc').classList.toggle('on');
+  postHost('calc-toggle');
+};
+document.getElementById('goto-fila').onclick = () => { postHost('open-fila'); };
+document.getElementById('logout').onclick = async () => {
+  try { await fetch('/pedidos/sair', { method: 'POST' }); } catch (e) {}
+  try { localStorage.removeItem('dfs_auth_token'); sessionStorage.clear(); } catch (e) {}
+  postHost('sair');
+};
+function loadVersion() {
+  fetch('/registro/versao', { cache: 'no-store' }).then((res) => res.json()).then((data) => {
+    const el = document.getElementById('app-version');
+    if (el && data && data.version) el.textContent = 'Versão ' + data.version;
+  }).catch(() => {});
+}
+function reportIdealHeight() {
+  try {
+    const bar = document.querySelector('.shell > .bar');
+    const panel = document.querySelector('.panel');
+    const head = document.querySelector('.head');
+    const scroll = document.getElementById('form-scroll');
+    const summary = document.getElementById('summary');
+    const foot = document.querySelector('.foot');
+    if (!panel) return;
+    let body = 0;
+    if (scroll) {
+      const prev = scroll.style.overflow;
+      scroll.style.overflow = 'visible';
+      body = scroll.scrollHeight;
+      scroll.style.overflow = prev || '';
+    }
+    const chrome = 42 + 24
+      + (bar ? bar.offsetHeight : 0)
+      + (head ? head.offsetHeight : 0)
+      + (summary ? summary.offsetHeight : 0)
+      + (foot ? foot.offsetHeight : 0)
+      + 28;
+    const need = Math.ceil(chrome + body);
+    if (need > 200) postHost('resize:' + need);
+  } catch (e) {}
+}
+if (window.chrome && window.chrome.webview) postHost('ready');
+loadVersion();
+load(true).then(() => {
+  requestAnimationFrame(() => reportIdealHeight());
+}).catch((err) => {
+  document.getElementById('app').innerHTML = '<div class="empty"><h3>Não abri o registro</h3><p>' + (err.message || '') + '</p></div>';
+});
+setInterval(() => { refreshQueueSoft(); }, 2500);
+setInterval(() => { load(false).catch(function () {}); }, 12000);
+window.addEventListener('focus', () => { load(false).catch(function () {}); });
+window.addEventListener('resize', () => {
+  // Só recompacta layout CSS; o host manda no tamanho da janela.
+});
+</script>
+</body>
+</html>
