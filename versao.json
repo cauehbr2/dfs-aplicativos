@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.0.67",
+                    "version":  "1.0.68",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -76,7 +76,7 @@
                                   "pedidos-link.ui",
                                   "pedidos-login.ui"
                               ],
-                    "note":  "card-atualizacao-espacamento"
+                    "note":  "kpi-futuro-animado"
                 },
     "registro":  {
                      "version":  "1.1.39",
