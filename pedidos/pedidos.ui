@@ -1872,9 +1872,17 @@ async function load() {
   } finally {
     if (abortTimer) clearTimeout(abortTimer);
     loadBusy = false;
+    // Só depois do 1º paint/erro — senão o host tira o “Carregando…” e a tela pisca vazia.
+    notifyHostReady();
   }
 }
-if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('ready');
+function notifyHostReady() {
+  if (window.__hostReady) return;
+  window.__hostReady = true;
+  try {
+    if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('ready');
+  } catch (e) {}
+}
 function loadImages() {
   const ids = [];
   const push = (id) => {
@@ -2024,7 +2032,10 @@ document.getElementById('alert').addEventListener('click', async (event) => {
 });
 load().catch(() => {
   document.getElementById('list').innerHTML = '<div class="empty"><h4>Não carregou a fila</h4><p>O programa não conseguiu ler os pedidos.</p></div>';
+  notifyHostReady();
 });
+// Se o 1º load travar, não deixa “Carregando…” pra sempre no host.
+setTimeout(notifyHostReady, 8000);
 // 5s: 2s com payload grande (~180KB) travava a UI no “Sincronizando…”.
 setInterval(() => { load().catch(() => {}); }, 5000);
 </script>
