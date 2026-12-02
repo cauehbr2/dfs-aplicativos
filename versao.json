@@ -49,7 +49,7 @@
         ]
     },
     "pedidos": {
-        "version": "1.0.52",
+        "version": "1.0.53",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -76,10 +76,10 @@
             "pedidos-link.ui",
             "pedidos-login.ui"
         ],
-        "note": "tela-update-card"
+        "note": "update-card-arredondado"
     },
     "registro": {
-        "version": "1.0.94",
+        "version": "1.0.95",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -107,6 +107,6 @@
             "registro-login.html",
             "registro.html"
         ],
-        "note": "tela-update-card"
+        "note": "update-card-arredondado"
     }
 }
