@@ -1992,7 +1992,7 @@ document.getElementById('alert').addEventListener('click', async (event) => {
 load().catch(() => {
   document.getElementById('list').innerHTML = '<div class="empty"><h4>Não carregou a fila</h4><p>O programa não conseguiu ler os pedidos.</p></div>';
 });
-setInterval(() => { load().catch(() => {}); }, 3500);
+setInterval(() => { load().catch(() => {}); }, 2000);
 </script>
 </body>
 </html>

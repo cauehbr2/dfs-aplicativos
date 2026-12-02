@@ -403,6 +403,24 @@ async function acceptDesignated(session, orderId, options) {
   }
   const now = new Date().toISOString();
   let operationId = order.operationId || '';
+  // Primeiro marca Assumido/aceito — some o alerta/sirene na hora, sem esperar criar a operação.
+  const early = {
+    status: 'Assumido',
+    assignmentAccepted: true,
+    assignmentAcceptedAt: now,
+    responsibleOperatorId: meId,
+    responsibleOperatorName: name,
+    assumedAt: now,
+    startedAt: order.startedAt || now,
+  };
+  if (claim) {
+    early.assignedOperatorId = meId;
+    early.assignedOperatorName = name;
+  }
+  if (operationId) early.operationId = operationId;
+  await writeOrder(session, order, early);
+  Object.assign(order, early);
+
   if (!operationId) {
     const created = await panelRequest('write', {
       op: 'create',
@@ -413,22 +431,9 @@ async function acceptDesignated(session, orderId, options) {
     const json = (created && created.json) || {};
     operationId = json.id || (json.data && json.data.id) || '';
     if (created.status >= 400 || !operationId) throw new Error((json.message) || 'Não registrei a operação.');
+    await writeOrder(session, order, { operationId });
+    order.operationId = operationId;
   }
-  const patch = {
-    status: 'Assumido',
-    assignmentAccepted: true,
-    assignmentAcceptedAt: now,
-    responsibleOperatorId: meId,
-    responsibleOperatorName: name,
-    assumedAt: now,
-    startedAt: order.startedAt || now,
-    operationId,
-  };
-  if (claim) {
-    patch.assignedOperatorId = meId;
-    patch.assignedOperatorName = name;
-  }
-  await writeOrder(session, order, patch);
   const busyName = order.assignedOperatorName || 'o operador designado';
   const note = takeover
     ? 'Pedido assumido por ' + (name || 'operador') + ' porque ' + busyName + ' estava ocupado. Operação #' + String(operationId).slice(0, 6) + ' registrada.'
