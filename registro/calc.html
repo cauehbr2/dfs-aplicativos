@@ -5,64 +5,223 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Calculadora Operacional</title>
 <style>
-  :root { color-scheme: dark; }
+  :root {
+    color-scheme: dark;
+    --bg:#09090b; --panel:#121216; --line:rgba(63,63,70,.75); --text:#fafafa; --muted:#a1a1aa;
+    --blue:#3b82f6; --blue2:#2563eb; --green:#10b981; --amber:#f59e0b;
+  }
   * { box-sizing: border-box; }
   html, body { height:100%; margin:0; overflow:hidden; }
-  body { font-family: Inter, Segoe UI, system-ui, sans-serif; background:#09090b; color:#fafafa; }
+  body {
+    font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(520px 280px at 12% -8%, rgba(59,130,246,.18), transparent 55%),
+      radial-gradient(420px 240px at 100% 0%, rgba(16,185,129,.12), transparent 50%),
+      var(--bg);
+  }
   .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; }
-  .head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 14px; background:rgba(24,24,27,.8); border-bottom:1px solid rgba(39,39,42,.8); flex-shrink:0; }
-  .head h1 { margin:0; font-size:13px; font-weight:800; letter-spacing:.02em; display:flex; align-items:center; gap:8px; }
-  .head h1 span { color:#3b82f6; }
-  .tabs { display:flex; gap:6px; padding:8px; background:#09090b; border-bottom:1px solid #18181b; flex-shrink:0; }
-  .tabs button { flex:1; border:0; border-radius:8px; padding:7px 6px; font-size:11px; font-weight:800; text-transform:uppercase; cursor:pointer; background:rgba(24,24,27,.4); color:#a1a1aa; }
-  .tabs button.on { background:#2563eb; color:#fff; }
-  .body { flex:1; min-height:0; overflow-y:auto; padding:14px; display:grid; gap:14px; align-content:start; }
+  .head {
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:14px 16px 12px; flex-shrink:0;
+    background:linear-gradient(180deg, rgba(24,24,27,.92), rgba(9,9,11,.55));
+    border-bottom:1px solid rgba(39,39,42,.7);
+  }
+  .head h1 {
+    margin:0; font-size:13px; font-weight:800; letter-spacing:.01em;
+    display:flex; align-items:center; gap:10px; min-width:0;
+  }
+  .head h1 .mark {
+    width:28px; height:28px; border-radius:10px; flex-shrink:0;
+    display:grid; place-items:center; color:#93c5fd;
+    background:linear-gradient(160deg, rgba(59,130,246,.35), rgba(16,185,129,.18));
+    border:1px solid rgba(96,165,250,.35);
+    box-shadow:0 0 0 0 rgba(59,130,246,0), 0 8px 18px rgba(0,0,0,.28);
+    animation:markPulse 2.6s ease-in-out infinite;
+  }
+  .head h1 .mark svg { width:14px; height:14px; }
+  @keyframes markPulse {
+    0%,100% { box-shadow:0 0 0 0 rgba(59,130,246,0), 0 8px 18px rgba(0,0,0,.28); }
+    50% { box-shadow:0 0 0 6px rgba(59,130,246,.14), 0 10px 22px rgba(59,130,246,.22); }
+  }
+  .head h1 small { color:var(--muted); font-weight:700; letter-spacing:0; text-transform:none; font-size:11px; }
+  .tabs {
+    display:flex; gap:6px; padding:10px 12px; flex-shrink:0;
+    background:rgba(9,9,11,.55);
+    border-bottom:1px solid rgba(39,39,42,.65);
+  }
+  .tabs button {
+    flex:1; border:0; border-radius:999px; padding:9px 8px;
+    font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
+    cursor:pointer; color:#a1a1aa;
+    background:rgba(24,24,27,.72);
+    border:1px solid transparent;
+    transition:transform .15s ease, background .2s ease, color .2s ease, box-shadow .2s ease, border-color .2s ease;
+  }
+  .tabs button:hover { color:#e4e4e7; border-color:rgba(63,63,70,.9); transform:translateY(-1px); }
+  .tabs button.on {
+    color:#fff;
+    background:linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+    border-color:rgba(147,197,253,.35);
+    box-shadow:0 8px 20px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .body {
+    flex:1; min-height:0; overflow-y:auto; padding:14px 14px 18px;
+    display:grid; gap:14px; align-content:start;
+    animation:bodyIn .35s ease both;
+  }
+  @keyframes bodyIn {
+    from { opacity:0; transform:translateY(8px); }
+    to { opacity:1; transform:none; }
+  }
   .body::-webkit-scrollbar { width:8px; }
-  .body::-webkit-scrollbar-thumb { background:#3f3f46; border-radius:8px; }
-  label.cap { display:block; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#a1a1aa; margin:0 0 6px; }
-  label.cap .camp { margin-left:4px; font-size:9px; font-weight:900; color:#34d399; text-transform:none; letter-spacing:0; }
-  input, select, textarea { width:100%; background:#18181b; border:1px solid #27272a; border-radius:8px; color:#fff; padding:9px 11px; font-size:13px; outline:none; }
-  input:focus, select:focus, textarea:focus { border-color:#3b82f6; box-shadow:0 0 0 1px rgba(59,130,246,.35); }
-  textarea { font-family: ui-monospace, Consolas, monospace; font-size:11px; line-height:1.45; resize:none; min-height:140px; }
-  .groups { display:flex; gap:4px; padding:3px; background:rgba(9,9,11,.8); border:1px solid #27272a; border-radius:8px; margin-bottom:8px; }
-  .groups button { flex:1; border:0; border-radius:6px; padding:5px; background:transparent; color:#71717a; font-size:10px; font-weight:900; text-transform:uppercase; cursor:pointer; }
-  .groups button.on { background:rgba(5,150,105,.8); color:#fff; }
+  .body::-webkit-scrollbar-thumb { background:#3f3f46; border-radius:999px; }
+  label.cap {
+    display:block; font-size:10px; font-weight:800; letter-spacing:.08em;
+    text-transform:uppercase; color:#a1a1aa; margin:0 0 7px;
+  }
+  label.cap .camp {
+    margin-left:4px; font-size:9px; font-weight:900; color:#34d399;
+    text-transform:none; letter-spacing:0;
+  }
+  input, select, textarea {
+    width:100%; background:rgba(24,24,27,.88); color:#fff;
+    border:1px solid rgba(63,63,70,.85); border-radius:14px;
+    padding:11px 13px; font-size:13px; outline:none;
+    transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color:rgba(96,165,250,.85);
+    box-shadow:0 0 0 3px rgba(59,130,246,.18);
+    background:#18181b;
+  }
+  textarea {
+    font-family: ui-monospace, Consolas, monospace; font-size:11px;
+    line-height:1.45; resize:none; min-height:140px; border-radius:16px;
+  }
+  .groups {
+    display:flex; gap:5px; padding:4px; margin-bottom:8px;
+    background:rgba(9,9,11,.72); border:1px solid rgba(63,63,70,.7);
+    border-radius:999px;
+  }
+  .groups button {
+    flex:1; border:0; border-radius:999px; padding:7px 6px;
+    background:transparent; color:#71717a; font-size:10px; font-weight:900;
+    text-transform:uppercase; cursor:pointer;
+    transition:background .18s ease, color .18s ease, transform .15s ease, box-shadow .18s ease;
+  }
+  .groups button:hover { color:#d4d4d8; }
+  .groups button.on {
+    background:linear-gradient(180deg, #34d399, #059669); color:#052e16;
+    box-shadow:0 6px 16px rgba(16,185,129,.28);
+    transform:translateY(-1px);
+  }
   .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
-  .qbar { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin:0 0 8px; padding:8px 10px; background:rgba(24,24,27,.7); border:1px solid #27272a; border-radius:10px; }
-  .qbar label { display:inline-flex; align-items:center; gap:6px; margin:0; font-size:11px; font-weight:800; color:#d4d4d8; cursor:pointer; text-transform:none; letter-spacing:0; }
+  .qbar {
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    flex-wrap:wrap; margin:0 0 8px; padding:10px 12px;
+    background:rgba(24,24,27,.72); border:1px solid rgba(63,63,70,.7);
+    border-radius:16px;
+  }
+  .qbar label {
+    display:inline-flex; align-items:center; gap:6px; margin:0;
+    font-size:11px; font-weight:800; color:#d4d4d8; cursor:pointer;
+    text-transform:none; letter-spacing:0;
+  }
   .qbar input { width:14px; height:14px; accent-color:#10b981; padding:0; }
   .qbar .count { font-size:10px; font-weight:700; color:#a1a1aa; font-variant-numeric:tabular-nums; }
-  .card { background:rgba(24,24,27,.5); border:1px solid rgba(39,39,42,.8); border-radius:12px; padding:12px; display:grid; gap:8px; }
+  .card {
+    background:
+      radial-gradient(280px 120px at 12% 0%, rgba(59,130,246,.14), transparent 60%),
+      rgba(24,24,27,.72);
+    border:1px solid rgba(63,63,70,.75);
+    border-radius:18px; padding:14px; display:grid; gap:10px;
+    box-shadow:0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
+  }
   .card .line { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#a1a1aa; }
-  .card .line strong { color:#fff; font-weight:600; }
-  .card .line .red { color:#ef4444; font-weight:600; }
-  .card .total { display:flex; justify-content:space-between; align-items:flex-end; border-top:1px solid #27272a; padding-top:8px; margin-top:2px; }
-  .card .total span { font-size:12px; font-weight:800; color:#d4d4d8; }
-  .card .total strong { font-size:20px; font-weight:900; color:#60a5fa; }
-  .go { border:0; border-radius:8px; background:#2563eb; color:#fff; font-weight:800; padding:11px; cursor:pointer; width:100%; font-size:13px; display:flex; align-items:center; justify-content:center; gap:8px; }
-  .go:disabled { opacity:.4; cursor:not-allowed; }
-  .go.ok { background:#059669; }
-  .ghost { border:1px solid #27272a; border-radius:8px; background:#18181b; color:#e4e4e7; font-weight:700; padding:8px; cursor:pointer; width:100%; font-size:11px; }
+  .card .line strong { color:#fff; font-weight:700; }
+  .card .line .red { color:#f87171; font-weight:700; }
+  .card .total {
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-top:1px solid rgba(63,63,70,.65); padding-top:10px; margin-top:2px;
+  }
+  .card .total span { font-size:11px; font-weight:800; letter-spacing:.04em; color:#d4d4d8; }
+  .card .total strong {
+    font-size:22px; font-weight:900; color:#93c5fd;
+    text-shadow:0 0 18px rgba(59,130,246,.35);
+  }
+  .go {
+    position:relative; overflow:hidden; border:0; border-radius:999px;
+    background:linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+    color:#fff; font-weight:800; padding:13px 14px; cursor:pointer; width:100%;
+    font-size:13px; display:flex; align-items:center; justify-content:center; gap:8px;
+    box-shadow:0 10px 24px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.28);
+    transition:transform .15s ease, filter .2s ease, box-shadow .2s ease;
+  }
+  .go::after {
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(105deg, transparent 38%, rgba(255,255,255,.38) 50%, transparent 62%);
+    transform:translateX(-130%);
+    animation:btnShine 2.8s ease-in-out infinite;
+  }
+  @keyframes btnShine {
+    0%, 40% { transform:translateX(-130%); }
+    70%, 100% { transform:translateX(130%); }
+  }
+  .go:hover:not(:disabled) {
+    transform:translateY(-1px); filter:brightness(1.06);
+    box-shadow:0 14px 28px rgba(37,99,235,.45), 0 0 0 3px rgba(96,165,250,.18);
+  }
+  .go:active:not(:disabled) { transform:translateY(1px); }
+  .go:disabled { opacity:.42; cursor:not-allowed; box-shadow:none; }
+  .go:disabled::after { display:none; }
+  .go.ok {
+    background:linear-gradient(180deg, #34d399 0%, #059669 100%);
+    box-shadow:0 10px 24px rgba(16,185,129,.35), inset 0 1px 0 rgba(255,255,255,.28);
+  }
+  .ghost {
+    border:1px solid rgba(63,63,70,.9); border-radius:999px;
+    background:rgba(24,24,27,.88); color:#e4e4e7; font-weight:700;
+    padding:9px 12px; cursor:pointer; width:100%; font-size:11px;
+    box-shadow:0 6px 16px rgba(0,0,0,.22);
+    transition:transform .15s ease, border-color .2s ease, background .2s ease;
+  }
+  .ghost:hover { transform:translateY(-1px); border-color:#a1a1aa; background:#27272a; }
   .hint { color:#71717a; font-size:10px; }
   .aposta { color:#fcd34d; font-size:10px; font-weight:700; margin-top:4px; }
   .edit-lab { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .edit-lab span { font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#71717a; }
   .edit-lab button { border:0; background:transparent; color:#60a5fa; font-size:10px; font-weight:800; cursor:pointer; }
-  .toast { position:fixed; left:10px; right:10px; bottom:10px; background:#14532d; color:#bbf7d0; border:1px solid #166534; padding:8px 10px; border-radius:10px; font-size:11px; font-weight:700; display:none; z-index:20; }
-  .multi-item { border:1px solid #27272a; border-radius:10px; padding:10px; background:#0c0c0e; display:grid; gap:8px; }
+  .toast {
+    position:fixed; left:12px; right:12px; bottom:12px;
+    background:rgba(20,83,45,.96); color:#bbf7d0; border:1px solid #166534;
+    padding:10px 12px; border-radius:14px; font-size:11px; font-weight:700;
+    display:none; z-index:20; box-shadow:0 12px 28px rgba(0,0,0,.35);
+  }
+  .multi-item {
+    border:1px solid rgba(63,63,70,.75); border-radius:16px; padding:12px;
+    background:rgba(12,12,14,.9); display:grid; gap:8px;
+    box-shadow:0 10px 24px rgba(0,0,0,.22);
+  }
   .multi-item .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
   .multi-item .top strong { font-size:11px; }
   .multi-item .top button { border:0; background:transparent; color:#71717a; cursor:pointer; font-size:14px; }
-  .add-row { display:flex; gap:6px; }
+  .add-row { display:flex; gap:8px; }
   .add-row button { flex:1; }
 </style>
 </head>
 <body>
 <div class="shell">
   <div class="head">
-    <h1><span>▣</span> Calculadora Operacional <small id="company-label" style="color:#a1a1aa;font-weight:700;letter-spacing:0;text-transform:none;font-size:11px"></small></h1>
-    <button type="button" class="ghost" id="refresh" style="width:auto;padding:6px 10px">Atualizar</button>
+    <h1>
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M12 12h2M16 12h2M8 16h2M12 16h2M16 16h2"/></svg>
+      </span>
+      Calculadora Operacional
+      <small id="company-label"></small>
+    </h1>
+    <button type="button" class="ghost" id="refresh" style="width:auto;min-width:96px;padding:8px 14px">Atualizar</button>
   </div>
   <div class="tabs" id="tabs">
     <button type="button" class="on" data-tab="montante">Montante</button>
