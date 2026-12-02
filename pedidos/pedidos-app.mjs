@@ -1032,10 +1032,14 @@ async function loadOpsCache(session) {
 }
 function operationsForSession(session, rows) {
   const list = Array.isArray(rows) ? rows : [];
-  const companyId = String(session.companyId || '');
+  const companyId = String(session.companyId || '').trim();
+  if (String(session.role || '') === 'ADM_MASTER') {
+    if (!companyId) return [];
+    return list.filter((op) => String(op.companyId || '') === companyId);
+  }
   const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
   const allowed = new Set([companyId, ...linkIds].filter(Boolean));
-  if (session.role === 'ADM_MASTER' || !allowed.size) return list.slice();
+  if (!allowed.size) return list.slice();
   return list.filter((op) => allowed.has(String(op.companyId || '')));
 }
 async function copySaquesFromOperations(session, orders) {
@@ -2482,6 +2486,35 @@ const server = http.createServer((req, res) => {
       .catch((err) => sendJson(res, 200, { ok: false, message: err.message || 'Não registrei o pedido.' }));
     return;
   }
+  if (url === '/pedidos/empresa' && req.method === 'POST') {
+    const session = readSession();
+    if (!session || !session.token) {
+      sendJson(res, 200, { ok: false, message: 'Entre na empresa para ver os pedidos.' });
+      return;
+    }
+    readBody(req).then(async (body) => {
+      const next = await setSessionCompany(session, body && body.companyId);
+      const companies = await listSessionCompanies(next).catch(() => []);
+      const lockedToCompany = !!companySlug(String(next.companySlug || readSite().companySlug || readSite().link || ''));
+      return {
+        ok: true,
+        companyName: next.companyName || '',
+        showCompanySelect: String(next.role || '') === 'ADM_MASTER' && !lockedToCompany,
+        companies,
+        me: {
+          id: next.userId || '',
+          name: next.name || '',
+          role: next.role || '',
+          companyId: next.companyId || '',
+          companyName: next.companyName || '',
+          permissions: Array.isArray(next.permissions) ? next.permissions : [],
+        },
+      };
+    })
+      .then((data) => sendJson(res, 200, data))
+      .catch((err) => sendJson(res, 200, { ok: false, message: err.message || 'Não troquei a empresa.' }));
+    return;
+  }
   if (url === '/pedidos' && req.method === 'GET') {
     const session = readSession();
     if (!session) {
@@ -2491,11 +2524,22 @@ const server = http.createServer((req, res) => {
     panelRequest('query', { collection: 'orders', limit: 0, dfs_token: session.token })
       .then(async (result) => {
         let orders = rowsOf(result);
-        const companyId = String(session.companyId || '');
-        const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
-        const allowed = new Set([companyId, ...linkIds].filter(Boolean));
-        if (session.role !== 'ADM_MASTER' && allowed.size) {
-          orders = orders.filter((order) => allowed.has(String(order.companyId || '')));
+        const companyId = String(session.companyId || '').trim();
+        const lockedToCompany = !!companySlug(String(session.companySlug || readSite().companySlug || readSite().link || ''));
+        const showCompanySelect = String(session.role || '') === 'ADM_MASTER' && !lockedToCompany;
+        const companies = await listSessionCompanies(session).catch(() => []);
+        if (String(session.role || '') === 'ADM_MASTER') {
+          if (companyId) {
+            orders = orders.filter((order) => String(order.companyId || '') === companyId);
+          } else {
+            orders = [];
+          }
+        } else {
+          const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
+          const allowed = new Set([companyId, ...linkIds].filter(Boolean));
+          if (allowed.size) {
+            orders = orders.filter((order) => allowed.has(String(order.companyId || '')));
+          }
         }
         orders = orders.filter((order) => canSeeOrder(session, order));
         const opsRows = await loadOpsCache(session).catch(() => []);
@@ -2506,15 +2550,20 @@ const server = http.createServer((req, res) => {
           const pending = orders.filter((order) => order.status === 'Finalizado');
           promoteExisting(session, pending).catch(() => {});
         }
+        const companyName = session.companyName
+          || (companies.find((item) => item.id === companyId) || {}).name
+          || '';
         sendJson(res, 200, {
           ok: true,
-          companyName: session.companyName || '',
+          companyName,
+          showCompanySelect,
+          companies,
           me: {
             id: session.userId || '',
             name: session.name || '',
             role: session.role || '',
             companyId: session.companyId || '',
-            companyName: session.companyName || '',
+            companyName,
             permissions: Array.isArray(session.permissions) ? session.permissions : [],
           },
           orders: orders.map(publicOrder),

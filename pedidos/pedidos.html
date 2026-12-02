@@ -154,7 +154,16 @@
     display:flex; align-items:center; gap:8px; color:#a1a1aa;
     background:linear-gradient(160deg, rgba(39,39,42,.9), rgba(24,24,27,.75));
   }
-  .company strong { color:#e4e4e7; font-weight:700; }
+  .company strong { color:#e4e4e7; font-weight:700; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .company-pick .select {
+    border-color:rgba(52,211,153,.45);
+    background:linear-gradient(180deg, rgba(39,39,42,.95), rgba(24,24,27,.98));
+    color:#fafafa; font-weight:700;
+    box-shadow:0 4px 12px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.05);
+  }
+  .company-pick .select:hover { border-color:rgba(52,211,153,.75); }
+  .company-pick .select svg { color:#34d399; }
+  .company-pick .menu { max-height:240px; overflow:auto; }
   .kpi-strip {
     display:flex; flex-wrap:nowrap; align-items:stretch; justify-content:center; gap:10px;
     padding:12px 16px 4px; background:transparent; overflow-x:auto;
@@ -629,7 +638,14 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg>
         <input class="field" id="search" placeholder="Buscar código, cliente, operador..." />
       </div>
-      <div class="company" id="company-box"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h6v18"/><path d="M12 21V9h6a2 2 0 0 1 2 2v10"/><path d="M8 7h.01M8 11h.01M8 15h.01M16 13h.01M16 17h.01"/></svg><strong id="company-2">Minha Empresa</strong></div>
+      <div class="pick company-pick" id="company-pick" hidden>
+        <button type="button" class="select" id="company-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span id="company-2">Selecione a empresa</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="menu" id="company-menu" role="listbox" hidden></div>
+      </div>
+      <div class="company" id="company-badge"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h6v18"/><path d="M12 21V9h6a2 2 0 0 1 2 2v10"/><path d="M8 7h.01M8 11h.01M8 15h.01M16 13h.01M16 17h.01"/></svg><strong id="company-badge-name">Empresa</strong></div>
       <div class="pick">
         <button type="button" class="select" id="type" data-value="all"><span>Todos os Tipos</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="menu" hidden>
@@ -695,7 +711,11 @@ const tabs = [
   ['concluidos', '✓ Concluído'],
   ['cancelados', 'Cancelados'],
 ];
-const state = { period: 'hoje', tab: 'todos', orders: [], operations: [], me: {}, companyName: '', images: {}, imageFresh: {}, imagesReady: false };
+const state = {
+  period: 'hoje', tab: 'todos', orders: [], operations: [], me: {},
+  companyName: '', companies: [], showCompanySelect: false,
+  images: {}, imageFresh: {}, imagesReady: false
+};
 const saqueDraft = {};
 let focusSaque = null;
 let skipSaqueSnapshot = false;
@@ -1336,9 +1356,78 @@ async function openHistory(order) {
     if (box) box.textContent = 'Não li o histórico.';
   }
 }
+function paintCompanyChrome() {
+  const name = state.companyName || (state.showCompanySelect ? 'Selecione a empresa' : 'Empresa');
+  const title = document.getElementById('company');
+  const badge = document.getElementById('company-badge');
+  const badgeName = document.getElementById('company-badge-name');
+  const pick = document.getElementById('company-pick');
+  const label = document.getElementById('company-2');
+  const menu = document.getElementById('company-menu');
+  const sub = document.getElementById('sub');
+  if (title) title.textContent = name;
+  if (sub) {
+    sub.textContent = state.showCompanySelect && !String(state.me.companyId || '').trim()
+      ? 'Selecione a empresa para ver a fila'
+      : ('Pedidos em tempo real · ' + name);
+  }
+  if (state.showCompanySelect) {
+    if (badge) badge.hidden = true;
+    if (pick) pick.hidden = false;
+    if (label) label.textContent = name;
+    if (menu) {
+      const current = String(state.me.companyId || '');
+      menu.innerHTML = (state.companies || []).length
+        ? state.companies.map((c) => {
+            const id = String(c.id || '');
+            const on = id && id === current ? ' on' : '';
+            return '<button type="button" class="' + on.trim() + '" data-co="' + esc(id) + '">' + esc(c.name || id) + '</button>';
+          }).join('')
+        : '<button type="button" disabled>Nenhuma empresa</button>';
+    }
+    return;
+  }
+  if (pick) {
+    pick.hidden = true;
+    pick.classList.remove('open');
+    if (menu) menu.hidden = true;
+  }
+  if (badge) badge.hidden = false;
+  if (badgeName) badgeName.textContent = name || 'Empresa';
+}
+async function switchCompany(companyId) {
+  const id = String(companyId || '').trim();
+  if (!id || id === String(state.me.companyId || '')) return;
+  try {
+    const data = await postJson('/pedidos/empresa', { companyId: id });
+    if (!data || !data.ok) throw new Error((data && data.message) || 'Não troquei a empresa.');
+    state.me = Object.assign({}, state.me, data.me || {});
+    state.companyName = data.companyName || (data.me && data.me.companyName) || '';
+    state.companies = Array.isArray(data.companies) ? data.companies : state.companies;
+    state.showCompanySelect = data.showCompanySelect != null ? !!data.showCompanySelect : state.showCompanySelect;
+    state._payloadSig = '';
+    paintCompanyChrome();
+    toast('Empresa: ' + (state.companyName || 'ok'));
+    await load();
+  } catch (err) {
+    toast(err.message || 'Não troquei a empresa.');
+  }
+}
 document.body.addEventListener('click', async (event) => {
+  const companyItem = event.target.closest('#company-menu [data-co]');
+  if (companyItem) {
+    const pick = document.getElementById('company-pick');
+    if (pick) {
+      pick.classList.remove('open');
+      const menu = document.getElementById('company-menu');
+      if (menu) menu.hidden = true;
+    }
+    await switchCompany(companyItem.getAttribute('data-co'));
+    return;
+  }
   const pickItem = event.target.closest('.menu button');
   if (pickItem) {
+    if (pickItem.closest('#company-menu')) return;
     const pick = pickItem.closest('.pick');
     const button = pick.querySelector('.select');
     button.dataset.value = pickItem.dataset.value;
@@ -1603,14 +1692,21 @@ async function load() {
     state.orders = data.orders || [];
     state.operations = Array.isArray(data.operations) ? data.operations : [];
     state.me = data.me || {};
-    state.companyName = data.companyName || state.me.companyName || 'Minha Empresa';
-    document.getElementById('company').textContent = state.companyName;
-    document.getElementById('company-2').textContent = state.companyName;
+    state.companies = Array.isArray(data.companies) ? data.companies : [];
+    state.showCompanySelect = !!data.showCompanySelect;
+    state.companyName = data.companyName || state.me.companyName || '';
+    paintCompanyChrome();
     const account = document.getElementById('account');
     if (account) account.textContent = state.me.name ? ('Conectado: ' + state.me.name) : 'Sem conta';
-    document.getElementById('sub').textContent = 'Pedidos em tempo real · ' + state.companyName;
     if (!state.ready && state.me.role === 'OPERADOR') state.tab = 'meus';
     state.ready = true;
+    if (state.showCompanySelect && !String(state.me.companyId || '').trim()) {
+      document.getElementById('list').innerHTML = '<div class="empty"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5a2 2 0 0 1 2-2h6v18"/><path d="M12 21V9h6a2 2 0 0 1 2 2v10"/></svg></div><h4>Selecione a empresa</h4><p>O ADM geral escolhe a empresa para ver a fila e as categorias.</p></div>';
+      const kpi = document.getElementById('kpi-strip');
+      if (kpi) { kpi.dataset.sig = ''; kpi.innerHTML = ''; }
+      syncAlert();
+      return;
+    }
     paint();
     syncAlert();
     loadImages();
