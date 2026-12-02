@@ -76,7 +76,7 @@
             "pedidos-link.ui",
             "pedidos-login.ui"
         ],
-        "note": "frase-link-curta"
+        "note": "frase-continuar"
     },
     "registro": {
         "version": "1.0.93",
@@ -107,6 +107,6 @@
             "registro-login.html",
             "registro.html"
         ],
-        "note": "frase-link-curta"
+        "note": "frase-continuar"
     }
 }
