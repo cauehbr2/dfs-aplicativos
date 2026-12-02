@@ -428,10 +428,18 @@
   .icon.back:hover { background:rgba(245,158,11,.2); color:#fbbf24; border-color:rgba(251,191,36,.4); }
   .icon.stop:hover { background:rgba(239,68,68,.2); color:#f87171; border-color:rgba(248,113,113,.4); }
   .copy {
-    width:32px; height:32px; display:grid; place-items:center; padding:0; flex:none;
-    border-color:rgba(63,63,70,.9); background:rgba(39,39,42,.95); color:#d4d4d8;
+    display:inline-flex; align-items:center; gap:6px; flex:none; height:34px;
+    padding:0 12px 0 10px; border-radius:10px; border:0;
+    background:linear-gradient(180deg,#34d399,#059669); color:#052e16;
+    font-size:10px; font-weight:900; letter-spacing:.05em; text-transform:uppercase;
+    box-shadow:0 6px 14px rgba(16,185,129,.28), inset 0 1px 0 rgba(255,255,255,.22);
   }
-  .copy:hover { border-color:rgba(52,211,153,.45); background:rgba(16,185,129,.14); color:#a7f3d0; }
+  .copy svg { width:13px; height:13px; flex:none; }
+  .copy:hover {
+    transform:translateY(-1px);
+    filter:brightness(1.05);
+    box-shadow:0 8px 18px rgba(16,185,129,.34), inset 0 1px 0 rgba(255,255,255,.24);
+  }
   .abrir, .assumir {
     display:inline-flex; align-items:center; gap:5px; padding:7px 12px;
     font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
@@ -883,7 +891,7 @@ function card(order) {
   const phone = (canViewOrders() || mine(order)) && order.phone ? '<span class="co">' + esc(order.phone) + '</span>' : '';
   const notes = order.notes ? '<p class="notes">"' + esc(order.notes) + '"</p>' : '';
   const links = (order.links || []).length
-    ? '<div class="links">' + order.links.map((link) => '<div class="link"><a href="' + esc(hrefOf(link)) + '" target="_blank" rel="noreferrer">' + esc(link) + '</a><button type="button" class="icon copy" data-copy="' + esc(link) + '" title="Copiar link">' + copyIcon + '</button></div>').join('') + '</div>'
+    ? '<div class="links">' + order.links.map((link) => '<div class="link"><a href="' + esc(hrefOf(link)) + '" target="_blank" rel="noreferrer">' + esc(link) + '</a><button type="button" class="copy" data-copy="' + esc(link) + '" title="Copiar link">' + copyIcon + '<span>Copiar</span></button></div>').join('') + '</div>'
     : '';
   const finished = order.status === 'Finalizado' || order.status === 'Concluído';
   const showCheck = order.status !== 'Cancelado' && (oversight() || ((order.status === 'Assumido' || order.status === 'Em andamento') && mine(order)) || (finished && mine(order)));
@@ -1224,7 +1232,7 @@ function openOrder(order) {
   const detail = contas
     ? '<div class="block pair">' + field('Faixa de depósito', order.faixa) + field('Grupo', order.grupo) + field('Qtd. contas', order.qtd) + field('Valor por conta', money.format(order.valorPorConta || 0)) + '</div>'
     : '<div class="block pair">' + field('Montante', money.format(order.valorMontante || order.totalValue || 0)) + field('Quantidade', order.quantidade) + field('Taxa', order.rollover) + '</div>';
-  const links = (order.links || []).map((link) => '<div class="link"><a href="' + esc(hrefOf(link)) + '" target="_blank" rel="noreferrer">' + esc(link) + '</a><button type="button" class="icon copy" data-copy="' + esc(link) + '" title="Copiar link">' + copyIcon + '</button></div>').join('');
+  const links = (order.links || []).map((link) => '<div class="link"><a href="' + esc(hrefOf(link)) + '" target="_blank" rel="noreferrer">' + esc(link) + '</a><button type="button" class="copy" data-copy="' + esc(link) + '" title="Copiar link">' + copyIcon + '<span>Copiar</span></button></div>').join('');
   document.getElementById('sheet-box').innerHTML = '<div class="sheet-head"><div><h3>Pedido completo</h3><p>' + esc(order.orderCode) + '</p></div><button type="button" class="back-btn" data-close>Fechar</button></div><div class="sheet-body"><div><span class="k">Marcar o que foi acrescentado</span><div class="mods">' + modMark(order) + '</div></div><div class="pair">' + field('Cliente', order.clientName) + ((oversight() || mine(order)) ? field('WhatsApp / Telefone', order.phone) : '') + field('Empresa', order.companyName) + field('Prioridade', order.priority) + '</div>' + detail + '<div class="pair">' + field('Blogueira', money.format(order.blogger || 0)) + field('Operador', order.responsibleOperatorName || order.assignedOperatorName || 'Livre na fila') + field('Pix recebido por', order.pixReceivedBy) + field('Status', order.status) + '</div>' + (links ? '<div><span class="k">Links</span><div class="links">' + links + '</div></div>' : '') + (order.notes ? '<p class="notes">"' + esc(order.notes) + '"</p>' : '') + '</div>';
   document.getElementById('sheet').hidden = false;
   fetch('/pedidos/imagens?id=' + encodeURIComponent(order.id), { cache: 'no-store' }).then((res) => res.json()).then((payload) => {
