@@ -77,7 +77,7 @@
         "note": "anti-loop-atom-sha"
     },
     "registro": {
-        "version": "1.0.81",
+        "version": "1.0.82",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -101,6 +101,6 @@
             "runtimes/win-x64/native/WebView2Loader.dll",
             "calc.html"
         ],
-        "note": "campanha-igual-site"
+        "note": "sair-exige-login-novo"
     }
 }

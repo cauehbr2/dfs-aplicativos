@@ -2187,7 +2187,12 @@ document.getElementById('open-calc').onclick = () => {
 document.getElementById('goto-fila').onclick = () => { postHost('open-fila'); };
 document.getElementById('logout').onclick = async () => {
   try { await fetch('/pedidos/sair', { method: 'POST' }); } catch (e) {}
-  try { localStorage.removeItem('dfs_auth_token'); sessionStorage.clear(); } catch (e) {}
+  try {
+    localStorage.removeItem('dfs_auth_token');
+    localStorage.removeItem('dfs_auth_user');
+    localStorage.removeItem('dfs_auth_profile');
+    sessionStorage.clear();
+  } catch (e) {}
   postHost('sair');
 };
 function loadVersion() {
