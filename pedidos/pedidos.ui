@@ -259,7 +259,7 @@
   .check { width:28px; height:28px; border-radius:8px; border:1px solid #3f3f46; background:#18181b; display:grid; place-items:center; }
   .check input { appearance:none; width:16px; height:16px; margin:0; background:transparent; border:0; display:grid; place-items:center; }
   .check input:checked::after { content:""; width:8px; height:5px; border-left:2px solid #10b981; border-bottom:2px solid #10b981; transform:rotate(-45deg) translateY(-1px); }
-  .pend { color:#fcd34d; background:rgba(245,158,11,.2); border:1px solid rgba(245,158,11,.4); border-radius:6px; padding:2px 8px; font-size:10px; font-weight:900; animation:pulse 1.2s ease-in-out infinite; }
+  .pend { color:#fcd34d; background:rgba(245,158,11,.2); border:1px solid rgba(245,158,11,.4); border-radius:6px; padding:2px 8px; font-size:10px; font-weight:900; }
   .card.pendencia { background:rgba(69,26,3,.2); border-color:rgba(245,158,11,.4); }
   .co, .status { display:inline-flex; align-items:center; gap:4px; }
   .co svg, .status svg { width:12px; height:12px; flex:none; }
@@ -371,7 +371,7 @@
   @media (max-width: 980px) {
     .grid4, .cards { grid-template-columns:1fr; }
   }
-/* dfs-kpi-v42-stable */
+/* dfs-kpi-v43-nopaint-flash */
 </style>
 </head>
 <body>
@@ -828,30 +828,53 @@ function paint() {
   const rows = scoped();
   const counts = {};
   tabs.forEach(([id]) => { counts[id] = rows.filter((order) => tabOf(order, id)).length; });
-  document.getElementById('count').textContent = counts.todos + (counts.todos === 1 ? ' PEDIDO' : ' PEDIDOS');
+  const countText = counts.todos + (counts.todos === 1 ? ' PEDIDO' : ' PEDIDOS');
+  const countEl = document.getElementById('count');
+  if (countEl.textContent !== countText) countEl.textContent = countText;
   const cycle = document.getElementById('cycle');
   if (state.period === 'hoje') {
+    const cycleText = 'Ciclo de Hoje • ' + new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' });
     cycle.hidden = false;
-    cycle.textContent = 'Ciclo de Hoje • ' + new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' });
+    if (cycle.textContent !== cycleText) cycle.textContent = cycleText;
   } else {
     cycle.hidden = true;
   }
-  document.getElementById('periods').innerHTML = '<span class="label">Período:</span>' + periods.map(([id, label]) => '<button type="button" class="pill' + (state.period === id ? ' on' : '') + '" data-period="' + id + '">' + label + '</button>').join('');
-  document.getElementById('tabs').innerHTML = tabs.map(([id, label]) => '<button type="button" class="tab' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '"><span>' + label + '</span><span class="badge">' + (counts[id] || 0) + '</span></button>').join('');
+  const periodsHtml = '<span class="label">Período:</span>' + periods.map(([id, label]) => '<button type="button" class="pill' + (state.period === id ? ' on' : '') + '" data-period="' + id + '">' + label + '</button>').join('');
+  const periodsEl = document.getElementById('periods');
+  if (paint._periodsSig !== periodsHtml) {
+    paint._periodsSig = periodsHtml;
+    periodsEl.innerHTML = periodsHtml;
+  }
+  const tabsHtml = tabs.map(([id, label]) => '<button type="button" class="tab' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '"><span>' + label + '</span><span class="badge">' + (counts[id] || 0) + '</span></button>').join('');
+  const tabsEl = document.getElementById('tabs');
+  if (paint._tabsSig !== tabsHtml) {
+    paint._tabsSig = tabsHtml;
+    tabsEl.innerHTML = tabsHtml;
+  }
   paintKpis();
   const shown = rows.filter((order) => tabOf(order, state.tab));
   const list = document.getElementById('list');
+  let listHtml;
   if (!shown.length) {
     const text = state.period === 'hoje'
       ? 'A fila de hoje está limpa e pronta para novos registros operacionais.'
       : 'Não há pedidos no período ou filtros selecionados.';
-    list.innerHTML = '<div class="empty"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></div><h4>Nenhum pedido encontrado</h4><p>' + text + '</p></div>';
+    listHtml = '<div class="empty"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></div><h4>Nenhum pedido encontrado</h4><p>' + text + '</p></div>';
+  } else {
+    listHtml = '<div class="cards">' + shown.map(card).join('') + '</div>';
+  }
+  if (paint._listSig === listHtml) {
     restoreSaqueFocus();
     return;
   }
-  list.innerHTML = '<div class="cards">' + shown.map(card).join('') + '</div>';
-  fillShots(list);
-  loadImages();
+  const scrollTop = list.scrollTop;
+  paint._listSig = listHtml;
+  list.innerHTML = listHtml;
+  list.scrollTop = scrollTop;
+  if (shown.length) {
+    fillShots(list);
+    loadImages();
+  }
   restoreSaqueFocus();
 }
 function restoreSaqueFocus() {
@@ -1251,29 +1274,34 @@ function syncAlert() {
   const box = document.getElementById('alert');
   if (!pending.length) {
     box.hidden = true;
+    syncAlert._sig = '';
     if (beepKey) {
       beepKey = '';
       tellHost('pedido-off');
     }
     return;
   }
+  const key = pending.map((order) => order.id).join('|') + '|' + acceptingId;
   const many = pending.length > 1;
   document.getElementById('alert-kicker').textContent = many ? 'Pedidos designados' : 'Pedido designado';
   document.getElementById('alert-title').textContent = many ? 'Aceite todos para parar o alerta' : 'Aceite para parar o alerta';
-  document.getElementById('alert-cards').innerHTML = pending.map((order) => {
-    const montante = order.type === 'montante';
-    const notes = order.notes ? '<p class="notes">"' + esc(order.notes) + '"</p>' : '';
-    return '<article class="alert-card"><h3>' + esc(order.clientName) + '</h3><p>' + (montante ? 'Op. Montante' : 'Op. Contas') + ' · ' + esc(order.companyName || 'Empresa') + '</p><p class="blog ' + (montante ? 'montante' : 'contas') + '">Blogueira ' + (montante ? 'Montante' : 'Contas') + ': ' + money.format(order.blogger || order.totalValue || 0) + '</p><p class="code">' + esc(order.orderCode) + '</p>' + notes + '<div class="shots alert-shots" data-shots="' + esc(order.id) + '" hidden></div><button type="button" class="accept" data-accept="' + esc(order.id) + '"' + (acceptingId ? ' disabled' : '') + '>' + (acceptingId === order.id ? 'Aceitando...' : 'Aceitar pedido') + '</button></article>';
-  }).join('');
+  if (syncAlert._sig !== key) {
+    syncAlert._sig = key;
+    document.getElementById('alert-cards').innerHTML = pending.map((order) => {
+      const montante = order.type === 'montante';
+      const notes = order.notes ? '<p class="notes">"' + esc(order.notes) + '"</p>' : '';
+      return '<article class="alert-card"><h3>' + esc(order.clientName) + '</h3><p>' + (montante ? 'Op. Montante' : 'Op. Contas') + ' · ' + esc(order.companyName || 'Empresa') + '</p><p class="blog ' + (montante ? 'montante' : 'contas') + '">Blogueira ' + (montante ? 'Montante' : 'Contas') + ': ' + money.format(order.blogger || order.totalValue || 0) + '</p><p class="code">' + esc(order.orderCode) + '</p>' + notes + '<div class="shots alert-shots" data-shots="' + esc(order.id) + '" hidden></div><button type="button" class="accept" data-accept="' + esc(order.id) + '"' + (acceptingId ? ' disabled' : '') + '>' + (acceptingId === order.id ? 'Aceitando...' : 'Aceitar pedido') + '</button></article>';
+    }).join('');
+    fillShots(box);
+    loadImages();
+  }
   box.hidden = false;
-  fillShots(box);
-  loadImages();
-  const key = pending.map((order) => order.id).join('|');
-  if (beepKey !== key) {
-    beepKey = key;
+  const beep = pending.map((order) => order.id).join('|');
+  if (beepKey !== beep) {
+    beepKey = beep;
     const first = pending[0];
     const name = String((first && first.clientName) || '').replace(/\t/g, ' ');
-    tellHost('pedido-on\t' + pending.length + '\t' + name + '\t' + key);
+    tellHost('pedido-on\t' + pending.length + '\t' + name + '\t' + beep);
   }
 }
 document.getElementById('alert').addEventListener('click', async (event) => {
