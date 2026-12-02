@@ -8,9 +8,10 @@
   :root { --bg:#09090b; --panel:#09090b; --line:#27272a; --muted:#a1a1aa; --text:#fafafa; --green:#10b981; }
   * { box-sizing:border-box; }
   html { color-scheme:dark; }
-  /* Janela sem barra própria — só a lista (.list) rola. */
+  /* Janela sem barra própria — só a lista (.list) rola.
+     position:fixed no shell evita “metade da tela” no 1º paint do WebView2. */
   html, body {
-    height:100%; margin:0; overflow:hidden;
+    width:100%; height:100%; margin:0; overflow:hidden;
     color:var(--text); font-family:Inter, "Segoe UI", system-ui, sans-serif;
   }
   body {
@@ -53,7 +54,7 @@
   button:focus, button:focus-visible, input:focus, input:focus-visible { outline:none; }
   button { cursor:pointer; }
   .shell {
-    position:relative; z-index:1; height:100%; min-height:0;
+    position:fixed; inset:0; z-index:1; width:auto; height:auto; min-height:0;
     display:flex; flex-direction:column; overflow:hidden; background:transparent;
   }
   .head {
