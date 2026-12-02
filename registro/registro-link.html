@@ -18,15 +18,34 @@
     }
     main {
       width: min(440px, calc(100vw - 32px));
-      padding: 28px 26px 24px;
-      border: 1px solid #27272a;
-      border-radius: 18px;
-      background: rgba(24,24,27,.92);
-      box-shadow: 0 24px 80px rgba(0,0,0,.45);
+      padding: 30px 26px 26px;
+      border: 1px solid rgba(63,63,70,.9);
+      border-radius: 22px;
+      background:
+        radial-gradient(420px 180px at 20% 0%, rgba(16,185,129,.16), transparent 60%),
+        rgba(24,24,27,.94);
+      box-shadow: 0 24px 80px rgba(0,0,0,.45), 0 0 0 1px rgba(52,211,153,.08) inset;
     }
-    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
-    .brand img { width: 40px; height: 40px; object-fit: contain; }
-    .brand h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+    .brand {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      gap: 12px; margin-bottom: 20px;
+    }
+    .logo-badge {
+      width: 64px; height: 64px; border-radius: 18px;
+      display: grid; place-items: center;
+      background: linear-gradient(160deg, rgba(39,39,42,.95), rgba(9,9,11,.98));
+      border: 1px solid rgba(52,211,153,.4);
+      box-shadow: 0 0 0 0 rgba(52,211,153,.0), 0 10px 24px rgba(0,0,0,.35);
+      animation: logoPulse 2.5s ease-in-out infinite;
+    }
+    .logo-badge img {
+      width: 40px; height: 40px; object-fit: contain; border-radius: 10px;
+    }
+    @keyframes logoPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52,211,153,.0), 0 10px 24px rgba(0,0,0,.35); }
+      50% { box-shadow: 0 0 0 8px rgba(52,211,153,.12), 0 12px 28px rgba(16,185,129,.22); }
+    }
+    .brand h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
     .brand p { margin: 2px 0 0; font-size: 12px; color: #a1a1aa; }
     .exemplo {
       margin: 0 0 14px; padding: 0; border: 0; background: transparent;
@@ -85,9 +104,12 @@
 <body>
   <main>
     <div class="brand">
-      <img src="/elite-cpa-logo-4.png" alt="" onerror="this.style.display='none'">
+      <div class="logo-badge">
+        <img src="/elite-cpa-logo-4.png" alt="" onerror="this.parentElement.style.display='none'">
+      </div>
       <div>
         <h1>Registro Central</h1>
+        <p>Elite CPA System</p>
       </div>
     </div>
     <p class="exemplo">Exemplo: <code>https://elitecpasystem.digital/#/login/empresa</code></p>
