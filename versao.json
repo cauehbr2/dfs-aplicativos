@@ -79,7 +79,7 @@
                     "note":  "logo-badge-animado-layout"
                 },
     "registro":  {
-                     "version":  "1.0.109",
+                     "version":  "1.1.0",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -107,6 +107,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "tela-sem-permissao-moderna-admin-empresa"
+                     "note":  "sem-permissao-sem-fila-calc-1.1.0"
                  }
 }

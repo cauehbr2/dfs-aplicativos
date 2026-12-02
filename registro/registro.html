@@ -234,7 +234,7 @@
       </div>
       <div>
         <h1>Registro Central — <span id="company">Minha Empresa</span></h1>
-        <p>Cadastre o pedido com bases sincronizadas para a fila operacional</p>
+        <p id="brand-sub">Cadastre o pedido com bases sincronizadas para a fila operacional</p>
         <div id="company-pick-bar" style="display:none;margin-top:8px;max-width:320px">
           <label class="cap" style="margin:0 0 4px">Empresa <span class="req">*</span></label>
           <select id="company-pick-top" style="width:100%"></select>
@@ -1530,6 +1530,7 @@ function paint() {
 function paintInner() {
   const dados = state.dados;
   if (!dados || !dados.ok) {
+    setRegistroChrome('ok');
     document.getElementById('app').innerHTML = '<div class="empty"><h3>Entre na empresa</h3><p>' + ((dados && dados.message) || 'Entre na empresa para registrar pedidos.') + '</p><p style="margin-top:12px"><button type="button" id="btn-login-host" class="primary">Entrar na empresa</button></p></div>';
     // Não dispara login sozinho em loop (causava ConnectionAborted ao trocar de PC).
     const btn = document.getElementById('btn-login-host');
@@ -1540,6 +1541,7 @@ function paintInner() {
     const who = (dados.me && dados.me.name) ? String(dados.me.name) : 'sua conta';
     const company = dados.companyName || 'Registro Central';
     document.getElementById('company').textContent = company;
+    setRegistroChrome('denied');
     document.getElementById('app').innerHTML =
       '<div class="perm-wrap">'
       + '<div class="perm-card">'
@@ -1553,6 +1555,7 @@ function paintInner() {
     if (out) out.onclick = () => { if (window.chrome && window.chrome.webview) postHost('logout'); };
     return;
   }
+  setRegistroChrome('ok');
   snapForm();
   const snap = state.formSnap || {};
   const companies = Array.isArray(dados.companies) ? dados.companies : [];
@@ -2261,11 +2264,40 @@ document.addEventListener('paste', async (event) => {
     applyBudgetText(text);
   }
 });
+function isRegistroDenied() {
+  const d = state.dados;
+  return !!(d && (d.needPermission || d.canRegister === false));
+}
+function setRegistroChrome(mode) {
+  const denied = mode === 'denied';
+  const fila = document.getElementById('goto-fila');
+  const calc = document.getElementById('open-calc');
+  const logout = document.getElementById('logout');
+  const sub = document.getElementById('brand-sub');
+  const pick = document.getElementById('company-pick-bar');
+  if (fila) fila.style.display = denied ? 'none' : '';
+  if (calc) {
+    calc.style.display = denied ? 'none' : '';
+    if (denied) calc.classList.remove('on');
+  }
+  if (logout) logout.style.display = denied ? 'none' : '';
+  if (pick) pick.style.display = denied ? 'none' : pick.style.display;
+  if (sub) {
+    sub.textContent = denied
+      ? 'Acesso restrito nesta conta'
+      : 'Cadastre o pedido com bases sincronizadas para a fila operacional';
+  }
+  if (denied) postHost('calc-close');
+}
 document.getElementById('open-calc').onclick = () => {
+  if (isRegistroDenied()) return;
   document.getElementById('open-calc').classList.toggle('on');
   postHost('calc-toggle');
 };
-document.getElementById('goto-fila').onclick = () => { postHost('open-fila'); };
+document.getElementById('goto-fila').onclick = () => {
+  if (isRegistroDenied()) return;
+  postHost('open-fila');
+};
 document.getElementById('logout').onclick = async () => {
   try { await fetch('/pedidos/sair', { method: 'POST' }); } catch (e) {}
   try {
