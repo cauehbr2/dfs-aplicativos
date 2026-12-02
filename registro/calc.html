@@ -282,21 +282,28 @@ function campaignHasModuleDiscounts(campaign, module){
 function campaignAppliesToModule(campaign, module){
   if(campaignHasModuleDiscounts(campaign, module)) return true;
   if(module==='media' && campaignHasModuleDiscounts(campaign, 'contas')) return true;
-  if(campaign.category==='Contas') return module==='contas';
+  if(campaign.category==='Contas') return module==='contas' && campaignHasModuleDiscounts(campaign, 'contas');
   if(campaign.category==='Media') return module==='media';
-  if(campaign.category==='Montantes'||campaign.category==='Montante') return module==='montante';
-  return true;
+  if(campaign.category==='Montantes'||campaign.category==='Montante') return module==='montante' && campaignHasModuleDiscounts(campaign, 'montante');
+  return false;
 }
 function activeCampaignFor(module){
+  const companyId=String((state.dados&&state.dados.me&&state.dados.me.companyId)||(state.dados&&state.dados.companyId)||'').trim();
   const today=new Date().toISOString().slice(0,10);
   const list=((state.dados&&state.dados.campaigns)||[]).filter(item=>{
     if(!item) return false;
     const st=String(item.status||'').toLowerCase();
     if(st==='inactive'||st==='inativa'||st==='encerrada'||st==='pausada') return false;
+    if(item.status && item.status!=='Ativa' && item.status!=='Agendada' && st!=='ativa' && st!=='agendada') return false;
     if(item.startDate && today<String(item.startDate).slice(0,10)) return false;
     if(item.endDate && today>String(item.endDate).slice(0,10)) return false;
+    if(companyId){
+      const cid=String(item.companyId||'').trim();
+      if(cid && cid!==companyId) return false;
+    }
     return true;
   });
+  list.sort((a,b)=>(a.panelKind==='semanal'?1:0)-(b.panelKind==='semanal'?1:0));
   return list.find(c=>campaignAppliesToModule(c, module))||null;
 }
 function resolveCampaignDiscountPercent(campaign, module, groupLabel, montanteValue, quantidade){
