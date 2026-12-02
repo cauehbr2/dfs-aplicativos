@@ -170,7 +170,12 @@
   .pending-item .x:hover { color:#f87171; background:rgba(239,68,68,.1); }
   form { padding:12px 20px 14px 16px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
   .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:14px; margin-right:4px; }
-  .assign-block { border:1px solid rgba(63,63,70,.55); background:rgba(24,24,27,.35); border-radius:18px; padding:12px; display:grid; gap:10px; }
+  .assign-dock {
+    flex-shrink:0; margin-top:4px; padding-top:10px;
+    border-top:1px solid rgba(39,39,42,.7);
+    background:linear-gradient(180deg, rgba(9,9,11,.15), rgba(9,9,11,.55));
+  }
+  .assign-block { border:1px solid rgba(63,63,70,.55); background:rgba(24,24,27,.45); border-radius:18px; padding:12px; display:grid; gap:10px; }
   .assign-block .queue-lab { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:700; color:#d4d4d8; cursor:pointer; flex-wrap:wrap; margin:0; }
   .assign-block .queue-lab input { width:14px; height:14px; accent-color:#10b981; flex-shrink:0; }
   .assign-block select { width:100%; height:40px; font-size:12px; }
@@ -1807,7 +1812,6 @@ function paintInner() {
         + '<div><label class="cap">Desconto (%)' + (campMontante != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + ' <button type="button" id="sem-desc" style="border:0;background:transparent;color:#a1a1aa;font-size:9px;font-weight:900;cursor:pointer">Sem desconto</button></label><div class="rel"><input id="desconto-m" value="' + discMontante + '" title="' + (campMontante != null ? ('Campanha: ' + campMontante + '% pelo grupo/valor do montante') : '') + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
         + '</div></div>')
       : '')
-    + (state.type === 'multi' ? operadorFieldMulti : '')
     + (state.type === 'multi'
       ? ('<div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label class="cap" style="margin:0">Link da Casa</label><div class="link-actions" id="link-actions"></div></div>'
         + '<div class="link-row" style="margin-top:6px"><input id="link0" placeholder="https://..."><button type="button" class="plus" id="add-link" title="Adicionar outro link">+</button></div>'
@@ -1818,6 +1822,9 @@ function paintInner() {
         + '<textarea id="notes" rows="2" placeholder="Instruções específicas para a operação... Ctrl+V cola uma imagem"></textarea>'
         + '<div class="imgs" id="imgs"></div><div class="hint">Ctrl+V cola um print. Até 4 imagens.</div></div>')
       : '')
+    + '</div>'
+    + '<div class="assign-dock">'
+    + (state.type === 'multi' ? operadorFieldMulti : '')
     + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante') ? operadorERepasseBlock : '')
     + '</div>'
     + '<div class="summary" id="summary"></div>'
