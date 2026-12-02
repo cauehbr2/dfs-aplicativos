@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.1.15",
+                    "version":  "1.1.16",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -77,7 +77,7 @@
                                   "pedidos-link.ui",
                                   "pedidos-login.ui"
                               ],
-                    "note":  "barra-unica-filete-discreto"
+                    "note":  "chrome-uniforme-barra-unica"
                 },
     "registro":  {
                      "version":  "1.1.40",
