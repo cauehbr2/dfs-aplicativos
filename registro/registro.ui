@@ -8,8 +8,18 @@
   :root { color-scheme: dark; --bg:#09090b; --card:#18181b; --line:#27272a; --text:#fafafa; --muted:#a1a1aa; --green:#10b981; --amber:#f59e0b; --pink:#f472b6; --blue:#3b82f6; }
   * { box-sizing: border-box; }
   html, body { height:100%; margin:0; overflow:hidden; color-scheme:dark; }
-  body { font-family: Inter, Segoe UI, system-ui, sans-serif; background:var(--bg); color:var(--text); }
-  .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  /* Mesmo fundo da tela de entrada — atrás do painel (o “quadrado” do formulário). */
+  body {
+    font-family: Inter, Segoe UI, system-ui, sans-serif; color:var(--text);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(16,185,129,.18), transparent 55%),
+      radial-gradient(900px 500px at 100% 0%, rgba(59,130,246,.12), transparent 50%),
+      #09090b;
+  }
+  .shell {
+    height:100%; display:flex; flex-direction:column; overflow:hidden; position:relative;
+    background:transparent;
+  }
   /* Cabeçalho sempre por cima — não pode ser engolido pelo formulário. */
   .bar {
     display:flex; align-items:center; justify-content:space-between; gap:12px;
@@ -22,12 +32,8 @@
   .brand .company-name {
     display:none; max-width:240px; min-width:0;
     padding:6px 12px; border-radius:999px;
-    border:1px solid rgba(52,211,153,.4);
-    background:
-      radial-gradient(120px 40px at 20% 0%, rgba(16,185,129,.16), transparent 60%),
-      rgba(24,24,27,.94);
-    box-shadow:0 0 0 1px rgba(52,211,153,.08) inset;
-    color:#e4e4e7;
+    border:1px solid rgba(63,63,70,.75);
+    background:rgba(24,24,27,.9); color:#d4d4d8;
     font-size:11px; font-weight:700; letter-spacing:.02em;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
@@ -173,7 +179,7 @@
   .fab:hover { transform:translateY(-1px); filter:brightness(1.06); }
   .fab.on { background:#27272a; color:#fafafa; box-shadow:none; filter:none; }
   .fab svg { width:18px; height:18px; }
-  main { flex:1; min-height:0; overflow:hidden; padding:10px 18px 10px 12px; display:flex; position:relative; z-index:1; }
+  main { flex:1; min-height:0; overflow:hidden; padding:10px 18px 10px 12px; display:flex; position:relative; z-index:1; background:transparent; }
   .panel {
     width:100%; max-width:896px; margin:0 auto;
     background:
