@@ -36,8 +36,8 @@
   *::-webkit-scrollbar-corner { background:transparent; }
   .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; }
   .head {
-    display:flex; align-items:center; justify-content:space-between; gap:8px;
-    padding:10px 12px 8px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:14px 16px 12px; flex-shrink:0;
     background:linear-gradient(180deg, rgba(24,24,27,.92), rgba(9,9,11,.55));
     border-bottom:1px solid rgba(39,39,42,.7);
   }
@@ -60,12 +60,12 @@
   }
   .head h1 small { color:var(--muted); font-weight:700; letter-spacing:0; text-transform:none; font-size:11px; }
   .tabs {
-    display:flex; gap:5px; padding:8px 10px; flex-shrink:0;
+    display:flex; gap:6px; padding:10px 12px; flex-shrink:0;
     background:rgba(9,9,11,.55);
     border-bottom:1px solid rgba(39,39,42,.65);
   }
   .tabs button {
-    flex:1; border:0; border-radius:999px; padding:8px 6px;
+    flex:1; border:0; border-radius:999px; padding:9px 8px;
     font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
     cursor:pointer; color:#a1a1aa;
     background:rgba(24,24,27,.72);
@@ -80,32 +80,22 @@
     box-shadow:0 8px 20px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.25);
   }
   .body {
-    flex:1; min-height:0; overflow:hidden !important; padding:10px 12px 12px;
-    display:flex; flex-direction:column; gap:8px;
-  }
-  .body > *:not(.calc-foot):not(#multi-list) { flex-shrink:0; }
-  .body #multi-list {
-    flex:1 1 auto; min-height:0; overflow:auto; display:grid; gap:8px;
-    padding-right:2px;
+    flex:1; min-height:0; overflow-y:auto; padding:14px 14px 18px;
+    display:grid; gap:14px; align-content:start;
     scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent;
   }
-  .body #multi-list::-webkit-scrollbar { width:8px; }
-  .body #multi-list::-webkit-scrollbar-track { background:transparent; }
-  .body #multi-list::-webkit-scrollbar-thumb {
+  .body::-webkit-scrollbar { width:8px; }
+  .body::-webkit-scrollbar-track { background:transparent; }
+  .body::-webkit-scrollbar-thumb {
     background:linear-gradient(180deg, rgba(96,165,250,.55), rgba(37,99,235,.35));
     border-radius:999px; border:2px solid transparent; background-clip:padding-box;
   }
-  .body .calc-foot {
-    margin-top:auto; flex:1 1 auto; min-height:0;
-    display:flex; flex-direction:column; gap:8px; padding-top:4px; overflow:hidden;
+  .body::-webkit-scrollbar-thumb:hover {
+    background:linear-gradient(180deg, rgba(147,197,253,.7), rgba(59,130,246,.5));
+    border:2px solid transparent; background-clip:padding-box;
   }
-  .body .calc-foot .card { flex-shrink:0; }
-  .body .calc-foot .go { flex-shrink:0; }
-  .body #edit-wrap {
-    flex:1 1 auto; min-height:72px; display:none; flex-direction:column; gap:6px; overflow:hidden;
-  }
-  .body #edit-wrap.on { display:flex; }
-  .body.is-multi #edit-wrap { display:flex; }
+  .body::-webkit-scrollbar-button { display:none; width:0; height:0; }
+  .calc-foot { display:contents; }
   .soft-select { position:relative; width:100%; }
   select.soft-select-native {
     position:absolute !important; left:0; top:0; width:1px !important; height:1px !important;
@@ -113,9 +103,9 @@
     border:0 !important; clip:rect(0 0 0 0);
   }
   .soft-select-btn {
-    position:relative; width:100%; min-height:38px; padding:0 36px 0 12px; border:0; cursor:pointer;
-    display:flex; align-items:center; justify-content:space-between; gap:8px;
-    font:inherit; font-size:12px; font-weight:700; color:#fafafa; text-align:left;
+    position:relative; width:100%; min-height:42px; padding:0 40px 0 14px; border:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    font:inherit; font-size:13px; font-weight:700; color:#fafafa; text-align:left;
     border-radius:14px;
     border:1px solid rgba(63,63,70,.85);
     background:linear-gradient(180deg, rgba(39,39,42,.95), rgba(24,24,27,.98));
@@ -170,7 +160,7 @@
   input, select, textarea {
     width:100%; background:rgba(24,24,27,.88); color:#fff;
     border:1px solid rgba(63,63,70,.85); border-radius:14px;
-    padding:9px 11px; font-size:12px; outline:none;
+    padding:11px 13px; font-size:13px; outline:none;
     transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
   }
   input:focus, select:focus, textarea:focus {
@@ -180,11 +170,11 @@
   }
   textarea {
     font-family: ui-monospace, Consolas, monospace; font-size:11px;
-    line-height:1.4; resize:none; flex:1 1 auto; min-height:0; height:auto; border-radius:14px;
-    overflow:auto; scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent;
+    line-height:1.45; resize:none; min-height:140px; border-radius:16px;
+    scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent;
   }
   .groups {
-    display:flex; gap:5px; padding:3px; margin-bottom:0;
+    display:flex; gap:5px; padding:4px; margin-bottom:8px;
     background:rgba(9,9,11,.72); border:1px solid rgba(63,63,70,.7);
     border-radius:999px;
   }
@@ -204,9 +194,9 @@
   .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
   .qbar {
     display:flex; align-items:center; justify-content:space-between; gap:6px;
-    flex-wrap:wrap; margin:0 0 5px; padding:7px 10px;
+    flex-wrap:wrap; margin:0 0 8px; padding:10px 12px;
     background:rgba(24,24,27,.72); border:1px solid rgba(63,63,70,.7);
-    border-radius:14px;
+    border-radius:16px;
   }
   .qbar label {
     display:inline-flex; align-items:center; gap:6px; margin:0;
@@ -220,7 +210,7 @@
       radial-gradient(280px 120px at 12% 0%, rgba(59,130,246,.14), transparent 60%),
       rgba(24,24,27,.72);
     border:1px solid rgba(63,63,70,.75);
-    border-radius:16px; padding:10px 12px; display:grid; gap:6px;
+    border-radius:18px; padding:14px; display:grid; gap:10px;
     box-shadow:0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
   }
   .card .line { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#a1a1aa; }
@@ -232,14 +222,14 @@
   }
   .card .total span { font-size:11px; font-weight:800; letter-spacing:.04em; color:#d4d4d8; }
   .card .total strong {
-    font-size:20px; font-weight:900; color:#93c5fd;
+    font-size:22px; font-weight:900; color:#93c5fd;
     text-shadow:0 0 18px rgba(59,130,246,.35);
   }
   .go {
     position:relative; overflow:hidden; border:0; border-radius:999px;
     background:linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
-    color:#fff; font-weight:800; padding:11px 12px; cursor:pointer; width:100%;
-    font-size:12px; display:flex; align-items:center; justify-content:center; gap:8px;
+    color:#fff; font-weight:800; padding:13px 14px; cursor:pointer; width:100%;
+    font-size:13px; display:flex; align-items:center; justify-content:center; gap:8px;
     box-shadow:0 10px 24px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.28);
     transition:transform .15s ease, filter .2s ease, box-shadow .2s ease;
   }
@@ -1139,10 +1129,12 @@ function refresh(){
       +'<div class="line"><span>Valor Desconto ('+s.desc+'%):</span><span class="red">- '+money(s.disc)+'</span></div>'
       +'<div class="total"><span>VALOR ORÇAMENTO:</span><strong>'+money(s.final)+'</strong></div>';
     if(copy) copy.disabled=!(s.sub>0);
-    if(wrap) wrap.classList.toggle('on', s.sub>0);
+    if(wrap) wrap.style.display=s.sub>0?'grid':'none';
     const key=state.tab==='media'?'media':'contas';
-    if(!state.edited[key]) state.text[key]=state.tab==='media'?templateMedia(s):templateContas(s);
-    if(text) text.value=state.text[key]||'';
+    if(text && !state.edited[key]){
+      state.text[key]=state.tab==='media'?templateMedia(s):templateContas(s);
+      text.value=state.text[key];
+    } else if(text) text.value=state.text[key];
   } else if(state.tab==='montante'){
     const s=calcMontante();
     const aposta=document.getElementById('aposta');
@@ -1151,9 +1143,9 @@ function refresh(){
       +'<div class="line"><span>Desconto Aplicado ('+s.desc+'%):</span><span class="red">- '+money(s.disc)+'</span></div>'
       +'<div class="total"><span>VALOR ORÇAMENTO:</span><strong>'+money(s.final)+'</strong></div>';
     if(copy) copy.disabled=!(s.montante>0);
-    if(wrap) wrap.classList.toggle('on', s.montante>0);
-    if(!state.edited.montante) state.text.montante=templateMontante(s);
-    if(text) text.value=state.text.montante||'';
+    if(wrap) wrap.style.display=s.montante>0?'grid':'none';
+    if(text && !state.edited.montante){ state.text.montante=templateMontante(s); text.value=state.text.montante; }
+    else if(text) text.value=state.text.montante;
   } else {
     let total=0;
     const lines=[];
