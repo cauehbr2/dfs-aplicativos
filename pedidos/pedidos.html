@@ -503,7 +503,7 @@
   @media (max-width: 980px) {
     .grid4, .cards { grid-template-columns:1fr; }
   }
-/* dfs-kpi-v48-cards-futuro */
+/* dfs-kpi-v49-periodo-rapido */
 </style>
 </head>
 <body>
@@ -619,43 +619,55 @@ function startOfWeek(date) {
   copy.setDate(copy.getDate() - copy.getDay());
   return copy;
 }
-function inRange(iso, start, end) {
-  const key = localKey(iso);
-  if (!key) return false;
-  return key >= day(start) && key <= day(end);
-}
 function localKey(iso) {
   const date = new Date(iso);
   if (!iso || Number.isNaN(date.getTime())) return '';
   return day(date);
 }
-function inPeriodKey(key) {
+function orderDayKey(order) {
+  if (!order) return '';
+  if (order._dayKey !== undefined) return order._dayKey;
+  order._dayKey = localKey(order.createdAt);
+  return order._dayKey;
+}
+let periodCache = { id: '', mode: 'all', from: '', to: '', month: '' };
+function refreshPeriodCache() {
+  if (periodCache.id === state.period) return periodCache;
   const today = new Date();
-  if (!key) return state.period === 'tudo' || state.period === 'todos';
-  if (state.period === 'hoje') return key === day(today);
-  if (state.period === 'ontem') {
+  const todayKey = day(today);
+  const next = { id: state.period, mode: 'all', from: '', to: '', month: '' };
+  if (state.period === 'hoje') {
+    next.mode = 'day'; next.from = todayKey;
+  } else if (state.period === 'ontem') {
     const y = new Date(today); y.setDate(y.getDate() - 1);
-    return key === day(y);
-  }
-  if (state.period === 'semana') {
+    next.mode = 'day'; next.from = day(y);
+  } else if (state.period === 'semana') {
     const start = startOfWeek(today);
     const end = new Date(start); end.setDate(start.getDate() + 6);
-    return key >= day(start) && key <= day(end);
-  }
-  if (state.period === 'semanaPassada') {
+    next.mode = 'range'; next.from = day(start); next.to = day(end);
+  } else if (state.period === 'semanaPassada') {
     const start = startOfWeek(today); start.setDate(start.getDate() - 7);
     const end = new Date(start); end.setDate(start.getDate() + 6);
-    return key >= day(start) && key <= day(end);
-  }
-  if (state.period === 'mes') return key.slice(0, 7) === day(today).slice(0, 7);
-  if (state.period === 'mesPassado') {
+    next.mode = 'range'; next.from = day(start); next.to = day(end);
+  } else if (state.period === 'mes') {
+    next.mode = 'month'; next.month = todayKey.slice(0, 7);
+  } else if (state.period === 'mesPassado') {
     const prev = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    return key.slice(0, 7) === day(prev).slice(0, 7);
+    next.mode = 'month'; next.month = day(prev).slice(0, 7);
   }
+  periodCache = next;
+  return periodCache;
+}
+function inPeriodKey(key) {
+  const cache = refreshPeriodCache();
+  if (!key) return cache.id === 'tudo' || cache.id === 'todos';
+  if (cache.mode === 'day') return key === cache.from;
+  if (cache.mode === 'range') return key >= cache.from && key <= cache.to;
+  if (cache.mode === 'month') return key.slice(0, 7) === cache.month;
   return true;
 }
 function inPeriod(order) {
-  return inPeriodKey(localKey(order.createdAt));
+  return inPeriodKey(orderDayKey(order));
 }
 function inPeriodOp(op) {
   return inPeriodKey(String(op && op.date || '').slice(0, 10));
@@ -948,18 +960,45 @@ function saqueList(id) {
   if (box) return [...box.querySelectorAll('[data-saque]')].map((input) => input.value);
   return Array.isArray(saqueDraft[id]) ? saqueDraft[id].slice() : [];
 }
-function countTabs(rows) {
+function bumpTabCounts(order, counts) {
+  counts.todos += 1;
+  const st = order.status;
+  const open = st !== 'Finalizado' && st !== 'Concluído' && st !== 'Cancelado';
+  const mineNow = state.me.id && (order.assignedOperatorId === state.me.id || order.responsibleOperatorId === state.me.id);
+  if (mineNow && open) counts.meus += 1;
+  if (st === 'Aguardando operador' || st === 'Registrado' || st === 'Retornado para fila') counts.aguardando += 1;
+  if (st === 'Designado') counts.designados += 1;
+  if (st === 'Assumido' || st === 'Em andamento') counts.assumidos += 1;
+  if (st === 'Finalizado') counts.finalizados += 1;
+  if (st === 'Concluído' && seesModule(order)) counts.concluidos += 1;
+  if (st === 'Cancelado') counts.cancelados += 1;
+}
+function collectView() {
+  refreshPeriodCache();
+  const term = document.getElementById('search').value.trim().toLowerCase();
+  const type = document.getElementById('type').dataset.value || 'all';
+  const priority = document.getElementById('priority').dataset.value || 'all';
   const counts = {};
   tabs.forEach(([id]) => { counts[id] = 0; });
-  for (let i = 0; i < rows.length; i++) {
-    const order = rows[i];
-    counts.todos += 1;
-    for (let t = 1; t < tabs.length; t++) {
-      const id = tabs[t][0];
-      if (tabOf(order, id)) counts[id] += 1;
+  const rows = [];
+  const shown = [];
+  const orders = state.orders || [];
+  for (let i = 0; i < orders.length; i++) {
+    const order = orders[i];
+    if (!visibleOrder(order)) continue;
+    if (type !== 'all' && order.type !== type) continue;
+    if (priority !== 'all' && order.priority !== priority) continue;
+    if (!inPeriodKey(orderDayKey(order))) continue;
+    if (term) {
+      const bag = [order.orderCode, order.clientName, order.assignedOperatorName, order.responsibleOperatorName, order.notes, order.companyName];
+      if (oversight()) bag.push(order.phone);
+      if (!bag.join(' ').toLowerCase().includes(term)) continue;
     }
+    rows.push(order);
+    bumpTabCounts(order, counts);
+    if (tabOf(order, state.tab)) shown.push(order);
   }
-  return counts;
+  return { rows, counts, shown };
 }
 function shownLightSig(shown) {
   const type = (document.getElementById('type') && document.getElementById('type').dataset.value) || 'all';
@@ -975,6 +1014,37 @@ function shownLightSig(shown) {
   }
   return sig;
 }
+function renderCardsChunked(list, shown, gen) {
+  if (!shown.length) {
+    const text = state.period === 'hoje'
+      ? 'A fila de hoje está limpa e pronta para novos registros operacionais.'
+      : 'Não há pedidos no período ou filtros selecionados.';
+    list.innerHTML = '<div class="empty"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></div><h4>Nenhum pedido encontrado</h4><p>' + text + '</p></div>';
+    restoreSaqueFocus();
+    return;
+  }
+  const scrollTop = list.scrollTop;
+  list.innerHTML = '<div class="cards" id="cards-box"></div>';
+  list.scrollTop = scrollTop;
+  const box = document.getElementById('cards-box');
+  let index = 0;
+  const chunk = 6;
+  function step() {
+    if (paint._gen !== gen) return;
+    const end = Math.min(index + chunk, shown.length);
+    let html = '';
+    for (; index < end; index++) html += card(shown[index]);
+    if (html) box.insertAdjacentHTML('beforeend', html);
+    if (index < shown.length) {
+      paint._chunkRaf = requestAnimationFrame(step);
+      return;
+    }
+    fillShots(list);
+    loadImages();
+    restoreSaqueFocus();
+  }
+  step();
+}
 function paint() {
   const active = document.activeElement;
   if (!focusSaque && active && active.hasAttribute && active.hasAttribute('data-saque')) {
@@ -983,8 +1053,9 @@ function paint() {
   }
   if (!skipSaqueSnapshot) snapshotSaques();
   skipSaqueSnapshot = false;
-  const rows = scoped();
-  const counts = countTabs(rows);
+  const view = collectView();
+  const counts = view.counts;
+  const shown = view.shown;
   const countText = counts.todos + (counts.todos === 1 ? ' PEDIDO' : ' PEDIDOS');
   const countEl = document.getElementById('count');
   if (countEl.textContent !== countText) countEl.textContent = countText;
@@ -998,32 +1069,21 @@ function paint() {
   }
   syncPeriods();
   syncTabs(counts);
-  paintKpis();
-  const shown = rows.filter((order) => tabOf(order, state.tab));
   const list = document.getElementById('list');
   const light = shownLightSig(shown);
   if (paint._listSig === light) {
     restoreSaqueFocus();
+    clearTimeout(paint._kpiTimer);
+    paint._kpiTimer = setTimeout(paintKpis, 0);
     return;
   }
-  let listHtml;
-  if (!shown.length) {
-    const text = state.period === 'hoje'
-      ? 'A fila de hoje está limpa e pronta para novos registros operacionais.'
-      : 'Não há pedidos no período ou filtros selecionados.';
-    listHtml = '<div class="empty"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></div><h4>Nenhum pedido encontrado</h4><p>' + text + '</p></div>';
-  } else {
-    listHtml = '<div class="cards">' + shown.map(card).join('') + '</div>';
-  }
-  const scrollTop = list.scrollTop;
   paint._listSig = light;
-  list.innerHTML = listHtml;
-  list.scrollTop = scrollTop;
-  if (shown.length) {
-    fillShots(list);
-    loadImages();
-  }
-  restoreSaqueFocus();
+  paint._gen = (paint._gen || 0) + 1;
+  const gen = paint._gen;
+  if (paint._chunkRaf) cancelAnimationFrame(paint._chunkRaf);
+  renderCardsChunked(list, shown, gen);
+  clearTimeout(paint._kpiTimer);
+  paint._kpiTimer = setTimeout(paintKpis, 0);
 }
 function syncPeriods() {
   const el = document.getElementById('periods');
@@ -1056,6 +1116,7 @@ function syncTabs(counts) {
 }
 function schedulePaint() {
   if (paint._raf) cancelAnimationFrame(paint._raf);
+  if (paint._chunkRaf) cancelAnimationFrame(paint._chunkRaf);
   paint._raf = requestAnimationFrame(() => {
     paint._raf = 0;
     paint();
@@ -1214,6 +1275,7 @@ document.body.addEventListener('click', async (event) => {
     const next = period.getAttribute('data-period');
     if (state.period === next) return;
     state.period = next;
+    periodCache.id = '';
     document.querySelectorAll('#periods .pill').forEach((btn) => {
       btn.classList.toggle('on', btn.getAttribute('data-period') === next);
     });
