@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.1.23",
+                    "version":  "1.1.24",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -77,7 +77,7 @@
                                   "pedidos-link.ui",
                                   "pedidos-login.ui"
                               ],
-                    "note":  "botoes-min-fechar-dentro-do-canto"
+                    "note":  "barra-fila-sem-elite-cpa"
                 },
     "registro":  {
                      "version":  "1.1.43",
