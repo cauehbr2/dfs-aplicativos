@@ -49,7 +49,7 @@
         ]
     },
     "pedidos": {
-        "version": "1.0.47",
+        "version": "1.0.48",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -76,10 +76,10 @@
             "pedidos-link.ui",
             "pedidos-login.ui"
         ],
-        "note": "link-login-janela-salvar-sair"
+        "note": "exemplo-link-simples"
     },
     "registro": {
-        "version": "1.0.89",
+        "version": "1.0.90",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -107,6 +107,6 @@
             "registro-login.html",
             "registro.html"
         ],
-        "note": "sair-vai-pro-link-checkbox-salvar"
+        "note": "exemplo-link-simples"
     }
 }
