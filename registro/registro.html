@@ -173,14 +173,32 @@
     align-items:flex-start; flex-shrink:0;
   }
   .who { font-size:11px; color:var(--muted); text-align:right; margin-top:6px; }
-  .pending-box { text-align:right; min-width:150px; max-width:280px; }
+  .pending-box { text-align:left; min-width:0; flex:1; max-width:none; }
   .pending-box > span { display:block; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#fbbf24; margin-bottom:6px; }
   .pending-empty { font-size:11px; color:#71717a; }
-  .pending-list { display:flex; flex-direction:column; gap:4px; max-height:88px; overflow:auto; }
-  .pending-item { display:flex; align-items:center; gap:6px; border:1px solid rgba(63,63,70,.7); background:rgba(9,9,11,.7); color:#d4d4d8; border-radius:999px; padding:6px 10px; cursor:pointer; text-align:left; width:100%; font-size:11px; font-weight:800; transition:border-color .15s ease, background .15s ease; }
+  .pending-list {
+    display:flex; flex-wrap:wrap; gap:6px; align-content:flex-start;
+    max-height:52px; overflow:auto;
+    scrollbar-width:thin; scrollbar-color:rgba(52,211,153,.45) transparent;
+  }
+  .pending-list::-webkit-scrollbar { width:6px; height:6px; }
+  .pending-list::-webkit-scrollbar-thumb {
+    background:linear-gradient(180deg, rgba(52,211,153,.55), rgba(16,185,129,.35));
+    border-radius:999px;
+  }
+  .pending-item {
+    display:inline-flex; align-items:center; gap:5px; width:auto; max-width:100%;
+    border:1px solid rgba(63,63,70,.7); background:rgba(9,9,11,.85); color:#d4d4d8;
+    border-radius:999px; padding:5px 8px 5px 10px; cursor:pointer; text-align:left;
+    font-size:10px; font-weight:800; white-space:nowrap;
+    transition:border-color .15s ease, background .15s ease, color .15s ease;
+  }
   .pending-item.on { border-color:rgba(245,158,11,.55); background:rgba(245,158,11,.16); color:#fde68a; }
-  .pending-item .x { margin-left:auto; color:#71717a; padding:2px 4px; border-radius:6px; }
-  .pending-item .x:hover { color:#f87171; background:rgba(239,68,68,.1); }
+  .pending-item .x {
+    flex-shrink:0; width:16px; height:16px; display:inline-grid; place-items:center;
+    margin-left:0; color:#71717a; padding:0; border-radius:999px; font-size:12px; line-height:1;
+  }
+  .pending-item .x:hover { color:#f87171; background:rgba(239,68,68,.12); }
   form { padding:12px 20px 14px 16px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
   .form-fixed { flex-shrink:0; display:flex; flex-direction:column; gap:12px; }
   .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:14px; margin-right:4px; }
@@ -1520,8 +1538,8 @@ function paintPendingHeader() {
   loadPending();
   if (!state.pendingDrafts.length) return '<span class="pending-empty">Nenhum ainda</span>';
   return '<div class="pending-list">' + state.pendingDrafts.map((d, i) =>
-    '<button type="button" class="pending-item' + (state.pendingId === d.id ? ' on' : '') + '" data-pend="' + d.id + '">'
-    + '<span>Pedido ' + (i + 1) + ' · ' + pendingLabel(d.type) + '</span>'
+    '<button type="button" class="pending-item' + (state.pendingId === d.id ? ' on' : '') + '" data-pend="' + d.id + '" title="' + attrEsc(d.clientName || ('Pedido ' + (i + 1))) + '">'
+    + '<span>P' + (i + 1) + ' · ' + pendingLabel(d.type) + '</span>'
     + '<span class="x" data-del="' + d.id + '" title="Remover">×</span></button>'
   ).join('') + '</div>';
 }
@@ -1779,7 +1797,7 @@ function paintInner() {
 
   app.innerHTML =
     '<div class="head">'
-    + '<div class="pending-box" style="text-align:left;min-width:0;max-width:none;flex:1"><span>Pendentes</span>' + paintPendingHeader() + '</div>'
+    + '<div class="pending-box"><span>Pendentes</span>' + paintPendingHeader() + '</div>'
     + '<div class="who" style="margin:0;align-self:center">Conectado: ' + ((dados.me && dados.me.name) || '—') + '</div></div>'
     + '<form id="form">'
     + '<div class="form-fixed" id="form-fixed">'
