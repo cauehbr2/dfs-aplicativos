@@ -9,8 +9,13 @@
   * { box-sizing: border-box; }
   html, body { height:100%; margin:0; overflow:hidden; color-scheme:dark; }
   body { font-family: Inter, Segoe UI, system-ui, sans-serif; background:var(--bg); color:var(--text); }
-  .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; }
-  .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); background:#0c0c0e; flex-shrink:0; }
+  .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; position:relative; }
+  /* Cabeçalho sempre por cima — não pode ser engolido pelo formulário. */
+  .bar {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:12px 16px; border-bottom:1px solid var(--line); background:#0c0c0e;
+    flex-shrink:0; position:relative; z-index:80; isolation:isolate;
+  }
   .brand { display:flex; align-items:center; gap:12px; min-width:0; }
   .mark { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.25); color:var(--green); flex-shrink:0; }
   .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -155,7 +160,7 @@
   .fab:hover { transform:translateY(-1px); filter:brightness(1.06); }
   .fab.on { background:#27272a; color:#fafafa; box-shadow:none; filter:none; }
   .fab svg { width:18px; height:18px; }
-  main { flex:1; min-height:0; overflow:hidden; padding:10px 18px 10px 12px; display:flex; }
+  main { flex:1; min-height:0; overflow:hidden; padding:10px 18px 10px 12px; display:flex; position:relative; z-index:1; }
   .panel {
     width:100%; max-width:896px; margin:0 auto;
     background:
@@ -209,16 +214,16 @@
     opacity:0; transform:translateY(4px); transition:opacity .12s ease, transform .12s ease;
   }
   .soft-tip.on { opacity:1; transform:translateY(0); }
-  /* Grid: rodapé fixo; pedidos encolhem até o mínimo — nunca engolidos. */
+  /* Grid: topo/rodapé intactos; pedidos encolhem até o mínimo sem estourar o layout. */
   form {
     padding:12px 20px 14px 16px; flex:1; min-height:0; overflow:hidden; gap:10px;
     display:grid;
-    grid-template-rows: auto minmax(240px, 1fr) auto auto auto;
+    grid-template-rows: auto minmax(180px, 1fr) auto auto auto;
     align-content:stretch;
   }
-  .form-fixed { display:flex; flex-direction:column; gap:12px; min-height:0; }
+  .form-fixed { display:flex; flex-direction:column; gap:12px; min-height:0; position:relative; z-index:2; }
   .form-scroll-wrap {
-    position:relative; min-height:240px; overflow:hidden; display:flex; flex-direction:column;
+    position:relative; min-height:180px; overflow:hidden; display:flex; flex-direction:column; z-index:1;
   }
   .form-scroll-wrap::before,
   .form-scroll-wrap::after {
@@ -236,7 +241,7 @@
   .form-scroll-wrap.fade-top::before { opacity:1; }
   .form-scroll-wrap.fade-bot::after { opacity:1; }
   .form-scroll {
-    flex:1; min-height:200px; overflow:auto; display:flex; flex-direction:column; gap:12px;
+    flex:1; min-height:160px; overflow:auto; display:flex; flex-direction:column; gap:12px;
     padding:8px 14px 14px 0; margin-right:4px;
   }
   .assign-dock {
@@ -333,7 +338,10 @@
   .go:disabled::after { display:none; }
   .toast { position:fixed; right:18px; bottom:18px; background:#14532d; color:#bbf7d0; border:1px solid #166534; padding:12px 14px; border-radius:12px; font-size:13px; font-weight:700; display:none; z-index:50; max-width:360px; }
   .toast.err { background:#450a0a; color:#fecaca; border-color:#7f1d1d; }
-  .corner-version { position:fixed; right:14px; bottom:8px; z-index:20; color:#71717a; font-size:11px; font-weight:700; letter-spacing:.04em; pointer-events:none; }
+  .corner-version {
+    margin-left:8px; color:#71717a; font-size:10px; font-weight:700; letter-spacing:.04em;
+    white-space:nowrap; align-self:center;
+  }
   .empty { padding:40px 20px; text-align:center; color:var(--muted); }
   .perm-wrap {
     flex:1; min-height:0; width:100%; display:grid; place-items:center;
@@ -464,6 +472,7 @@
       </div>
     </div>
     <div class="actions">
+      <span class="corner-version" id="app-version"></span>
       <button type="button" class="ghost" id="goto-fila">Fila de Pedidos</button>
       <button type="button" class="ghost" id="logout">Sair</button>
       <button type="button" class="fab" id="open-calc" title="Orçamento">
@@ -477,7 +486,6 @@
     </div>
   </main>
 </div>
-<span class="corner-version" id="app-version"></span>
 <div class="toast" id="toast"></div>
 <script>
 const PENDING_KEY = 'dfs_order_pending_drafts_v1';
@@ -2779,7 +2787,14 @@ setInterval(() => { refreshQueueSoft(); }, 2500);
 setInterval(() => { load(false).catch(function () {}); }, 12000);
 window.addEventListener('focus', () => { load(false).catch(function () {}); });
 window.addEventListener('resize', () => {
-  // Só recompacta layout CSS; o host manda no tamanho da janela.
+  // Fecha menus flutuantes — abertos no resize eles cobrem o topo.
+  try {
+    document.querySelectorAll('.soft-select-menu.open').forEach((el) => el.classList.remove('open'));
+    document.querySelectorAll('.soft-select-btn.open').forEach((el) => el.classList.remove('open'));
+    document.querySelectorAll('.co-menu.open').forEach((el) => { el.classList.remove('open'); el.hidden = true; });
+    document.querySelectorAll('.co-btn.open').forEach((el) => el.classList.remove('open'));
+    document.querySelectorAll('.suggest').forEach((el) => { el.style.display = 'none'; });
+  } catch (e) {}
 });
 </script>
 </body>
