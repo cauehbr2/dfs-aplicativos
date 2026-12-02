@@ -31,6 +31,12 @@ const registroLoginHtmlFile = [
   path.join(installDir, 'registro-login.ui'),
   path.join(codeDir, 'registro-login.ui'),
 ].find((file) => fs.existsSync(file)) || path.join(installDir, 'registro-login.html');
+const registroLinkHtmlFile = [
+  path.join(installDir, 'registro-link.html'),
+  path.join(codeDir, 'registro-link.html'),
+  path.join(installDir, 'registro-link.ui'),
+  path.join(codeDir, 'registro-link.ui'),
+].find((file) => fs.existsSync(file)) || path.join(installDir, 'registro-link.html');
 const calcHtmlFile = [
   path.join(installDir, 'calc.html'),
   path.join(codeDir, 'calc.html'),
@@ -2281,6 +2287,63 @@ const server = http.createServer((req, res) => {
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(fs.readFileSync(registroLoginHtmlFile));
+    return;
+  }
+  if ((url === '/registro-link' || url === '/registro-link.html') && req.method === 'GET') {
+    if (!fs.existsSync(registroLinkHtmlFile)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Link</title><body style="margin:0;background:#09090b;color:#f4f4f5;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh"><p>Atualize o Registro Central (falta a tela do link).</p></body>');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(registroLinkHtmlFile));
+    return;
+  }
+  if (url === '/registro/site-info' && req.method === 'GET') {
+    const site = readSite();
+    sendJson(res, 200, {
+      ok: true,
+      origin: String(site.origin || ''),
+      link: String(site.link || ''),
+      companySlug: companySlug(String(site.companySlug || site.link || '')),
+      loginReady: !!site.loginReady,
+    });
+    return;
+  }
+  if (url === '/registro/site-link' && req.method === 'POST') {
+    readBody(req).then((body) => {
+      const raw = String((body && body.link) || '').trim();
+      let origin = readOrigin() || 'https://elitecpasystem.digital';
+      try {
+        const u = new URL(raw);
+        if (u.protocol === 'http:' || u.protocol === 'https:') origin = u.origin;
+      } catch (e) { /* slug ou caminho relativo */ }
+      let slug = '';
+      const m = raw.match(/login\/([^/?#\s]+)/i);
+      if (m && m[1]) slug = companySlug(decodeURIComponent(m[1]));
+      else if (raw
+        && raw.indexOf('://') < 0
+        && raw.toLowerCase().indexOf('#/login') < 0
+        && raw.toLowerCase() !== 'login') {
+        slug = companySlug(raw);
+      }
+      if (slug === 'login') slug = '';
+      const keepOrigin = String(origin || 'https://elitecpasystem.digital').replace(/\/+$/, '');
+      const link = slug ? (keepOrigin + '/#/login/' + slug) : (keepOrigin + '/#/login');
+      try {
+        fs.mkdirSync(dataDir, { recursive: true });
+        fs.writeFileSync(siteFile, JSON.stringify({
+          origin: keepOrigin,
+          link,
+          companySlug: slug,
+          loginReady: true,
+        }));
+      } catch (e) {
+        sendJson(res, 500, { ok: false, message: 'Não gravei o link neste PC.' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, origin: keepOrigin, link, companySlug: slug });
+    }).catch(() => sendJson(res, 400, { ok: false, message: 'Não li o link.' }));
     return;
   }
   if (url === '/registro/login-info' && req.method === 'GET') {
