@@ -1991,10 +1991,10 @@ document.getElementById('alert').addEventListener('click', async (event) => {
   const id = button.getAttribute('data-accept');
   acceptingId = id;
   document.getElementById('alert-error').textContent = '';
-  // Corta a sirene na hora — não espera a API nem o próximo sync.
+  // Corta bip + sirene da vez na hora — não espera a API nem o próximo sync.
   acceptedLocal[id] = true;
   beepKey = '';
-  tellHost('pedido-off');
+  tellHost('pedido-off'); // host: AcceptSilence (pedido + áudio da fila)
   const orderNow = state.orders.find((item) => item.id === id);
   if (orderNow) {
     orderNow.assignmentAccepted = true;

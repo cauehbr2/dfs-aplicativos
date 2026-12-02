@@ -421,6 +421,13 @@ async function acceptDesignated(session, orderId, options) {
   await writeOrder(session, order, early);
   Object.assign(order, early);
 
+  // Passa a vez na hora (antes de criar operação) — senão a sirene da fila fica tocando no aceite.
+  const sector = order.type === 'montante' ? 'montante' : order.type === 'media' ? 'media' : 'contas';
+  let jumped = 'not-their-turn';
+  if (!claim) {
+    try { jumped = await passTurnIfMine(sector); } catch (e) { jumped = 'not-their-turn'; }
+  }
+
   if (!operationId) {
     const created = await panelRequest('write', {
       op: 'create',
@@ -450,8 +457,6 @@ async function acceptDesignated(session, orderId, options) {
         : 'Pedido ' + code + ' assumido. A operação já está registrada.',
     };
   }
-  const sector = order.type === 'montante' ? 'montante' : order.type === 'media' ? 'media' : 'contas';
-  const jumped = await passTurnIfMine(sector);
   return { ok: true, skipped: jumped === 'skipped' };
 }
 function sendJson(res, status, payload) {
