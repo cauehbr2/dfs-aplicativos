@@ -22,8 +22,12 @@
   .brand .company-name {
     display:none; max-width:240px; min-width:0;
     padding:6px 12px; border-radius:999px;
-    border:1px solid rgba(63,63,70,.75);
-    background:rgba(24,24,27,.9); color:#d4d4d8;
+    border:1px solid rgba(52,211,153,.4);
+    background:
+      radial-gradient(120px 40px at 20% 0%, rgba(16,185,129,.16), transparent 60%),
+      rgba(24,24,27,.94);
+    box-shadow:0 0 0 1px rgba(52,211,153,.08) inset;
+    color:#e4e4e7;
     font-size:11px; font-weight:700; letter-spacing:.02em;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
