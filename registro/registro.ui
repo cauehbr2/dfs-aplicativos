@@ -210,14 +210,10 @@
   }
   .soft-tip.on { opacity:1; transform:translateY(0); }
   form { padding:12px 20px 14px 16px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
-  /* Cabeçalho pode encolher; a área dos pedidos guarda o espaço principal. */
-  .form-fixed {
-    flex:0 1 auto; max-height:34vh; overflow:auto; min-height:0;
-    display:flex; flex-direction:column; gap:12px;
-  }
+  /* Tipo / dia / cliente / operador: tamanho normal, sem compactar. */
+  .form-fixed { flex-shrink:0; display:flex; flex-direction:column; gap:12px; }
   .form-scroll-wrap {
-    position:relative; flex:1 1 auto; min-height:min(42vh, 280px);
-    display:flex; flex-direction:column;
+    position:relative; flex:1; min-height:0; display:flex; flex-direction:column;
   }
   .form-scroll-wrap::before,
   .form-scroll-wrap::after {
@@ -239,12 +235,10 @@
     padding:8px 14px 14px 0; margin-right:4px;
   }
   .assign-dock {
-    flex:0 1 auto; max-height:26vh; overflow:auto; min-height:0;
-    margin-top:4px; padding-top:10px;
+    flex-shrink:0; margin-top:4px; padding-top:10px;
     border-top:1px solid rgba(39,39,42,.7);
     background:linear-gradient(180deg, rgba(9,9,11,.15), rgba(9,9,11,.55));
   }
-  .summary, .foot { flex-shrink:0; }
   .assign-block { border:1px solid rgba(63,63,70,.55); background:rgba(24,24,27,.45); border-radius:18px; padding:12px; display:grid; gap:10px; }
   .assign-block .queue-lab { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:700; color:#d4d4d8; cursor:pointer; flex-wrap:wrap; margin:0; }
   .assign-block .queue-lab input { width:14px; height:14px; accent-color:#10b981; flex-shrink:0; }
@@ -397,51 +391,62 @@
   .rel { position:relative; }
   .badge { font-size:10px; color:#34d399; font-weight:800; background:rgba(16,185,129,.1); border:1px solid rgba(16,185,129,.2); padding:2px 8px; border-radius:6px; }
   .paste-hint { display:none; }
-  .pedido-blocks { display:grid; gap:10px; }
-  .pedido-card { border:1px solid rgba(16,185,129,.45); background:rgba(16,185,129,.04); border-radius:16px; padding:12px; display:grid; gap:10px; }
+  .pedido-blocks { display:grid; gap:8px; }
+  /* Só os cards Pedido 01/02 compactam; tipo/dia/cliente ficam normais. */
+  .pedido-card {
+    border:1px solid rgba(16,185,129,.45); background:rgba(16,185,129,.04);
+    border-radius:14px; padding:10px; display:grid; gap:8px;
+  }
   .pedido-card.mont { border-color:rgba(59,130,246,.45); background:rgba(59,130,246,.05); }
   .pedido-card .card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .pedido-card .card-head .left { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
-  .pedido-card .card-head strong { font-size:12px; letter-spacing:.06em; text-transform:uppercase; }
-  .pedido-card .pill { font-size:10px; font-weight:800; padding:3px 8px; border-radius:999px; border:1px solid rgba(16,185,129,.35); color:#6ee7b7; background:rgba(16,185,129,.12); }
+  .pedido-card .card-head .left { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .pedido-card .card-head strong { font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
+  .pedido-card .pill { font-size:9px; font-weight:800; padding:2px 7px; border-radius:999px; border:1px solid rgba(16,185,129,.35); color:#6ee7b7; background:rgba(16,185,129,.12); }
   .pedido-card.mont .pill { border-color:rgba(59,130,246,.35); color:#93c5fd; background:rgba(59,130,246,.12); }
   .pedido-card .pill.fixo { color:#a1a1aa; border-color:#3f3f46; background:#18181b; }
-  .pedido-card .rm { width:32px; height:32px; border:0; border-radius:10px; background:transparent; color:#71717a; cursor:pointer; font-size:16px; }
+  .pedido-card .rm { width:28px; height:28px; border:0; border-radius:8px; background:transparent; color:#71717a; cursor:pointer; font-size:15px; }
   .pedido-card .rm:hover { color:#f87171; background:rgba(239,68,68,.1); }
-  .add-pedido { width:100%; border:1px dashed rgba(16,185,129,.45); background:rgba(16,185,129,.06); color:#6ee7b7; border-radius:14px; padding:12px; font-size:11px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
+  .pedido-card .groups { margin-bottom:4px; gap:5px; }
+  .pedido-card .groups button { min-width:72px; padding:6px 8px; font-size:9px; }
+  .pedido-card label.cap { margin-bottom:4px; font-size:10px; }
+  .pedido-card input, .pedido-card select, .pedido-card textarea {
+    padding:8px 10px; font-size:12px; border-radius:12px;
+  }
+  .pedido-card textarea { min-height:40px; max-height:40px; }
+  .pedido-card .notes-wrap { gap:6px; }
+  .pedido-card .imgs .shot { width:56px; height:56px; border-radius:8px; }
+  .pedido-card .hint { font-size:10px; }
+  /* Grade fluida: acompanha a largura sem espremer campo. */
+  .pedido-card .card-fields {
+    display:grid; gap:8px; margin-top:6px;
+    grid-template-columns:repeat(auto-fit, minmax(148px, 1fr));
+  }
+  .add-pedido {
+    width:100%; border:1px dashed rgba(16,185,129,.45); background:rgba(16,185,129,.06);
+    color:#6ee7b7; border-radius:12px; padding:9px; font-size:10px; font-weight:900;
+    letter-spacing:.06em; text-transform:uppercase; cursor:pointer;
+  }
   .add-pedido.mont { border-color:rgba(59,130,246,.45); background:rgba(59,130,246,.06); color:#93c5fd; }
   .add-pedido:hover { filter:brightness(1.08); }
   @media (max-width:900px) {
     .grid2, .grid3, .grid4, .sum-grid { grid-template-columns:1fr 1fr; }
     .panel { border-radius:16px; }
+    .pedido-card .card-fields { grid-template-columns:repeat(auto-fit, minmax(132px, 1fr)); }
   }
   @media (max-width:760px) {
     .grid2, .grid3, .grid4, .sum-grid { grid-template-columns:1fr; }
     .seg { grid-template-columns:1fr; }
     .bar { flex-wrap:wrap; height:auto; padding:10px 12px; }
     main { padding:8px; }
+    .pedido-card .card-fields { grid-template-columns:1fr 1fr; }
   }
   @media (max-height:720px) {
-    .head { padding:8px 14px; }
-    form { padding:10px 12px 12px; gap:8px; }
-    .form-fixed { max-height:30vh; gap:8px; }
-    .form-scroll-wrap { min-height:min(48vh, 260px); }
     .form-scroll { gap:8px; }
-    .assign-dock { max-height:22vh; padding-top:8px; }
-    .pedido-card { padding:10px; gap:8px; }
-    .summary { padding:8px; }
-    .sum-card { padding:8px; }
-    .foot { padding-top:8px; }
-    label.cap { margin-bottom:4px; }
-    input, select, textarea { padding:8px 10px; font-size:12px; }
-    .seg button { padding:8px 6px; font-size:10px; }
-  }
-  @media (max-height:600px) {
-    .form-fixed { max-height:26vh; gap:6px; }
-    .form-scroll-wrap { min-height:min(52vh, 220px); }
-    .assign-dock { max-height:20vh; }
-    .head { padding:6px 12px; }
-    .pending-list { max-height:36px; }
+    .pedido-blocks { gap:6px; }
+    .pedido-card { padding:8px; gap:6px; }
+    .pedido-card .card-fields { gap:6px; margin-top:4px; }
+    .pedido-card input, .pedido-card select, .pedido-card textarea { padding:7px 9px; }
+    .add-pedido { padding:8px; }
   }
 </style>
 </head>
@@ -1113,7 +1118,7 @@ function renderContasCard(block, index) {
       ? groupRanges.map((r) => '<option value="' + attrEsc(r.id) + '" data-valor="' + attrEsc(r.valor) + '" data-nome="' + attrEsc(r.nome) + '"' + (selected && selected.id === r.id ? ' selected' : '') + '>' + attrEsc(r.nome) + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
       : '<option value="">Nenhuma faixa neste grupo</option>')
     + '</select>'
-    + '<div class="grid3" style="margin-top:12px"><div><label class="cap">Qtd Contas</label><input data-f="qtd" type="number" min="1" value="' + attrEsc(block.qtd || '1') + '"></div>'
+    + '<div class="card-fields"><div><label class="cap">Qtd Contas</label><input data-f="qtd" type="number" min="1" value="' + attrEsc(block.qtd || '1') + '"></div>'
     + '<div><label class="cap">Valor por Conta (R$)</label><input data-f="valor" type="number" min="0" step="0.01" value="' + attrEsc(valor) + '"></div>'
     + '<div><label class="cap">Desconto (%)' + (campContas != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input data-f="desconto" value="' + attrEsc(disc) + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
     + '</div></div>'
@@ -1141,7 +1146,7 @@ function renderMontanteCard(block, index) {
     + '</div>'
     + '<div class="groups" data-role="mgroups">'
     + groupsOfKind('montante').map((g) => '<button type="button" data-f="grupo" data-g="' + g + '"' + (grupo === g ? ' class="on"' : '') + '>' + g + '</button>').join('') + '</div>'
-    + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">'
+    + '<div class="card-fields">'
     + '<div><label class="cap">Valor Montante (R$)</label><input data-f="montante" type="number" min="0" step="0.01" value="' + attrEsc(block.montante || '0') + '"></div>'
     + '<div><label class="cap">Quantidade</label><input data-f="qtdm" type="number" min="0" value="' + attrEsc(block.qtdm || '0') + '"></div>'
     + '<div><label class="cap">Taxa</label><select data-f="taxa">' + use.map((r) => {
