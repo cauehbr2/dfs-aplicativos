@@ -49,7 +49,7 @@
         ]
     },
     "pedidos": {
-        "version": "1.0.45",
+        "version": "1.0.46",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -74,7 +74,7 @@
             "WebView2Loader.dll",
             "runtimes/win-x64/native/WebView2Loader.dll"
         ],
-        "note": "anti-loop-atualizar"
+        "note": "anti-loop-atom-sha"
     },
     "registro": {
         "version": "1.0.81",
