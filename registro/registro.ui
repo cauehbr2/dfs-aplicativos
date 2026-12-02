@@ -78,7 +78,61 @@
     background:linear-gradient(180deg, rgba(52,211,153,.8), rgba(16,185,129,.55));
     border:2px solid transparent; background-clip:padding-box;
   }
-  .form-scroll::-webkit-scrollbar-button, .co-menu::-webkit-scrollbar-button { display:none; width:0; height:0; }
+  .form-scroll::-webkit-scrollbar-button, .co-menu::-webkit-scrollbar-button, .soft-select-menu::-webkit-scrollbar-button { display:none; width:0; height:0; }
+  .soft-select { position:relative; width:100%; }
+  select.soft-select-native {
+    position:absolute !important; left:0; top:0; width:1px !important; height:1px !important;
+    opacity:0 !important; pointer-events:none !important; margin:0 !important; padding:0 !important;
+    border:0 !important; clip:rect(0 0 0 0);
+  }
+  .soft-select-btn {
+    position:relative; width:100%; min-height:42px; padding:0 40px 0 14px; border:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    font:inherit; font-size:13px; font-weight:700; color:#fafafa; text-align:left;
+    border-radius:14px;
+    border:1px solid rgba(63,63,70,.85);
+    background:linear-gradient(180deg, rgba(39,39,42,.95), rgba(24,24,27,.98));
+    box-shadow:0 6px 16px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.05);
+    transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+  }
+  .soft-select-btn:hover {
+    border-color:rgba(52,211,153,.55); transform:translateY(-1px);
+    box-shadow:0 8px 18px rgba(16,185,129,.14);
+  }
+  .soft-select-btn.open, .soft-select-btn:focus {
+    outline:none; border-color:#34d399;
+    box-shadow:0 0 0 3px rgba(16,185,129,.16), 0 8px 18px rgba(0,0,0,.25);
+  }
+  .soft-select-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .soft-select-caret {
+    position:absolute; right:14px; width:14px; height:14px; color:#34d399;
+    transition:transform .18s ease; flex-shrink:0;
+  }
+  .soft-select-btn.open .soft-select-caret { transform:rotate(180deg); }
+  .soft-select-menu {
+    display:none; position:absolute; left:0; right:0; top:calc(100% + 8px); z-index:60;
+    max-height:240px; overflow:auto; padding:6px;
+    border-radius:16px; border:1px solid rgba(63,63,70,.9);
+    background:rgba(24,24,27,.98);
+    box-shadow:0 18px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(52,211,153,.08) inset;
+  }
+  .soft-select-menu.open { display:grid; gap:4px; }
+  .soft-opt {
+    border:0; border-radius:12px; background:transparent; color:#e4e4e7;
+    text-align:left; padding:10px 12px; font:inherit; font-size:12px; font-weight:700;
+    cursor:pointer; transition:background .15s ease, color .15s ease;
+  }
+  .soft-opt:hover { background:rgba(16,185,129,.14); color:#fff; }
+  .soft-opt.on { background:rgba(16,185,129,.22); color:#6ee7b7; }
+  .soft-opt.muted { color:#71717a; font-weight:600; }
+  .soft-select-menu, .co-menu {
+    scrollbar-width:thin; scrollbar-color:rgba(52,211,153,.45) transparent;
+  }
+  .soft-select-menu::-webkit-scrollbar { width:8px; }
+  .soft-select-menu::-webkit-scrollbar-thumb {
+    background:linear-gradient(180deg, rgba(52,211,153,.55), rgba(16,185,129,.35));
+    border-radius:999px; border:2px solid transparent; background-clip:padding-box;
+  }
   .actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   button { font-family:inherit; }
   .ghost, .fab, .go, .soft, .pend { border:0; cursor:pointer; border-radius:999px; font-weight:800; transition:transform .15s ease, box-shadow .2s ease, filter .2s ease, background .2s ease, border-color .2s ease; }
@@ -1897,6 +1951,7 @@ function paintInner() {
   if (snap.assign) { const a = document.getElementById('assign'); if (a) a.value = snap.assign; }
   if (snap.customFaixa) { const c = document.getElementById('custom-faixa'); if (c) c.value = snap.customFaixa; }
   updateApostaHint();
+  softSelectAll(document.getElementById('app') || document);
   const only = document.getElementById('only-queue');
   if (only) only.onchange = () => {
     state.onlyQueue = only.checked;
@@ -1960,6 +2015,7 @@ function paintInner() {
   };
   document.getElementById('form').onsubmit = submitForm;
   bindPedidoBlocks();
+  softSelectAll(document.getElementById('app') || document);
   if (state.type === 'multi') paintHouseLinks();
   paintImages();
   paintSummary();
@@ -2342,6 +2398,95 @@ function setCompanyBrand(name) {
   if (el) el.textContent = label;
   postHost('title:Elite CPA System');
 }
+function softSelectCloseAll(except) {
+  document.querySelectorAll('.soft-select').forEach((wrap) => {
+    if (except && wrap === except) return;
+    const btn = wrap.querySelector('.soft-select-btn');
+    const menu = wrap.querySelector('.soft-select-menu');
+    if (btn) btn.classList.remove('open');
+    if (menu) { menu.classList.remove('open'); menu.hidden = true; }
+  });
+}
+function softSelectSync(sel) {
+  const wrap = sel && sel.closest && sel.closest('.soft-select');
+  if (!wrap) return;
+  const label = wrap.querySelector('.soft-select-label');
+  const menu = wrap.querySelector('.soft-select-menu');
+  if (!label || !menu) return;
+  const opts = Array.from(sel.options || []);
+  const cur = opts[sel.selectedIndex] || opts.find((o) => o.selected) || opts[0];
+  label.textContent = cur ? String(cur.textContent || '').trim() : '—';
+  menu.innerHTML = opts.map((o, i) => {
+    const on = i === sel.selectedIndex ? ' on' : '';
+    const muted = !String(o.value || '').trim() ? ' muted' : '';
+    return '<button type="button" class="soft-opt' + on + muted + '" data-i="' + i + '">'
+      + String(o.textContent || '').replace(/</g, '&lt;') + '</button>';
+  }).join('');
+}
+function softSelectMount(sel) {
+  if (!sel || sel.tagName !== 'SELECT') return;
+  if (sel.dataset.soft === '1') {
+    softSelectSync(sel);
+    return;
+  }
+  sel.dataset.soft = '1';
+  sel.classList.add('soft-select-native');
+  const wrap = document.createElement('div');
+  wrap.className = 'soft-select';
+  if (sel.parentNode) sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'soft-select-btn';
+  btn.innerHTML = '<span class="soft-select-label"></span>'
+    + '<svg class="soft-select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const menu = document.createElement('div');
+  menu.className = 'soft-select-menu';
+  menu.hidden = true;
+  wrap.appendChild(btn);
+  wrap.appendChild(menu);
+  softSelectSync(sel);
+  btn.onclick = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const open = !menu.classList.contains('open');
+    softSelectCloseAll(open ? wrap : null);
+    closeCompanyPicker();
+    if (open) {
+      softSelectSync(sel);
+      menu.hidden = false;
+      menu.classList.add('open');
+      btn.classList.add('open');
+    } else {
+      menu.classList.remove('open');
+      menu.hidden = true;
+      btn.classList.remove('open');
+    }
+  };
+  menu.onclick = (ev) => {
+    const item = ev.target.closest('[data-i]');
+    if (!item) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const idx = Number(item.getAttribute('data-i'));
+    if (!Number.isFinite(idx) || !sel.options[idx]) return;
+    sel.selectedIndex = idx;
+    softSelectSync(sel);
+    softSelectCloseAll();
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  if (!softSelectMount._docBound) {
+    softSelectMount._docBound = true;
+    document.addEventListener('click', (ev) => {
+      if (ev.target.closest('.soft-select') || ev.target.closest('#company-pick-bar')) return;
+      softSelectCloseAll();
+    });
+  }
+}
+function softSelectAll(root) {
+  (root || document).querySelectorAll('select').forEach((sel) => softSelectMount(sel));
+}
 function closeCompanyPicker() {
   const btn = document.getElementById('company-pick-btn');
   const menu = document.getElementById('company-pick-menu');
@@ -2382,6 +2527,7 @@ function paintCompanyPicker(companies, currentCompanyId, companyName, show) {
     ev.preventDefault();
     ev.stopPropagation();
     const open = !menu.classList.contains('open');
+    softSelectCloseAll();
     if (open) {
       menu.hidden = false;
       menu.classList.add('open');
