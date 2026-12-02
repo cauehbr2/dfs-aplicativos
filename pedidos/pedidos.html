@@ -1107,6 +1107,12 @@ function loadVersion() {
 document.getElementById('logout').addEventListener('click', async (event) => {
   event.stopPropagation();
   try { await fetch('/pedidos/sair', { method: 'POST' }); } catch (err) {}
+  try {
+    localStorage.removeItem('dfs_auth_token');
+    localStorage.removeItem('dfs_auth_user');
+    localStorage.removeItem('dfs_auth_profile');
+    sessionStorage.clear();
+  } catch (err) {}
   if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('sair');
 });
 let acceptingId = '';
