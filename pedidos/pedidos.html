@@ -430,26 +430,72 @@
   .icon.back:hover { background:rgba(245,158,11,.2); color:#fbbf24; border-color:rgba(251,191,36,.4); }
   .icon.stop:hover { background:rgba(239,68,68,.2); color:#f87171; border-color:rgba(248,113,113,.4); }
   .copy {
-    position:relative; display:grid; place-items:center; flex:none;
-    width:92px; min-height:32px; margin:0; padding:0; border:0; border-radius:0;
-    border-left:1px solid rgba(63,63,70,.95);
-    background:linear-gradient(180deg, rgba(39,39,42,.98), rgba(24,24,27,.98));
-    color:#d4d4d8; cursor:pointer;
-    transition:background .2s ease, color .2s ease, border-color .2s ease;
+    --copy-glow: rgba(52,211,153,.45);
+    position:relative; isolation:isolate; overflow:hidden; display:grid; place-items:center; flex:none;
+    width:98px; min-height:34px; margin:3px; padding:0; border:0; border-radius:10px;
+    background:
+      linear-gradient(135deg, rgba(16,185,129,.22), rgba(6,78,59,.35) 42%, rgba(24,24,27,.95) 78%),
+      #111114;
+    color:#a7f3d0; cursor:pointer;
+    box-shadow:
+      0 0 0 1px rgba(52,211,153,.28),
+      0 0 18px rgba(16,185,129,.12),
+      inset 0 1px 0 rgba(255,255,255,.12);
+    transition:transform .18s ease, box-shadow .22s ease, color .18s ease, filter .18s ease;
+  }
+  .copy::before {
+    content:""; position:absolute; inset:-40% -60%; z-index:0; pointer-events:none;
+    background:linear-gradient(115deg, transparent 35%, rgba(255,255,255,.28) 48%, transparent 62%);
+    transform:translateX(-40%); opacity:.35;
+    animation:copySheen 2.8s ease-in-out infinite;
+  }
+  .copy::after {
+    content:""; position:absolute; inset:0; z-index:0; pointer-events:none; border-radius:inherit;
+    box-shadow:inset 0 0 0 1px rgba(52,211,153,.18), inset 0 -10px 18px rgba(16,185,129,.08);
   }
   .copy > span {
-    grid-area:1 / 1; display:inline-flex; align-items:center; justify-content:center; gap:6px;
-    font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
-    transition:opacity .18s ease, transform .18s ease;
+    position:relative; z-index:1; grid-area:1 / 1;
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase;
+    transition:opacity .2s ease, transform .22s cubic-bezier(.2,.8,.2,1), filter .2s ease;
   }
-  .copy svg { width:13px; height:13px; flex:none; }
-  .copy .copy-ok { opacity:0; transform:translateY(6px); color:#86efac; }
-  .copy .copy-ok path { stroke-dasharray:22; stroke-dashoffset:22; transition:stroke-dashoffset .28s .08s ease; }
-  .copy:hover { background:linear-gradient(180deg, rgba(52,211,153,.18), rgba(16,185,129,.12)); color:#a7f3d0; }
-  .copy[data-done] { background:linear-gradient(180deg, #10b981, #059669); color:#052e16; border-left-color:rgba(16,185,129,.55); }
-  .copy[data-done] .copy-idle { opacity:0; transform:translateY(-6px); }
+  .copy svg { width:13px; height:13px; flex:none; filter:drop-shadow(0 0 6px rgba(52,211,153,.45)); }
+  .copy .copy-ok { opacity:0; transform:translateY(8px) scale(.92); color:#ecfdf5; }
+  .copy .copy-ok path { stroke-dasharray:22; stroke-dashoffset:22; transition:stroke-dashoffset .32s .06s ease; }
+  .copy:hover {
+    transform:translateY(-1px) scale(1.02);
+    color:#ecfdf5;
+    box-shadow:
+      0 0 0 1px rgba(52,211,153,.55),
+      0 0 26px rgba(16,185,129,.28),
+      0 10px 22px rgba(0,0,0,.35),
+      inset 0 1px 0 rgba(255,255,255,.18);
+  }
+  .copy:hover::before { animation-duration:1.2s; opacity:.7; }
+  .copy:active { transform:translateY(0) scale(.98); }
+  .copy[data-done] {
+    color:#052e16;
+    background:linear-gradient(135deg, #6ee7b7, #10b981 45%, #059669);
+    box-shadow:
+      0 0 0 1px rgba(167,243,208,.65),
+      0 0 28px rgba(16,185,129,.45),
+      inset 0 1px 0 rgba(255,255,255,.35);
+    animation:copyPulse .55s ease;
+  }
+  .copy[data-done]::before { opacity:0; animation:none; }
+  .copy[data-done] .copy-idle { opacity:0; transform:translateY(-8px) scale(.9); filter:blur(1px); }
   .copy[data-done] .copy-ok { opacity:1; transform:none; color:#052e16; }
   .copy[data-done] .copy-ok path { stroke-dashoffset:0; }
+  .copy[data-done] svg { filter:none; }
+  @keyframes copySheen {
+    0%, 55% { transform:translateX(-55%); }
+    75%, 100% { transform:translateX(55%); }
+  }
+  @keyframes copyPulse {
+    0% { transform:scale(.96); filter:brightness(1.15); }
+    55% { transform:scale(1.04); filter:brightness(1.25); }
+    100% { transform:scale(1); filter:none; }
+  }
   .abrir, .assumir {
     display:inline-flex; align-items:center; gap:5px; padding:7px 12px;
     font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
@@ -1378,8 +1424,6 @@ document.body.addEventListener('click', async (event) => {
       if (ok) markCopied();
       else toast('Não foi possível copiar o link.');
     }
-    return;
-  }
     return;
   }
   const mod = event.target.closest('[data-mod]');
