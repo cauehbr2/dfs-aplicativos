@@ -2301,18 +2301,21 @@ const server = http.createServer((req, res) => {
   }
   if (url === '/registro/site-info' && req.method === 'GET') {
     const site = readSite();
+    const saveLink = !!(site.saveLink || site.loginReady);
     sendJson(res, 200, {
       ok: true,
       origin: String(site.origin || ''),
-      link: String(site.link || ''),
-      companySlug: companySlug(String(site.companySlug || site.link || '')),
+      link: saveLink ? String(site.link || '') : '',
+      companySlug: saveLink ? companySlug(String(site.companySlug || site.link || '')) : '',
       loginReady: !!site.loginReady,
+      saveLink,
     });
     return;
   }
   if (url === '/registro/site-link' && req.method === 'POST') {
     readBody(req).then((body) => {
       const raw = String((body && body.link) || '').trim();
+      const saveLink = !!(body && (body.save === true || body.save === 1 || body.save === '1' || body.save === 'true'));
       let origin = readOrigin() || 'https://elitecpasystem.digital';
       try {
         const u = new URL(raw);
@@ -2336,13 +2339,14 @@ const server = http.createServer((req, res) => {
           origin: keepOrigin,
           link,
           companySlug: slug,
-          loginReady: true,
+          saveLink,
+          loginReady: saveLink,
         }));
       } catch (e) {
         sendJson(res, 500, { ok: false, message: 'Não gravei o link neste PC.' });
         return;
       }
-      sendJson(res, 200, { ok: true, origin: keepOrigin, link, companySlug: slug });
+      sendJson(res, 200, { ok: true, origin: keepOrigin, link, companySlug: slug, saveLink });
     }).catch(() => sendJson(res, 400, { ok: false, message: 'Não li o link.' }));
     return;
   }
