@@ -210,9 +210,14 @@
   }
   .soft-tip.on { opacity:1; transform:translateY(0); }
   form { padding:12px 20px 14px 16px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
-  .form-fixed { flex-shrink:0; display:flex; flex-direction:column; gap:12px; }
+  /* Cabeçalho pode encolher; a área dos pedidos guarda o espaço principal. */
+  .form-fixed {
+    flex:0 1 auto; max-height:34vh; overflow:auto; min-height:0;
+    display:flex; flex-direction:column; gap:12px;
+  }
   .form-scroll-wrap {
-    position:relative; flex:1; min-height:0; display:flex; flex-direction:column;
+    position:relative; flex:1 1 auto; min-height:min(42vh, 280px);
+    display:flex; flex-direction:column;
   }
   .form-scroll-wrap::before,
   .form-scroll-wrap::after {
@@ -234,10 +239,12 @@
     padding:8px 14px 14px 0; margin-right:4px;
   }
   .assign-dock {
-    flex-shrink:0; margin-top:4px; padding-top:10px;
+    flex:0 1 auto; max-height:26vh; overflow:auto; min-height:0;
+    margin-top:4px; padding-top:10px;
     border-top:1px solid rgba(39,39,42,.7);
     background:linear-gradient(180deg, rgba(9,9,11,.15), rgba(9,9,11,.55));
   }
+  .summary, .foot { flex-shrink:0; }
   .assign-block { border:1px solid rgba(63,63,70,.55); background:rgba(24,24,27,.45); border-radius:18px; padding:12px; display:grid; gap:10px; }
   .assign-block .queue-lab { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:700; color:#d4d4d8; cursor:pointer; flex-wrap:wrap; margin:0; }
   .assign-block .queue-lab input { width:14px; height:14px; accent-color:#10b981; flex-shrink:0; }
@@ -417,13 +424,24 @@
   @media (max-height:720px) {
     .head { padding:8px 14px; }
     form { padding:10px 12px 12px; gap:8px; }
+    .form-fixed { max-height:30vh; gap:8px; }
+    .form-scroll-wrap { min-height:min(48vh, 260px); }
     .form-scroll { gap:8px; }
+    .assign-dock { max-height:22vh; padding-top:8px; }
+    .pedido-card { padding:10px; gap:8px; }
     .summary { padding:8px; }
     .sum-card { padding:8px; }
     .foot { padding-top:8px; }
     label.cap { margin-bottom:4px; }
     input, select, textarea { padding:8px 10px; font-size:12px; }
     .seg button { padding:8px 6px; font-size:10px; }
+  }
+  @media (max-height:600px) {
+    .form-fixed { max-height:26vh; gap:6px; }
+    .form-scroll-wrap { min-height:min(52vh, 220px); }
+    .assign-dock { max-height:20vh; }
+    .head { padding:6px 12px; }
+    .pending-list { max-height:36px; }
   }
 </style>
 </head>
