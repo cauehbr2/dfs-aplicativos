@@ -49,7 +49,7 @@
         ]
     },
     "pedidos": {
-        "version": "1.0.55",
+        "version": "1.0.56",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -76,10 +76,10 @@
             "pedidos-link.ui",
             "pedidos-login.ui"
         ],
-        "note": "barra-update-animada"
+        "note": "overlay-nova-versao-card-link"
     },
     "registro": {
-        "version": "1.0.97",
+        "version": "1.0.98",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -107,6 +107,6 @@
             "registro-login.html",
             "registro.html"
         ],
-        "note": "barra-update-animada"
+        "note": "overlay-nova-versao-card-link"
     }
 }
