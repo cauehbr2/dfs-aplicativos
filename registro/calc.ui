@@ -36,31 +36,42 @@
   *::-webkit-scrollbar-corner { background:transparent; }
   .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; }
   .head {
-    display:flex; align-items:center; justify-content:space-between; gap:10px;
-    padding:14px 16px 12px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:8px 12px; flex-shrink:0;
     background:linear-gradient(180deg, rgba(24,24,27,.92), rgba(9,9,11,.55));
     border-bottom:1px solid rgba(39,39,42,.7);
   }
   .head h1 {
-    margin:0; font-size:13px; font-weight:800; letter-spacing:.01em;
-    display:flex; align-items:center; gap:10px; min-width:0;
+    margin:0; font-size:12px; font-weight:800; letter-spacing:.01em;
+    display:flex; align-items:center; gap:8px; min-width:0;
   }
   .head h1 .mark {
-    width:28px; height:28px; border-radius:10px; flex-shrink:0;
+    width:22px; height:22px; border-radius:8px; flex-shrink:0;
     display:grid; place-items:center; color:#93c5fd;
     background:linear-gradient(160deg, rgba(59,130,246,.35), rgba(16,185,129,.18));
     border:1px solid rgba(96,165,250,.35);
-    box-shadow:0 0 0 0 rgba(59,130,246,0), 0 8px 18px rgba(0,0,0,.28);
-    animation:markPulse 2.6s ease-in-out infinite;
   }
-  .head h1 .mark svg { width:14px; height:14px; }
-  @keyframes markPulse {
-    0%,100% { box-shadow:0 0 0 0 rgba(59,130,246,0), 0 8px 18px rgba(0,0,0,.28); }
-    50% { box-shadow:0 0 0 6px rgba(59,130,246,.14), 0 10px 22px rgba(59,130,246,.22); }
+  .head h1 .mark svg { width:12px; height:12px; }
+  .head .company-pill {
+    max-width:46%; min-width:0; flex-shrink:1;
+    display:none; align-items:center; gap:6px;
+    height:26px; padding:0 10px 0 8px;
+    border-radius:999px;
+    border:1px solid rgba(52,211,153,.35);
+    background:rgba(16,185,129,.12);
+    color:#6ee7b7; font-size:11px; font-weight:800;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }
-  .head h1 small { color:var(--muted); font-weight:700; letter-spacing:0; text-transform:none; font-size:11px; }
+  .head .company-pill.on { display:inline-flex; }
+  .head .company-pill .dot {
+    width:6px; height:6px; border-radius:50%; flex-shrink:0;
+    background:#34d399; box-shadow:0 0 0 3px rgba(52,211,153,.18);
+  }
+  .head .company-pill span {
+    min-width:0; overflow:hidden; text-overflow:ellipsis;
+  }
   .tabs {
-    display:flex; gap:6px; padding:10px 12px; flex-shrink:0;
+    display:flex; gap:5px; padding:8px 10px; flex-shrink:0;
     background:rgba(9,9,11,.55);
     border-bottom:1px solid rgba(39,39,42,.65);
   }
@@ -292,10 +303,12 @@
       <span class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M12 12h2M16 12h2M8 16h2M12 16h2M16 16h2"/></svg>
       </span>
-      Calculadora Operacional
-      <small id="company-label"></small>
+      Calculadora
     </h1>
-    <button type="button" class="ghost" id="refresh" style="width:auto;min-width:96px;padding:8px 14px">Atualizar</button>
+    <div class="company-pill" id="company-pill" title="">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="company-label"></span>
+    </div>
   </div>
   <div class="tabs" id="tabs">
     <button type="button" class="on" data-tab="montante">Montante</button>
@@ -336,9 +349,14 @@ function companyNameOf(data){
 }
 function paintCompanyLabel(data){
   const el=document.getElementById('company-label');
+  const pill=document.getElementById('company-pill');
   if(!el) return;
   const name=companyNameOf(data);
-  el.textContent=name?('· '+name):'';
+  el.textContent=name||'';
+  if(pill){
+    pill.classList.toggle('on', !!name);
+    pill.title=name||'';
+  }
 }
 // Igual ao site (selectedCompanyId → calculator_budget_{id}): troca empresa = texto novo.
 function resetBudgetForCompany(){
@@ -1207,7 +1225,6 @@ document.getElementById('tabs').onclick=(ev)=>{
   [...document.getElementById('tabs').children].forEach(x=>x.classList.toggle('on',x===b));
   paint();
 };
-document.getElementById('refresh').onclick=()=>load(true);
 function applyDados(data, opts){
   const force=!!(opts&&opts.force);
   const nextId=companyIdOf(data);
