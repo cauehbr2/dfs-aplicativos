@@ -77,7 +77,7 @@
         "note": "anti-loop-atom-sha"
     },
     "registro": {
-        "version": "1.0.83",
+        "version": "1.0.84",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -99,8 +99,10 @@
             "Microsoft.Web.WebView2.Wpf.dll",
             "WebView2Loader.dll",
             "runtimes/win-x64/native/WebView2Loader.dll",
-            "calc.html"
+            "calc.html",
+            "registro-login.html",
+            "registro.html"
         ],
-        "note": "sair-forca-login-antes-do-spa"
+        "note": "login-app-google-navegador"
     }
 }

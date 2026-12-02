@@ -1,0 +1,140 @@
+﻿<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Registro Central — Entrar</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      background:
+        radial-gradient(1200px 600px at 10% -10%, rgba(16,185,129,.18), transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, rgba(59,130,246,.12), transparent 50%),
+        #09090b;
+      color: #f4f4f5;
+      font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    }
+    main {
+      width: min(420px, calc(100vw - 32px));
+      padding: 28px 26px 24px;
+      border: 1px solid #27272a;
+      border-radius: 18px;
+      background: rgba(24,24,27,.92);
+      box-shadow: 0 24px 80px rgba(0,0,0,.45);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .brand img { width: 40px; height: 40px; object-fit: contain; }
+    .brand h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: #a1a1aa; }
+    label { display: block; margin: 0 0 6px; font-size: 11px; font-weight: 800; color: #a1a1aa; letter-spacing: .06em; text-transform: uppercase; }
+    input {
+      width: 100%; height: 46px; margin: 0 0 14px; padding: 0 14px;
+      border: 1px solid #3f3f46; border-radius: 12px;
+      background: #09090b; color: #fafafa; font-size: 15px;
+    }
+    input:focus { outline: none; border-color: #34d399; }
+    .btn { width: 100%; height: 48px; border: 0; border-radius: 12px; font-weight: 800; font-size: 14px; cursor: pointer; }
+    .btn-primary { background: #34d399; color: #052e1f; margin-top: 4px; }
+    .btn-primary:disabled { opacity: .55; cursor: wait; }
+    .btn-google {
+      margin-top: 12px; background: #18181b; color: #f4f4f5; border: 1px solid #3f3f46;
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .btn-google:hover { border-color: #52525b; }
+    .btn-google svg { width: 18px; height: 18px; }
+    .sep { display: flex; align-items: center; gap: 12px; margin: 16px 0 4px; color: #71717a; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .sep::before, .sep::after { content: ""; flex: 1; height: 1px; background: #27272a; }
+    .err { margin: 12px 0 0; color: #fb7185; font-size: 13px; min-height: 18px; }
+    .hint { margin: 14px 0 0; color: #71717a; font-size: 12px; line-height: 1.45; }
+    .wait { display: none; margin-top: 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid #14532d; background: rgba(16,185,129,.08); color: #86efac; font-size: 13px; line-height: 1.45; }
+    .wait.on { display: block; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand">
+      <img src="/elite-cpa-logo-4.png" alt="" onerror="this.style.display='none'">
+      <div>
+        <h1>Registro Central</h1>
+        <p id="mode">Login do app</p>
+      </div>
+    </div>
+    <form id="form">
+      <label for="email">E-mail</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Senha</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button class="btn btn-primary" id="btn" type="submit">Entrar</button>
+    </form>
+    <div class="sep">ou</div>
+    <button class="btn btn-google" id="google" type="button">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3 0 5.8 1.1 7.9 3l5.7-5.7C34 5.1 29.3 3 24 3 12.3 3 3 12.3 3 24s9.3 21 21 21 21-9.3 21-21c0-1.3-.1-2.3-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 16 19 13 24 13c3 0 5.8 1.1 7.9 3l5.7-5.7C34 5.1 29.3 3 24 3 16.1 3 9.2 7.5 6.3 14.7z"/><path fill="#4CAF50" d="M24 45c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.3 36 26.8 37 24 37c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.1 40.4 16 45 24 45z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-1.1 3.2-3.5 5.7-6.5 7.1l.1.1 6.2 5.2C36.9 39 45 33 45 24c0-1.3-.1-2.3-.4-3.5z"/></svg>
+      Entrar com Google
+    </button>
+    <p class="err" id="err"></p>
+    <div class="wait" id="wait">Abri o Google no navegador do Windows. Quando terminar, esta tela entra sozinha.</div>
+    <p class="hint">O Google abre fora do app — assim ele não bloqueia. E-mail e senha entram por aqui.</p>
+  </main>
+  <script>
+(function () {
+  const err = document.getElementById('err');
+  const btn = document.getElementById('btn');
+  const wait = document.getElementById('wait');
+  const mode = document.getElementById('mode');
+  let poll = null;
+  function postHost(msg) {
+    try { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg); } catch (e) {}
+  }
+  fetch('/registro/login-info', { cache: 'no-store' }).then((r) => r.json()).then((data) => {
+    const slug = String((data && data.companySlug) || '').trim();
+    mode.textContent = slug ? ('Empresa · ' + slug) : 'ADM geral';
+    if (data && data.email) document.getElementById('email').value = data.email;
+  }).catch(() => {});
+  function startWait() {
+    wait.classList.add('on');
+    err.textContent = '';
+    if (poll) clearInterval(poll);
+    poll = setInterval(async () => {
+      try {
+        const res = await fetch('/oauth/status', { cache: 'no-store' });
+        const data = await res.json();
+        if (data && data.ready) {
+          clearInterval(poll);
+          location.replace('/registro.html?ok=1&ts=' + Date.now());
+        }
+      } catch (e) {}
+    }, 900);
+  }
+  document.getElementById('form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    err.textContent = '';
+    btn.disabled = true;
+    try {
+      const res = await fetch('/pedidos/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: document.getElementById('email').value.trim(),
+          password: document.getElementById('password').value,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data || data.ok === false) throw new Error((data && data.message) || 'Não entrei. Confira e-mail e senha.');
+      location.replace('/registro.html?ok=1&ts=' + Date.now());
+    } catch (e) {
+      err.textContent = e.message || 'Não entrei.';
+      btn.disabled = false;
+    }
+  });
+  document.getElementById('google').addEventListener('click', () => {
+    err.textContent = '';
+    postHost('google-browser-login');
+    startWait();
+  });
+  postHost('ready');
+})();
+  </script>
+</body>
+</html>

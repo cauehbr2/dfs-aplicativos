@@ -25,6 +25,10 @@ const registroHtmlFile = [
   path.join(installDir, 'registro.ui'),
   path.join(codeDir, 'registro.ui'),
 ].find((file) => fs.existsSync(file)) || path.join(installDir, 'registro.html');
+const registroLoginHtmlFile = [
+  path.join(installDir, 'registro-login.html'),
+  path.join(codeDir, 'registro-login.html'),
+].find((file) => fs.existsSync(file)) || path.join(installDir, 'registro-login.html');
 const calcHtmlFile = [
   path.join(installDir, 'calc.html'),
   path.join(codeDir, 'calc.html'),
@@ -2245,6 +2249,64 @@ const server = http.createServer((req, res) => {
     res.end(fs.readFileSync(registroHtmlFile));
     return;
   }
+  if ((url === '/registro-login' || url === '/registro-login.html') && req.method === 'GET') {
+    if (!fs.existsSync(registroLoginHtmlFile)) { res.writeHead(404); res.end('registro-login.html'); return; }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(registroLoginHtmlFile));
+    return;
+  }
+  if (url === '/registro/login-info' && req.method === 'GET') {
+    const site = readSite();
+    const session = readSession();
+    sendJson(res, 200, {
+      ok: true,
+      companySlug: companySlug(String(site.companySlug || site.link || '')),
+      email: session && session.email ? String(session.email) : '',
+    });
+    return;
+  }
+  if (url === '/pedidos/login' && req.method === 'POST') {
+    readBody(req).then(async (body) => {
+      const email = String((body && body.email) || '').trim();
+      const password = String((body && body.password) || '');
+      const site = readSite();
+      const slug = companySlug(String(site.companySlug || site.link || ''));
+      if (!email || !password) {
+        sendJson(res, 400, { ok: false, message: 'Informe e-mail e senha.' });
+        return;
+      }
+      try {
+        const loginRes = await panelRequest('auth/login', {
+          email,
+          password,
+          companySlug: slug,
+          desktopApp: true,
+        });
+        const json = loginRes.json || {};
+        if (json.error) {
+          const msg = (json.error && json.error.message) || 'E-mail ou senha inválidos.';
+          sendJson(res, json.error.status || 401, { ok: false, message: msg });
+          return;
+        }
+        const token = String(json.token || (json.data && json.data.token) || '').trim();
+        if (!token) {
+          sendJson(res, 401, { ok: false, message: 'A sessão do painel não veio.' });
+          return;
+        }
+        const session = await adoptPanelToken(token);
+        sendJson(res, 200, {
+          ok: true,
+          name: session.name || '',
+          role: session.role || '',
+          companyId: session.companyId || '',
+          companyName: session.companyName || '',
+        });
+      } catch (err) {
+        sendJson(res, 401, { ok: false, message: err.message || 'Não entrei.' });
+      }
+    }).catch(() => sendJson(res, 400, { ok: false, message: 'Não li o login.' }));
+    return;
+  }
   if ((url === '/calc' || url === '/calc.html') && req.method === 'GET') {
     if (!fs.existsSync(calcHtmlFile)) { res.writeHead(404); res.end('calc.html'); return; }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -2537,8 +2599,62 @@ const server = http.createServer((req, res) => {
     }).catch(() => sendJson(res, 400, { ok: false, message: 'Não li a sessão.' }));
     return;
   }
+  // Google no navegador do Windows: o site devolve o token aqui (WebView não passa no Google).
+  if (url === '/oauth/callback' && req.method === 'GET') {
+    const token = String(query.get('token') || '').trim();
+    const oauthReadyFile = path.join(dataDir, 'oauth-ready.json');
+    if (!token) {
+      res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Login</title><body style="font-family:sans-serif;background:#09090b;color:#fafafa;display:grid;place-items:center;min-height:100vh"><p>Token ausente. Volte ao app e tente de novo.</p></body>');
+      return;
+    }
+    adoptPanelToken(token).then((session) => {
+      try {
+        fs.writeFileSync(oauthReadyFile, JSON.stringify({
+          ok: true,
+          at: new Date().toISOString(),
+          name: session.name || '',
+          role: session.role || '',
+          companyId: session.companyId || '',
+        }));
+      } catch (e) {}
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(
+        '<!doctype html><meta charset="utf-8"><title>Login ok</title>'
+        + '<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#09090b;color:#fafafa;font-family:Segoe UI,sans-serif">'
+        + '<main style="text-align:center;padding:24px"><h1 style="margin:0 0 8px;font-size:22px">Entrou</h1>'
+        + '<p style="margin:0;color:#a1a1aa">Pode voltar ao Registro Central / Fila. Esta aba pode fechar.</p></main>'
+        + '<script>try{window.close()}catch(e){}</script></body>'
+      );
+    }).catch((err) => {
+      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;background:#09090b;color:#fb7185;display:grid;place-items:center;min-height:100vh"><p>'
+        + String((err && err.message) || 'Sessão inválida.')
+        + '</p></body>');
+    });
+    return;
+  }
+  if (url === '/oauth/status' && req.method === 'GET') {
+    const oauthReadyFile = path.join(dataDir, 'oauth-ready.json');
+    try {
+      const data = JSON.parse(fs.readFileSync(oauthReadyFile, 'utf8'));
+      if (data && data.ok) {
+        try { fs.unlinkSync(oauthReadyFile); } catch (e) {}
+        sendJson(res, 200, { ok: true, ready: true, name: data.name || '', role: data.role || '', companyId: data.companyId || '' });
+        return;
+      }
+    } catch (e) {}
+    sendJson(res, 200, { ok: true, ready: false });
+    return;
+  }
+  if (url === '/oauth/clear' && req.method === 'POST') {
+    try { fs.unlinkSync(path.join(dataDir, 'oauth-ready.json')); } catch (e) {}
+    sendJson(res, 200, { ok: true });
+    return;
+  }
   if (url === '/pedidos/sair' && req.method === 'POST') {
     try { fs.unlinkSync(sessionFile); } catch (e) {}
+    try { fs.unlinkSync(path.join(dataDir, 'oauth-ready.json')); } catch (e) {}
     sendJson(res, 200, { ok: true });
     return;
   }
@@ -2560,6 +2676,16 @@ const server = http.createServer((req, res) => {
         sendJson(res, 200, { ok: true, images: part, byCode });
       } else sendJson(res, 200, { ok: true, images: byCode, byCode });
     }).catch(() => sendJson(res, 200, { ok: false, images: id ? [] : {}, byCode: {} }));
+    return;
+  }
+  if (url === '/elite-cpa-logo-4.png' && req.method === 'GET') {
+    const logo = [
+      path.join(installDir, 'elite-cpa-logo-4.png'),
+      path.join(codeDir, 'elite-cpa-logo-4.png'),
+    ].find((file) => fs.existsSync(file));
+    if (!logo) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(logo));
     return;
   }
   res.writeHead(404);
