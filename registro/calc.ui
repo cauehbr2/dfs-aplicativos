@@ -36,8 +36,8 @@
   *::-webkit-scrollbar-corner { background:transparent; }
   .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; }
   .head {
-    display:flex; align-items:center; justify-content:space-between; gap:10px;
-    padding:12px 14px 10px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:10px 12px 8px; flex-shrink:0;
     background:linear-gradient(180deg, rgba(24,24,27,.92), rgba(9,9,11,.55));
     border-bottom:1px solid rgba(39,39,42,.7);
   }
@@ -60,12 +60,12 @@
   }
   .head h1 small { color:var(--muted); font-weight:700; letter-spacing:0; text-transform:none; font-size:11px; }
   .tabs {
-    display:flex; gap:6px; padding:9px 12px; flex-shrink:0;
+    display:flex; gap:5px; padding:8px 10px; flex-shrink:0;
     background:rgba(9,9,11,.55);
     border-bottom:1px solid rgba(39,39,42,.65);
   }
   .tabs button {
-    flex:1; border:0; border-radius:999px; padding:9px 7px;
+    flex:1; border:0; border-radius:999px; padding:8px 6px;
     font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
     cursor:pointer; color:#a1a1aa;
     background:rgba(24,24,27,.72);
@@ -80,19 +80,19 @@
     box-shadow:0 8px 20px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.25);
   }
   .body {
-    flex:1; min-height:0; overflow:hidden; padding:12px 13px 14px;
-    display:flex; flex-direction:column; gap:10px;
+    flex:1; min-height:0; overflow:hidden !important; padding:10px 12px 12px;
+    display:flex; flex-direction:column; gap:8px;
   }
   .body > * { flex-shrink:0; }
-  .body #edit-wrap {
-    flex:1 1 auto; min-height:0; display:flex; flex-direction:column; gap:6px;
-    overflow:hidden;
+  /* Texto do orçamento fica escondido nas abas simples — libera altura e some a rolagem. */
+  .body #edit-wrap { display:none !important; }
+  .body.is-multi #edit-wrap {
+    display:flex !important; flex:1 1 auto; min-height:0; flex-direction:column; gap:6px; overflow:hidden;
   }
-  .body #edit-wrap[style*="display: none"],
-  .body #edit-wrap[style*="display:none"] { display:none !important; }
   .body #multi-list {
     flex:1 1 auto; min-height:0; overflow:auto; display:grid; gap:8px;
     padding-right:2px;
+    scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent;
   }
   .body #multi-list::-webkit-scrollbar { width:8px; }
   .body #multi-list::-webkit-scrollbar-track { background:transparent; }
@@ -100,8 +100,10 @@
     background:linear-gradient(180deg, rgba(96,165,250,.55), rgba(37,99,235,.35));
     border-radius:999px; border:2px solid transparent; background-clip:padding-box;
   }
-  .body #multi-list { scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent; }
-  .body .go { margin-top:auto; }
+  .body .calc-foot {
+    margin-top:auto; flex-shrink:0; display:flex; flex-direction:column; gap:8px;
+    padding-top:4px;
+  }
   .soft-select { position:relative; width:100%; }
   select.soft-select-native {
     position:absolute !important; left:0; top:0; width:1px !important; height:1px !important;
@@ -109,7 +111,7 @@
     border:0 !important; clip:rect(0 0 0 0);
   }
   .soft-select-btn {
-    position:relative; width:100%; min-height:40px; padding:0 38px 0 12px; border:0; cursor:pointer;
+    position:relative; width:100%; min-height:38px; padding:0 36px 0 12px; border:0; cursor:pointer;
     display:flex; align-items:center; justify-content:space-between; gap:8px;
     font:inherit; font-size:12px; font-weight:700; color:#fafafa; text-align:left;
     border-radius:14px;
@@ -166,7 +168,7 @@
   input, select, textarea {
     width:100%; background:rgba(24,24,27,.88); color:#fff;
     border:1px solid rgba(63,63,70,.85); border-radius:14px;
-    padding:10px 12px; font-size:13px; outline:none;
+    padding:9px 11px; font-size:12px; outline:none;
     transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
   }
   input:focus, select:focus, textarea:focus {
@@ -200,7 +202,7 @@
   .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
   .qbar {
     display:flex; align-items:center; justify-content:space-between; gap:6px;
-    flex-wrap:wrap; margin:0 0 6px; padding:8px 10px;
+    flex-wrap:wrap; margin:0 0 5px; padding:7px 10px;
     background:rgba(24,24,27,.72); border:1px solid rgba(63,63,70,.7);
     border-radius:14px;
   }
@@ -216,7 +218,7 @@
       radial-gradient(280px 120px at 12% 0%, rgba(59,130,246,.14), transparent 60%),
       rgba(24,24,27,.72);
     border:1px solid rgba(63,63,70,.75);
-    border-radius:16px; padding:12px; display:grid; gap:8px;
+    border-radius:16px; padding:10px 12px; display:grid; gap:6px;
     box-shadow:0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
   }
   .card .line { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#a1a1aa; }
@@ -234,8 +236,8 @@
   .go {
     position:relative; overflow:hidden; border:0; border-radius:999px;
     background:linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
-    color:#fff; font-weight:800; padding:12px 14px; cursor:pointer; width:100%;
-    font-size:13px; display:flex; align-items:center; justify-content:center; gap:8px;
+    color:#fff; font-weight:800; padding:11px 12px; cursor:pointer; width:100%;
+    font-size:12px; display:flex; align-items:center; justify-content:center; gap:8px;
     box-shadow:0 10px 24px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.28);
     transition:transform .15s ease, filter .2s ease, box-shadow .2s ease;
   }
@@ -837,7 +839,8 @@ function markPixChoice(select){
 }
 function paint(){
   const box=document.getElementById('box');
-  if(!state.dados||!state.dados.ok){ box.innerHTML='<div class="hint">'+(state.dados&&state.dados.message||'Entre na empresa.')+'</div>'; return; }
+  if(!state.dados||!state.dados.ok){ box.classList.remove('is-multi'); box.innerHTML='<div class="hint">'+(state.dados&&state.dados.message||'Entre na empresa.')+'</div>'; return; }
+  box.classList.toggle('is-multi', state.tab==='multiplo');
   const mg=montanteGroups();
   if(mg.length&&!mg.some(g=>normalizeMontanteGrupo(g)===normalizeMontanteGrupo(state.mgrupo))) state.mgrupo=mg[0];
   const cg=contasGroups();
@@ -860,9 +863,9 @@ function paint(){
       +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'%'):'')+'"></div>'
       +'<div><label class="cap">Qtd. Contas</label><input id="qtdm" type="number" min="0" value="'+(snap.qtdm||'0')+'"></div></div>'
       + pixBlock('montante')
-      +'<div class="card" id="result"></div>'
-      +'<div id="edit-wrap" style="display:none"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
-      +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button>';
+      +'<div class="calc-foot"><div class="card" id="result"></div>'
+      +'<div id="edit-wrap" hidden><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button></div>';
     document.getElementById('groups').onclick=(ev)=>{ const b=ev.target.closest('button[data-g]'); if(!b)return; state.mgrupo=normalizeMontanteGrupo(b.dataset.g); state.descontoManual.montante=false; state.edited.montante=false; paint(); };
     document.getElementById('montante').oninput=()=>{
       document.getElementById('qtdm').value=qtdRule(document.getElementById('montante').value);
@@ -882,9 +885,9 @@ function paint(){
       +'<div class="row2"><div><label class="cap">Qtd. de Contas</label><input id="qtd" type="number" min="1" value="'+(snap.qtd||'1')+'"></div>'
       +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'% pelo grupo da faixa'):'')+'"></div></div>'
       + pixBlock('contas')
-      +'<div class="card" id="result"></div>'
-      +'<div id="edit-wrap" style="display:none"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
-      +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button>';
+      +'<div class="calc-foot"><div class="card" id="result"></div>'
+      +'<div id="edit-wrap" hidden><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button></div>';
     document.getElementById('groups').onclick=(ev)=>{
       const b=ev.target.closest('button[data-g]'); if(!b)return;
       state.grupo=b.dataset.g;
@@ -911,9 +914,9 @@ function paint(){
       +'<div class="row2"><div><label class="cap">Qtd. de Contas</label><input id="qtd" type="number" min="1" value="'+(snap.qtd||'1')+'"></div>'
       +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'% pelo grupo da faixa'):'')+'"></div></div>'
       + pixBlock('media')
-      +'<div class="card" id="result"></div>'
-      +'<div id="edit-wrap" style="display:none"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
-      +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button>';
+      +'<div class="calc-foot"><div class="card" id="result"></div>'
+      +'<div id="edit-wrap" hidden><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button></div>';
     document.getElementById('groups').onclick=(ev)=>{
       const b=ev.target.closest('button[data-g]'); if(!b)return;
       state.grupoMedia=b.dataset.g;
@@ -936,9 +939,9 @@ function paint(){
       + pixBlock('contas')
       +'<div id="multi-list"></div>'
       +'<div class="add-row"><button type="button" class="ghost" id="add-contas">+ Contas</button><button type="button" class="ghost" id="add-montante">+ Montante</button></div>'
-      +'<div class="card"><div class="total"><span>TOTAL GERAL:</span><strong id="multi-total">R$ 0,00</strong></div></div>'
+      +'<div class="calc-foot"><div class="card"><div class="total"><span>TOTAL GERAL:</span><strong id="multi-total">R$ 0,00</strong></div></div>'
       +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
-      +'<button type="button" class="go" id="copy">Copiar Texto do Orçamento</button>';
+      +'<button type="button" class="go" id="copy">Copiar Texto do Orçamento</button></div>';
     document.getElementById('clear-multi').onclick=()=>{ state.multi=[]; state.edited.multiplo=false; paint(); };
     document.getElementById('add-contas').onclick=()=>{ state.multi.push({kind:'CONTAS', faixaId:(ranges()[0]&&ranges()[0].id)||'', qtd:1, desc:camp('contas', state.grupo, null, 1)||0}); state.edited.multiplo=false; paint(); };
     document.getElementById('add-montante').onclick=()=>{ state.multi.push({kind:'MONTANTE', montante:0, taxaId:(rates()[0]&&rates()[0].id)||'', qtd:0, desc:camp('montante', state.mgrupo, 0, null)||0}); state.edited.multiplo=false; paint(); };
@@ -1134,12 +1137,10 @@ function refresh(){
       +'<div class="line"><span>Valor Desconto ('+s.desc+'%):</span><span class="red">- '+money(s.disc)+'</span></div>'
       +'<div class="total"><span>VALOR ORÇAMENTO:</span><strong>'+money(s.final)+'</strong></div>';
     if(copy) copy.disabled=!(s.sub>0);
-    if(wrap) wrap.style.display=s.sub>0?'flex':'none';
+    if(wrap){ wrap.hidden=true; wrap.style.display='none'; }
     const key=state.tab==='media'?'media':'contas';
-    if(text && !state.edited[key]){
-      state.text[key]=state.tab==='media'?templateMedia(s):templateContas(s);
-      text.value=state.text[key];
-    } else if(text) text.value=state.text[key];
+    if(!state.edited[key]) state.text[key]=state.tab==='media'?templateMedia(s):templateContas(s);
+    if(text) text.value=state.text[key]||'';
   } else if(state.tab==='montante'){
     const s=calcMontante();
     const aposta=document.getElementById('aposta');
@@ -1148,9 +1149,9 @@ function refresh(){
       +'<div class="line"><span>Desconto Aplicado ('+s.desc+'%):</span><span class="red">- '+money(s.disc)+'</span></div>'
       +'<div class="total"><span>VALOR ORÇAMENTO:</span><strong>'+money(s.final)+'</strong></div>';
     if(copy) copy.disabled=!(s.montante>0);
-    if(wrap) wrap.style.display=s.montante>0?'flex':'none';
-    if(text && !state.edited.montante){ state.text.montante=templateMontante(s); text.value=state.text.montante; }
-    else if(text) text.value=state.text.montante;
+    if(wrap){ wrap.hidden=true; wrap.style.display='none'; }
+    if(!state.edited.montante) state.text.montante=templateMontante(s);
+    if(text) text.value=state.text.montante||'';
   } else {
     let total=0;
     const lines=[];
