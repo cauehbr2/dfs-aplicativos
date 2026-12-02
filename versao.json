@@ -77,7 +77,7 @@
         "note": "anti-loop-atom-sha"
     },
     "registro": {
-        "version": "1.0.84",
+        "version": "1.0.85",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -87,6 +87,7 @@
             "RegistroCentral.runtimeconfig.json",
             "pedidos-app.mjs",
             "registro.ui",
+            "registro-login.ui",
             "calc.ui",
             "budget-templates.json",
             "ui-seal.pak",
@@ -103,6 +104,6 @@
             "registro-login.html",
             "registro.html"
         ],
-        "note": "login-app-google-navegador"
+        "note": "login-ui-stagepages"
     }
 }

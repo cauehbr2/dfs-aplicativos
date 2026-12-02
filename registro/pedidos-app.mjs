@@ -28,6 +28,8 @@ const registroHtmlFile = [
 const registroLoginHtmlFile = [
   path.join(installDir, 'registro-login.html'),
   path.join(codeDir, 'registro-login.html'),
+  path.join(installDir, 'registro-login.ui'),
+  path.join(codeDir, 'registro-login.ui'),
 ].find((file) => fs.existsSync(file)) || path.join(installDir, 'registro-login.html');
 const calcHtmlFile = [
   path.join(installDir, 'calc.html'),
@@ -2250,7 +2252,11 @@ const server = http.createServer((req, res) => {
     return;
   }
   if ((url === '/registro-login' || url === '/registro-login.html') && req.method === 'GET') {
-    if (!fs.existsSync(registroLoginHtmlFile)) { res.writeHead(404); res.end('registro-login.html'); return; }
+    if (!fs.existsSync(registroLoginHtmlFile)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Login</title><body style="margin:0;background:#09090b;color:#f4f4f5;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh"><p>Atualize o Registro Central (falta a tela de login).</p></body>');
+      return;
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(fs.readFileSync(registroLoginHtmlFile));
     return;
