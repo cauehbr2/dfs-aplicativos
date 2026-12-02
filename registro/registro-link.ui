@@ -67,7 +67,7 @@
       </div>
     </div>
     <p class="exemplo">Exemplo: <code>https://elitecpasystem.digital/#/login/empresa</code></p>
-    <p class="lead">Informe o link do painel. Depois disso abre o login nesta mesma janela.</p>
+    <p class="lead">Informe o link da empresa. Depois disso abre o login nesta janela.</p>
     <form id="form">
       <label for="link">Link ou nome da empresa</label>
       <input id="link" type="text" autocomplete="off" placeholder="https://elitecpasystem.digital/#/login/empresa" autofocus>
@@ -78,7 +78,6 @@
       <button class="btn btn-primary" id="btn" type="submit">Continuar</button>
     </form>
     <p class="err" id="err"></p>
-    <p class="hint">Quem entra pelo link da empresa não troca de empresa no app.</p>
   </main>
   <script>
 (function () {
