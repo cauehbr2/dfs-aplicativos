@@ -220,7 +220,6 @@
   .form-scroll-wrap {
     position:relative; min-height:240px; overflow:hidden; display:flex; flex-direction:column;
   }
-  .form-scroll { min-height:200px; }
   .form-scroll-wrap::before,
   .form-scroll-wrap::after {
     content:""; position:absolute; left:0; right:10px; height:26px; z-index:6;
@@ -237,7 +236,7 @@
   .form-scroll-wrap.fade-top::before { opacity:1; }
   .form-scroll-wrap.fade-bot::after { opacity:1; }
   .form-scroll {
-    flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px;
+    flex:1; min-height:200px; overflow:auto; display:flex; flex-direction:column; gap:12px;
     padding:8px 14px 14px 0; margin-right:4px;
   }
   .assign-dock {
