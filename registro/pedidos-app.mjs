@@ -555,6 +555,18 @@ function canRegisterOrder(session) {
   if (session.role === 'ADM_MASTER') return true;
   return hasPerm(session, 'dashboard') && hasPerm(session, 'dashboard_order_registration');
 }
+/** Registro Central (não a Fila): sessão própria. */
+function isRegistroApp() {
+  return sessionName === 'painel-sessao-registro.json'
+    || String(process.env.DFS_APP || '').trim().toLowerCase() === 'registro';
+}
+function assertRegistroAccess(session) {
+  if (!isRegistroApp()) return session;
+  if (canRegisterOrder(session)) return session;
+  try { fs.unlinkSync(sessionFile); } catch (e) {}
+  try { fs.unlinkSync(path.join(dataDir, 'oauth-ready.json')); } catch (e) {}
+  throw new Error('Sem permissão para o Registro Central. Peça Dashboard + Registro de Pedido ao administrador.');
+}
 function canViewOrders(session) {
   return hasPerm(session, 'order_queue_view');
 }
@@ -2299,7 +2311,7 @@ const server = http.createServer((req, res) => {
           sendJson(res, 401, { ok: false, message: 'A sessão do painel não veio.' });
           return;
         }
-        const session = await adoptPanelToken(token);
+        const session = assertRegistroAccess(await adoptPanelToken(token));
         sendJson(res, 200, {
           ok: true,
           name: session.name || '',
@@ -2323,6 +2335,10 @@ const server = http.createServer((req, res) => {
     const session = readSession();
     if (!session || !session.token) {
       sendJson(res, 200, { ok: false, message: 'Entre na empresa para registrar pedidos.' });
+      return;
+    }
+    try { assertRegistroAccess(session); } catch (err) {
+      sendJson(res, 200, { ok: false, needLogin: true, message: err.message || 'Sem permissão para o Registro Central.' });
       return;
     }
     loadRegistroDados(session)
@@ -2591,7 +2607,7 @@ const server = http.createServer((req, res) => {
       const token = String(body.token || '').trim();
       if (!token) { sendJson(res, 400, { ok: false, message: 'A sessão do painel não veio.' }); return; }
       try {
-        const session = await adoptPanelToken(token);
+        const session = assertRegistroAccess(await adoptPanelToken(token));
         sendJson(res, 200, {
           ok: true,
           name: session.name || '',
@@ -2614,7 +2630,7 @@ const server = http.createServer((req, res) => {
       res.end('<!doctype html><meta charset="utf-8"><title>Login</title><body style="font-family:sans-serif;background:#09090b;color:#fafafa;display:grid;place-items:center;min-height:100vh"><p>Token ausente. Volte ao app e tente de novo.</p></body>');
       return;
     }
-    adoptPanelToken(token).then((session) => {
+    adoptPanelToken(token).then((session) => assertRegistroAccess(session)).then((session) => {
       try {
         fs.writeFileSync(oauthReadyFile, JSON.stringify({
           ok: true,

@@ -2077,6 +2077,10 @@ async function switchCompany(companyId) {
 async function load(full) {
   const res = await fetch('/registro/dados', { cache: 'no-store' });
   const data = await res.json();
+  if (data && data.needLogin) {
+    location.replace('/registro-login.html?ts=' + Date.now());
+    return;
+  }
   const prevSig = rangesSig(state.dados && state.dados.ranges);
   const nextSig = rangesSig(data && data.ranges);
   const rangesChanged = prevSig !== nextSig;
