@@ -34,11 +34,6 @@
     border:1px solid rgba(52,211,153,.18);
     border-radius:26px; overflow:hidden; display:flex; flex-direction:column; min-height:0; flex:1;
     box-shadow:0 28px 60px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.03) inset;
-    animation:panelIn .35s ease both;
-  }
-  @keyframes panelIn {
-    from { opacity:0; transform:translateY(8px); }
-    to { opacity:1; transform:none; }
   }
   .head {
     display:flex; justify-content:flex-end; gap:12px; padding:10px 18px;
@@ -68,7 +63,7 @@
   label.cap { display:block; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#a1a1aa; margin-bottom:6px; }
   label.cap .req { color:var(--green); }
   label.cap .hint { text-transform:none; letter-spacing:0; font-weight:600; color:#71717a; font-size:9px; margin-left:6px; }
-  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:5px; background:rgba(24,24,27,.75); border:1px solid rgba(63,63,70,.55); border-radius:999px; }
+  .seg { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; padding:5px; background:rgba(24,24,27,.75); border:1px solid rgba(63,63,70,.55); border-radius:18px; }
   .seg.two { grid-template-columns:1fr 1fr; max-width:280px; height:44px; align-items:center; }
   .seg button { border:0; border-radius:999px; padding:10px 8px; background:transparent; color:#a1a1aa; font-size:11px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:transform .15s ease, background .2s ease, color .2s ease, box-shadow .2s ease; }
   .seg button:hover:not(.on) { color:#e4e4e7; background:rgba(255,255,255,.04); }
@@ -163,11 +158,6 @@
       radial-gradient(380px 160px at 50% 0%, rgba(16,185,129,.16), transparent 62%),
       rgba(24,24,27,.94);
     box-shadow:0 24px 70px rgba(0,0,0,.45), 0 0 0 1px rgba(52,211,153,.08) inset;
-    animation:permIn .45s ease both;
-  }
-  @keyframes permIn {
-    from { opacity:0; transform:translateY(10px) scale(.98); }
-    to { opacity:1; transform:none; }
   }
   .perm-icon {
     width:64px; height:64px; margin:0 auto 16px; border-radius:18px;
@@ -1549,6 +1539,15 @@ function paint() {
   state.painting = true;
   try {
     paintInner();
+  } catch (err) {
+    try {
+      var app = document.getElementById('app');
+      if (app) {
+        app.innerHTML = '<div class="empty"><h3>Não montou a tela</h3><p>'
+          + String((err && err.message) || err || 'Erro').replace(/</g, '&lt;')
+          + '</p></div>';
+      }
+    } catch (e2) {}
   } finally {
     state.painting = false;
   }
@@ -1647,7 +1646,7 @@ function paintInner() {
   app.innerHTML =
     '<div class="head">'
     + '<div class="pending-box" style="text-align:left;min-width:0;max-width:none;flex:1"><span>Pendentes</span>' + paintPendingHeader() + '</div>'
-    + '<div class="who" style="margin:0;align-self:center">Conectado: ' + (dados.me.name || '—') + '</div></div>'
+    + '<div class="who" style="margin:0;align-self:center">Conectado: ' + ((dados.me && dados.me.name) || '—') + '</div></div>'
     + '<form id="form">'
     + '<div class="form-scroll" id="form-scroll">'
     + '<div class="paste-hint">Ctrl+V cola orçamento da calculadora nos campos · Ctrl+V com print cola imagem nas anotações (até 4)</div>'
@@ -1715,21 +1714,23 @@ function paintInner() {
 
   // type colors
   const types = document.getElementById('types');
-  if (state.type === 'media') types.classList.add('violet');
-  if (state.type === 'montante') types.classList.add('blue');
-  if (state.type === 'multi') types.classList.add('amber');
-
-  document.getElementById('types').onclick = (ev) => {
-    const btn = ev.target.closest('button[data-type]');
-    if (!btn) return;
-    state.type = btn.dataset.type;
-    state.customRange = false;
-    if (state.type === 'contas' || state.type === 'media' || state.type === 'montante') {
-      state.blocks = defaultBlocksForType(state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
-    }
-    paint();
-  };
-  document.getElementById('days').onclick = (ev) => {
+  if (types) {
+    if (state.type === 'media') types.classList.add('violet');
+    if (state.type === 'montante') types.classList.add('blue');
+    if (state.type === 'multi') types.classList.add('amber');
+    types.onclick = (ev) => {
+      const btn = ev.target.closest('button[data-type]');
+      if (!btn) return;
+      state.type = btn.dataset.type;
+      state.customRange = false;
+      if (state.type === 'contas' || state.type === 'media' || state.type === 'montante') {
+        state.blocks = defaultBlocksForType(state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
+      }
+      paint();
+    };
+  }
+  const days = document.getElementById('days');
+  if (days) days.onclick = (ev) => {
     const btn = ev.target.closest('button[data-day]');
     if (!btn) return;
     state.day = btn.dataset.day;
