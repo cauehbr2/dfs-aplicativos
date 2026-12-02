@@ -16,30 +16,69 @@
   .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .brand p { margin:2px 0 0; font-size:11px; color:var(--muted); }
   .brand .company-name { display:none; }
-  #company-pick-bar { margin-top:8px; max-width:280px; }
-  #company-pick-top {
-    width:100%; height:40px; padding:0 36px 0 14px; font-size:13px; font-weight:700;
-    color:#fafafa; cursor:pointer; appearance:none; -webkit-appearance:none;
+  #company-pick-bar { position:relative; margin-top:8px; max-width:280px; z-index:40; }
+  .co-btn {
+    position:relative; width:100%; height:40px; padding:0 40px 0 14px; border:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    font:inherit; font-size:13px; font-weight:700; color:#fafafa; text-align:left;
     border-radius:999px;
     border:1px solid rgba(52,211,153,.45);
-    background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2334d399' stroke-width='2.4'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 12px center / 14px no-repeat,
-      linear-gradient(180deg, rgba(39,39,42,.95), rgba(24,24,27,.98));
+    background:linear-gradient(180deg, rgba(39,39,42,.95), rgba(24,24,27,.98));
     box-shadow:0 6px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06);
     transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
   }
-  #company-pick-top:hover {
-    border-color:rgba(52,211,153,.75);
-    transform:translateY(-1px);
+  .co-btn:hover {
+    border-color:rgba(52,211,153,.75); transform:translateY(-1px);
     box-shadow:0 8px 18px rgba(16,185,129,.18);
   }
-  #company-pick-top:focus {
+  .co-btn.open, .co-btn:focus {
     outline:none; border-color:#34d399;
     box-shadow:0 0 0 3px rgba(16,185,129,.18), 0 8px 18px rgba(0,0,0,.28);
   }
-  #company-pick-top option {
-    background:#18181b; color:#fafafa; font-weight:600;
+  .co-btn .co-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .co-btn .co-caret {
+    position:absolute; right:14px; width:14px; height:14px; color:#34d399;
+    transition:transform .18s ease;
   }
+  .co-btn.open .co-caret { transform:rotate(180deg); }
+  .co-menu {
+    display:none; position:absolute; left:0; right:0; top:calc(100% + 8px);
+    max-height:220px; overflow:auto; padding:6px;
+    border-radius:18px; border:1px solid rgba(63,63,70,.9);
+    background:rgba(24,24,27,.98);
+    box-shadow:0 18px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(52,211,153,.08) inset;
+    animation:coMenuIn .18s ease both;
+  }
+  .co-menu.open { display:grid; gap:4px; }
+  @keyframes coMenuIn {
+    from { opacity:.4; transform:translateY(-4px) scale(.98); }
+    to { opacity:1; transform:none; }
+  }
+  .co-item {
+    border:0; border-radius:12px; background:transparent; color:#e4e4e7;
+    text-align:left; padding:10px 12px; font:inherit; font-size:13px; font-weight:700;
+    cursor:pointer; transition:background .15s ease, color .15s ease;
+  }
+  .co-item:hover { background:rgba(16,185,129,.14); color:#fff; }
+  .co-item.on { background:rgba(16,185,129,.22); color:#6ee7b7; }
+  .co-item.muted { color:#71717a; font-weight:600; }
+  .form-scroll, .co-menu, body {
+    scrollbar-width:thin;
+    scrollbar-color:rgba(52,211,153,.45) transparent;
+  }
+  .form-scroll::-webkit-scrollbar, .co-menu::-webkit-scrollbar { width:8px; height:8px; }
+  .form-scroll::-webkit-scrollbar-track, .co-menu::-webkit-scrollbar-track {
+    background:transparent; border-radius:999px;
+  }
+  .form-scroll::-webkit-scrollbar-thumb, .co-menu::-webkit-scrollbar-thumb {
+    background:linear-gradient(180deg, rgba(52,211,153,.55), rgba(16,185,129,.35));
+    border-radius:999px; border:2px solid transparent; background-clip:padding-box;
+  }
+  .form-scroll::-webkit-scrollbar-thumb:hover, .co-menu::-webkit-scrollbar-thumb:hover {
+    background:linear-gradient(180deg, rgba(52,211,153,.8), rgba(16,185,129,.55));
+    border:2px solid transparent; background-clip:padding-box;
+  }
+  .form-scroll::-webkit-scrollbar-button, .co-menu::-webkit-scrollbar-button { display:none; width:0; height:0; }
   .actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   button { font-family:inherit; }
   .ghost, .fab, .go, .soft, .pend { border:0; cursor:pointer; border-radius:999px; font-weight:800; transition:transform .15s ease, box-shadow .2s ease, filter .2s ease, background .2s ease, border-color .2s ease; }
@@ -49,7 +88,7 @@
   .fab:hover { transform:translateY(-1px); filter:brightness(1.06); }
   .fab.on { background:#27272a; color:#fafafa; box-shadow:none; filter:none; }
   .fab svg { width:18px; height:18px; }
-  main { flex:1; min-height:0; overflow:hidden; padding:10px 12px; display:flex; }
+  main { flex:1; min-height:0; overflow:hidden; padding:10px 18px 10px 12px; display:flex; }
   .panel {
     width:100%; max-width:896px; margin:0 auto;
     background:
@@ -61,7 +100,7 @@
     box-shadow:0 28px 60px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.03) inset;
   }
   .head {
-    display:flex; justify-content:flex-end; gap:12px; padding:10px 18px;
+    display:flex; justify-content:flex-end; gap:12px; padding:10px 22px 10px 18px;
     border-bottom:1px solid rgba(39,39,42,.55);
     background:linear-gradient(180deg, rgba(24,24,27,.55), rgba(24,24,27,.22));
     align-items:flex-start; flex-shrink:0;
@@ -75,8 +114,8 @@
   .pending-item.on { border-color:rgba(245,158,11,.55); background:rgba(245,158,11,.16); color:#fde68a; }
   .pending-item .x { margin-left:auto; color:#71717a; padding:2px 4px; border-radius:6px; }
   .pending-item .x:hover { color:#f87171; background:rgba(239,68,68,.1); }
-  form { padding:12px 16px 14px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
-  .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:2px; }
+  form { padding:12px 20px 14px 16px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
+  .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:14px; margin-right:4px; }
   .assign-block { border:1px solid rgba(63,63,70,.55); background:rgba(24,24,27,.35); border-radius:18px; padding:12px; display:grid; gap:10px; }
   .assign-block .queue-lab { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:700; color:#d4d4d8; cursor:pointer; flex-wrap:wrap; margin:0; }
   .assign-block .queue-lab input { width:14px; height:14px; accent-color:#10b981; flex-shrink:0; }
@@ -278,7 +317,11 @@
         <p id="brand-sub">Registro de pedidos · fila operacional</p>
         <span id="company" class="company-name" hidden>Empresa</span>
         <div id="company-pick-bar" style="display:none">
-          <select id="company-pick-top" aria-label="Trocar empresa"></select>
+          <button type="button" class="co-btn" id="company-pick-btn" aria-haspopup="listbox" aria-expanded="false">
+            <span class="co-label" id="company-pick-label">Selecione uma empresa</span>
+            <svg class="co-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="co-menu" id="company-pick-menu" role="listbox" hidden></div>
         </div>
       </div>
     </div>
@@ -1611,14 +1654,7 @@ function paintInner() {
   const showCompanySelect = !!dados.showCompanySelect || String((dados.me && dados.me.role) || '') === 'ADM_MASTER' || companies.length > 1;
   const currentCompanyId = String((dados.me && dados.me.companyId) || '') || '';
   setCompanyBrand(dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa'));
-  const topPick = document.getElementById('company-pick-bar');
-  const topSelect = document.getElementById('company-pick-top');
-  if (topPick && topSelect) {
-    topPick.style.display = showCompanySelect ? 'block' : 'none';
-    topSelect.innerHTML = '<option value="">Selecione uma empresa</option>'
-      + companies.map((c) => '<option value="' + c.id + '"' + (c.id === currentCompanyId ? ' selected' : '') + '>' + (c.name || c.id) + '</option>').join('');
-    topSelect.onchange = () => switchCompany(topSelect.value);
-  }
+  paintCompanyPicker(companies, currentCompanyId, dados.companyName || '', showCompanySelect);
   loadPending();
   if (dados.needsCompany || !currentCompanyId) {
     document.getElementById('app').innerHTML =
@@ -2305,6 +2341,72 @@ function setCompanyBrand(name) {
   const el = document.getElementById('company');
   if (el) el.textContent = label;
   postHost('title:Elite CPA System');
+}
+function closeCompanyPicker() {
+  const btn = document.getElementById('company-pick-btn');
+  const menu = document.getElementById('company-pick-menu');
+  if (btn) {
+    btn.classList.remove('open');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+  if (menu) {
+    menu.classList.remove('open');
+    menu.hidden = true;
+  }
+}
+function paintCompanyPicker(companies, currentCompanyId, companyName, show) {
+  const bar = document.getElementById('company-pick-bar');
+  const btn = document.getElementById('company-pick-btn');
+  const label = document.getElementById('company-pick-label');
+  const menu = document.getElementById('company-pick-menu');
+  if (!bar || !btn || !label || !menu) return;
+  bar.style.display = show ? 'block' : 'none';
+  if (!show) {
+    closeCompanyPicker();
+    return;
+  }
+  const list = Array.isArray(companies) ? companies : [];
+  const current = list.find((c) => String(c.id) === String(currentCompanyId));
+  const text = (current && (current.name || current.id)) || companyName || 'Selecione uma empresa';
+  label.textContent = text;
+  menu.innerHTML =
+    '<button type="button" class="co-item muted" data-co="" role="option">Selecione uma empresa</button>'
+    + list.map((c) => {
+      const id = String(c.id || '');
+      const name = String(c.name || c.id || '');
+      const on = id && id === String(currentCompanyId) ? ' on' : '';
+      return '<button type="button" class="co-item' + on + '" data-co="' + id.replace(/"/g, '&quot;') + '" role="option">'
+        + name.replace(/</g, '&lt;') + '</button>';
+    }).join('');
+  btn.onclick = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const open = !menu.classList.contains('open');
+    if (open) {
+      menu.hidden = false;
+      menu.classList.add('open');
+      btn.classList.add('open');
+      btn.setAttribute('aria-expanded', 'true');
+    } else {
+      closeCompanyPicker();
+    }
+  };
+  menu.onclick = (ev) => {
+    const item = ev.target.closest('[data-co]');
+    if (!item) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const id = String(item.getAttribute('data-co') || '').trim();
+    closeCompanyPicker();
+    if (!id || id === String(currentCompanyId)) return;
+    switchCompany(id);
+  };
+  if (!paintCompanyPicker._docBound) {
+    paintCompanyPicker._docBound = true;
+    document.addEventListener('click', (ev) => {
+      if (!bar.contains(ev.target)) closeCompanyPicker();
+    });
+  }
 }
 function setRegistroChrome(mode) {
   const denied = mode === 'denied';
