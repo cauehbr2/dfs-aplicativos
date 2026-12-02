@@ -268,18 +268,14 @@
     background:linear-gradient(180deg,#34d399,#059669);
     box-shadow:0 0 14px rgba(16,185,129,.45);
   }
-  .card::after {
-    content:""; position:absolute; inset:0; pointer-events:none;
-    background:linear-gradient(115deg, transparent 42%, rgba(255,255,255,.07) 50%, transparent 58%);
-    transform:translateX(-140%);
-    transition:transform .55s ease;
-  }
   .card:hover {
-    transform:translateY(-3px);
-    border-color:rgba(52,211,153,.42);
-    box-shadow:0 24px 52px rgba(0,0,0,.4), 0 0 32px rgba(16,185,129,.12), 0 0 0 1px rgba(255,255,255,.04) inset;
+    transform:translateY(-4px);
+    border-color:rgba(52,211,153,.48);
+    box-shadow:
+      0 26px 56px rgba(0,0,0,.42),
+      0 0 36px rgba(16,185,129,.16),
+      0 0 0 1px rgba(52,211,153,.18) inset;
   }
-  .card:hover::after { transform:translateX(140%); }
   .card.alta {
     background:
       radial-gradient(480px 180px at 8% 0%, rgba(245,158,11,.14), transparent 55%),
