@@ -118,7 +118,10 @@
     border:1px solid rgba(63,63,70,.7); min-width:1.6em; text-align:center;
   }
   .tab.on .badge { background:rgba(9,9,11,.22); color:#052e16; border-color:rgba(9,9,11,.12); }
-  .grid4 { display:grid; grid-template-columns:1.3fr 1fr 1fr 1fr; gap:12px; }
+  .grid4 {
+    display:grid; gap:10px; align-items:stretch;
+    grid-template-columns:minmax(150px,1.35fr) minmax(120px,1fr) minmax(120px,1fr) minmax(110px,.95fr) minmax(120px,1fr);
+  }
   .search { position:relative; }
   .search svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); width:16px; height:16px; color:#71717a; pointer-events:none; }
   .field, .select, .company {
@@ -603,8 +606,15 @@
   .alert-error { margin:8px 0 0; color:#f87171; font-size:12px; }
   .spin { width:32px; height:32px; border:2px solid #10b981; border-top-color:transparent; border-radius:50%; animation:spin .8s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
+  @media (max-width: 1100px) {
+    .grid4 { grid-template-columns:minmax(140px,1.2fr) repeat(4, minmax(110px,1fr)); }
+  }
   @media (max-width: 980px) {
-    .grid4, .cards { grid-template-columns:1fr; }
+    .cards { grid-template-columns:1fr; }
+    .grid4 {
+      grid-template-columns:repeat(5, minmax(140px,1fr));
+      overflow-x:auto; padding-bottom:2px;
+    }
   }
 /* dfs-kpi-v49-periodo-rapido */
 </style>
@@ -638,7 +648,7 @@
     <div class="grid4">
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg>
-        <input class="field" id="search" placeholder="Buscar código, cliente, operador..." />
+        <input class="field" id="search" placeholder="Buscar código, cliente..." />
       </div>
       <div class="company-slot" id="company-slot">
         <div class="pick company-pick" id="company-pick" hidden>
@@ -649,6 +659,12 @@
           <div class="menu" id="company-menu" role="listbox" hidden></div>
         </div>
         <div class="company" id="company-badge" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h6v18"/><path d="M12 21V9h6a2 2 0 0 1 2 2v10"/><path d="M8 7h.01M8 11h.01M8 15h.01M16 13h.01M16 17h.01"/></svg><strong id="company-badge-name">Empresa</strong></div>
+      </div>
+      <div class="pick" id="operator-pick">
+        <button type="button" class="select" id="operator" data-value="all"><span>Todos os Operadores</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="menu" id="operator-menu" hidden>
+          <button type="button" class="on" data-value="all">Todos os Operadores</button>
+        </div>
       </div>
       <div class="pick">
         <button type="button" class="select" id="type" data-value="all"><span>Todos os Tipos</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -806,8 +822,10 @@ function paintKpis() {
   const box = document.getElementById('kpi-strip');
   if (!box) return;
   const type = (document.getElementById('type') && document.getElementById('type').dataset.value) || 'all';
+  const operator = operatorFilterValue();
   const rows = (state.operations || []).filter((op) => {
     if (!inPeriodOp(op)) return false;
+    if (operator !== 'all' && String(op.operatorId || '') !== operator) return false;
     if (type === 'contas') return op.module === 'contas' || op.module === 'media';
     if (type === 'montante') return op.module === 'montante';
     return true;
@@ -827,7 +845,7 @@ function paintKpis() {
     : kpiCard('C. Feitas', String(Math.round(totals.doneAccounts)), 'amber', 'layers');
   const grossTone = totals.gross >= 0 ? 'blue' : 'red';
   const netTone = totals.net >= 0 ? 'emerald' : 'red';
-  const sig = [totals.invested, totals.returned, totals.blogger, totals.doneAccounts, totals.commission, totals.gross, totals.net, type].join('|');
+  const sig = [totals.invested, totals.returned, totals.blogger, totals.doneAccounts, totals.commission, totals.gross, totals.net, type, operator].join('|');
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   box.innerHTML = ''
@@ -841,14 +859,66 @@ function paintKpis() {
     + kpiCard('Lucro Bruto', money.format(totals.gross), grossTone, 'money')
     + kpiCard('Lucro Líquido', money.format(totals.net), netTone, 'money');
 }
+function operatorFilterValue() {
+  const el = document.getElementById('operator');
+  return (el && el.dataset.value) || 'all';
+}
+function matchOperator(order, operatorId) {
+  if (!operatorId || operatorId === 'all') return true;
+  return String(order.responsibleOperatorId || '') === operatorId
+    || String(order.assignedOperatorId || '') === operatorId;
+}
+function operatorsFromOrders() {
+  const map = new Map();
+  (state.orders || []).forEach((order) => {
+    const push = (id, name) => {
+      const key = String(id || '').trim();
+      if (!key) return;
+      const label = String(name || '').trim() || key;
+      if (!map.has(key) || (label && label !== key)) map.set(key, label);
+    };
+    push(order.responsibleOperatorId, order.responsibleOperatorName);
+    push(order.assignedOperatorId, order.assignedOperatorName);
+  });
+  return [...map.entries()]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+function syncOperatorFilter() {
+  const btn = document.getElementById('operator');
+  const menu = document.getElementById('operator-menu');
+  if (!btn || !menu) return;
+  const list = operatorsFromOrders();
+  const current = operatorFilterValue();
+  const still = current === 'all' || list.some((item) => item.id === current);
+  const next = still ? current : 'all';
+  if (!still) {
+    btn.dataset.value = 'all';
+    const span = btn.querySelector('span');
+    if (span) span.textContent = 'Todos os Operadores';
+  }
+  const sig = next + '|' + list.map((item) => item.id + ':' + item.name).join('|');
+  if (syncOperatorFilter._sig === sig) return;
+  syncOperatorFilter._sig = sig;
+  const labelOf = next === 'all'
+    ? 'Todos os Operadores'
+    : ((list.find((item) => item.id === next) || {}).name || 'Todos os Operadores');
+  const span = btn.querySelector('span');
+  if (span) span.textContent = labelOf;
+  btn.dataset.value = next;
+  menu.innerHTML = '<button type="button" class="' + (next === 'all' ? 'on' : '') + '" data-value="all">Todos os Operadores</button>'
+    + list.map((item) => '<button type="button" class="' + (item.id === next ? 'on' : '') + '" data-value="' + esc(item.id) + '">' + esc(item.name) + '</button>').join('');
+}
 function scoped() {
   const term = document.getElementById('search').value.trim().toLowerCase();
   const type = document.getElementById('type').dataset.value || 'all';
   const priority = document.getElementById('priority').dataset.value || 'all';
+  const operator = operatorFilterValue();
   return state.orders.filter((order) => {
     if (!visibleOrder(order)) return false;
     if (type !== 'all' && order.type !== type) return false;
     if (priority !== 'all' && order.priority !== priority) return false;
+    if (!matchOperator(order, operator)) return false;
     if (!inPeriod(order)) return false;
     if (!term) return true;
     const bag = [order.orderCode, order.clientName, order.assignedOperatorName, order.responsibleOperatorName, order.notes, order.companyName];
@@ -1101,9 +1171,11 @@ function bumpTabCounts(order, counts) {
 }
 function collectView() {
   refreshPeriodCache();
+  syncOperatorFilter();
   const term = document.getElementById('search').value.trim().toLowerCase();
   const type = document.getElementById('type').dataset.value || 'all';
   const priority = document.getElementById('priority').dataset.value || 'all';
+  const operator = operatorFilterValue();
   const counts = {};
   tabs.forEach(([id]) => { counts[id] = 0; });
   const rows = [];
@@ -1114,6 +1186,7 @@ function collectView() {
     if (!visibleOrder(order)) continue;
     if (type !== 'all' && order.type !== type) continue;
     if (priority !== 'all' && order.priority !== priority) continue;
+    if (!matchOperator(order, operator)) continue;
     if (!inPeriodKey(orderDayKey(order))) continue;
     if (term) {
       const bag = [order.orderCode, order.clientName, order.assignedOperatorName, order.responsibleOperatorName, order.notes, order.companyName];
@@ -1129,8 +1202,9 @@ function collectView() {
 function shownLightSig(shown) {
   const type = (document.getElementById('type') && document.getElementById('type').dataset.value) || 'all';
   const priority = (document.getElementById('priority') && document.getElementById('priority').dataset.value) || 'all';
+  const operator = operatorFilterValue();
   const term = (document.getElementById('search') && document.getElementById('search').value) || '';
-  let sig = state.tab + '|' + state.period + '|' + type + '|' + priority + '|' + term + '|' + shown.length + '|';
+  let sig = state.tab + '|' + state.period + '|' + type + '|' + priority + '|' + operator + '|' + term + '|' + shown.length + '|';
   for (let i = 0; i < shown.length; i++) {
     const o = shown[i];
     const mods = o.addedModules ? ((o.addedModules.contas ? '1' : '0') + (o.addedModules.montante ? '1' : '0')) : '';
