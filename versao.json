@@ -79,7 +79,7 @@
                     "note":  "card-atualizacao-espacamento"
                 },
     "registro":  {
-                     "version":  "1.1.23",
+                     "version":  "1.1.24",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -107,6 +107,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "fade-rolagem-pedidos"
+                     "note":  "borda-redimensionar-mais-facil"
                  }
 }
