@@ -2025,15 +2025,17 @@ function paintInner() {
     paint();
   };
   document.getElementById('pending').onclick = () => {
+    // Igual ao site: salva (ou atualiza o ativo), limpa o formulário e libera
+    // o pendingId — assim o próximo Pendente vira outro item na lista.
     syncBlocksFromDom();
     const draft = Object.assign({ id: state.pendingId || ('pend-' + Date.now()), savedAt: Date.now() }, readFormDraft(), {
       blocks: (state.blocks || []).map((b) => Object.assign({}, b)),
     });
     const without = state.pendingDrafts.filter((d) => d.id !== draft.id);
     savePendingList([draft, ...without]);
-    state.pendingId = draft.id;
     const idx = state.pendingDrafts.findIndex((d) => d.id === draft.id) + 1;
     toast('Pedido ' + idx + ' pendente salvo. Clique nele no canto para continuar.');
+    resetFormAfterRegister();
     paint();
   };
   document.getElementById('form').onsubmit = submitForm;
