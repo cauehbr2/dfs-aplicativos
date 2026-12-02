@@ -39,7 +39,6 @@
     padding:16px 20px; border-bottom:1px solid rgba(39,39,42,.75);
     background:linear-gradient(180deg, rgba(24,24,27,.72), rgba(12,12,14,.92));
     display:flex; align-items:center; justify-content:space-between; gap:16px;
-    backdrop-filter:blur(10px);
   }
   .brand { display:flex; align-items:center; gap:12px; min-width:0; }
   .mark {
@@ -77,13 +76,16 @@
     border:1px solid transparent; background:transparent; color:#a1a1aa; border-radius:10px;
   }
   .pill {
-    padding:8px 14px; font-size:12px; font-weight:700; flex:none;
+    padding:8px 14px; font-size:12px; font-weight:700; flex:none; border-radius:999px;
+    border:1px solid transparent;
     transition:background .15s ease, color .15s ease, box-shadow .15s ease, border-color .15s ease;
   }
-  .pill:hover { color:#f4f4f5; background:rgba(39,39,42,.7); }
+  .pill:hover { color:#e4e4e7; background:rgba(16,185,129,.10); border-color:rgba(52,211,153,.28); }
   .pill.on {
-    background:linear-gradient(180deg,#fafafa,#e4e4e7); color:#09090b; font-weight:900;
-    box-shadow:0 4px 14px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.55);
+    background:linear-gradient(180deg, rgba(52,211,153,.28), rgba(16,185,129,.16));
+    color:#6ee7b7; font-weight:900;
+    border-color:rgba(52,211,153,.45);
+    box-shadow:0 0 0 1px rgba(52,211,153,.08) inset, 0 6px 16px rgba(16,185,129,.12);
   }
   .tab {
     padding:8px 12px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.03em;
@@ -407,7 +409,7 @@
   @media (max-width: 980px) {
     .grid4, .cards { grid-template-columns:1fr; }
   }
-/* dfs-kpi-v45-sem-versao-rodape */
+/* dfs-kpi-v47-periodo-verde */
 </style>
 </head>
 <body>
@@ -852,6 +854,33 @@ function saqueList(id) {
   if (box) return [...box.querySelectorAll('[data-saque]')].map((input) => input.value);
   return Array.isArray(saqueDraft[id]) ? saqueDraft[id].slice() : [];
 }
+function countTabs(rows) {
+  const counts = {};
+  tabs.forEach(([id]) => { counts[id] = 0; });
+  for (let i = 0; i < rows.length; i++) {
+    const order = rows[i];
+    counts.todos += 1;
+    for (let t = 1; t < tabs.length; t++) {
+      const id = tabs[t][0];
+      if (tabOf(order, id)) counts[id] += 1;
+    }
+  }
+  return counts;
+}
+function shownLightSig(shown) {
+  const type = (document.getElementById('type') && document.getElementById('type').dataset.value) || 'all';
+  const priority = (document.getElementById('priority') && document.getElementById('priority').dataset.value) || 'all';
+  const term = (document.getElementById('search') && document.getElementById('search').value) || '';
+  let sig = state.tab + '|' + state.period + '|' + type + '|' + priority + '|' + term + '|' + shown.length + '|';
+  for (let i = 0; i < shown.length; i++) {
+    const o = shown[i];
+    const mods = o.addedModules ? ((o.addedModules.contas ? '1' : '0') + (o.addedModules.montante ? '1' : '0')) : '';
+    const draft = saqueDraft[o.id] ? saqueDraft[o.id].join(',') : '';
+    const saques = Array.isArray(o.saques) ? o.saques.join(',') : '';
+    sig += o.id + ':' + o.status + ':' + (o.assignmentAccepted ? 1 : 0) + ':' + (o.responsibleOperatorId || '') + ':' + (o.assignedOperatorId || '') + ':' + (o.totalValue || 0) + ':' + (o.withdrawal || 0) + ':' + mods + ':' + draft + ':' + saques + ';';
+  }
+  return sig;
+}
 function paint() {
   const active = document.activeElement;
   if (!focusSaque && active && active.hasAttribute && active.hasAttribute('data-saque')) {
@@ -861,8 +890,7 @@ function paint() {
   if (!skipSaqueSnapshot) snapshotSaques();
   skipSaqueSnapshot = false;
   const rows = scoped();
-  const counts = {};
-  tabs.forEach(([id]) => { counts[id] = rows.filter((order) => tabOf(order, id)).length; });
+  const counts = countTabs(rows);
   const countText = counts.todos + (counts.todos === 1 ? ' PEDIDO' : ' PEDIDOS');
   const countEl = document.getElementById('count');
   if (countEl.textContent !== countText) countEl.textContent = countText;
@@ -874,21 +902,16 @@ function paint() {
   } else {
     cycle.hidden = true;
   }
-  const periodsHtml = '<span class="label">Período:</span>' + periods.map(([id, label]) => '<button type="button" class="pill' + (state.period === id ? ' on' : '') + '" data-period="' + id + '">' + label + '</button>').join('');
-  const periodsEl = document.getElementById('periods');
-  if (paint._periodsSig !== periodsHtml) {
-    paint._periodsSig = periodsHtml;
-    periodsEl.innerHTML = periodsHtml;
-  }
-  const tabsHtml = tabs.map(([id, label]) => '<button type="button" class="tab' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '"><span>' + label + '</span><span class="badge">' + (counts[id] || 0) + '</span></button>').join('');
-  const tabsEl = document.getElementById('tabs');
-  if (paint._tabsSig !== tabsHtml) {
-    paint._tabsSig = tabsHtml;
-    tabsEl.innerHTML = tabsHtml;
-  }
+  syncPeriods();
+  syncTabs(counts);
   paintKpis();
   const shown = rows.filter((order) => tabOf(order, state.tab));
   const list = document.getElementById('list');
+  const light = shownLightSig(shown);
+  if (paint._listSig === light) {
+    restoreSaqueFocus();
+    return;
+  }
   let listHtml;
   if (!shown.length) {
     const text = state.period === 'hoje'
@@ -898,12 +921,8 @@ function paint() {
   } else {
     listHtml = '<div class="cards">' + shown.map(card).join('') + '</div>';
   }
-  if (paint._listSig === listHtml) {
-    restoreSaqueFocus();
-    return;
-  }
   const scrollTop = list.scrollTop;
-  paint._listSig = listHtml;
+  paint._listSig = light;
   list.innerHTML = listHtml;
   list.scrollTop = scrollTop;
   if (shown.length) {
@@ -911,6 +930,42 @@ function paint() {
     loadImages();
   }
   restoreSaqueFocus();
+}
+function syncPeriods() {
+  const el = document.getElementById('periods');
+  if (!paint._periodsBuilt) {
+    el.innerHTML = '<span class="label">Período:</span>' + periods.map(([id, label]) => '<button type="button" class="pill' + (state.period === id ? ' on' : '') + '" data-period="' + id + '">' + label + '</button>').join('');
+    paint._periodsBuilt = true;
+    return;
+  }
+  el.querySelectorAll('.pill').forEach((btn) => {
+    btn.classList.toggle('on', btn.getAttribute('data-period') === state.period);
+  });
+}
+function syncTabs(counts) {
+  const el = document.getElementById('tabs');
+  if (!paint._tabsBuilt) {
+    el.innerHTML = tabs.map(([id, label]) => '<button type="button" class="tab' + (state.tab === id ? ' on' : '') + '" data-tab="' + id + '"><span>' + label + '</span><span class="badge">' + (counts[id] || 0) + '</span></button>').join('');
+    paint._tabsBuilt = true;
+    paint._tabsSig = tabs.map(([id]) => id + ':' + (counts[id] || 0) + (state.tab === id ? '*' : '')).join('|');
+    return;
+  }
+  const nextSig = tabs.map(([id]) => id + ':' + (counts[id] || 0) + (state.tab === id ? '*' : '')).join('|');
+  if (paint._tabsSig === nextSig) return;
+  paint._tabsSig = nextSig;
+  el.querySelectorAll('.tab').forEach((btn) => {
+    const id = btn.getAttribute('data-tab');
+    btn.classList.toggle('on', id === state.tab);
+    const badge = btn.querySelector('.badge');
+    if (badge) badge.textContent = String(counts[id] || 0);
+  });
+}
+function schedulePaint() {
+  if (paint._raf) cancelAnimationFrame(paint._raf);
+  paint._raf = requestAnimationFrame(() => {
+    paint._raf = 0;
+    paint();
+  });
 }
 function restoreSaqueFocus() {
   if (!focusSaque) return;
@@ -1061,8 +1116,26 @@ document.body.addEventListener('click', async (event) => {
   }
   const period = event.target.closest('[data-period]');
   const tab = event.target.closest('[data-tab]');
-  if (period) { state.period = period.getAttribute('data-period'); paint(); }
-  if (tab) { state.tab = tab.getAttribute('data-tab'); paint(); }
+  if (period) {
+    const next = period.getAttribute('data-period');
+    if (state.period === next) return;
+    state.period = next;
+    document.querySelectorAll('#periods .pill').forEach((btn) => {
+      btn.classList.toggle('on', btn.getAttribute('data-period') === next);
+    });
+    schedulePaint();
+    return;
+  }
+  if (tab) {
+    const next = tab.getAttribute('data-tab');
+    if (state.tab === next) return;
+    state.tab = next;
+    document.querySelectorAll('#tabs .tab').forEach((btn) => {
+      btn.classList.toggle('on', btn.getAttribute('data-tab') === next);
+    });
+    schedulePaint();
+    return;
+  }
   const anchor = event.target.closest('a');
   if (anchor) event.preventDefault();
   if (event.target.closest('[data-close]') || event.target.id === 'sheet') { closeSheet(); return; }
@@ -1227,28 +1300,61 @@ document.getElementById('sheet').addEventListener('submit', async (event) => {
     if (error) error.textContent = err.message || 'Não foi possível atualizar o pedido.';
   }
 });
-document.getElementById('search').addEventListener('input', paint);
-async function load() {
-  const response = await fetch('/pedidos', { cache: 'no-store' });
-  const data = await response.json();
-  if (!data || !data.ok) {
-    document.getElementById('list').innerHTML = '<div class="empty"><h4>Entre na empresa</h4><p>' + esc((data && data.message) || 'A sessão da calculadora não está neste PC.') + '</p></div>';
-    return;
+let searchTimer = 0;
+document.getElementById('search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(paint, 180);
+});
+function payloadSig(data) {
+  const orders = (data && data.orders) || [];
+  const ops = (data && data.operations) || [];
+  let sig = String((data.me && data.me.id) || '') + '|' + String(data.companyName || '') + '|' + orders.length + '|' + ops.length + '|';
+  for (let i = 0; i < orders.length; i++) {
+    const o = orders[i];
+    const mods = o.addedModules ? ((o.addedModules.contas ? '1' : '0') + (o.addedModules.montante ? '1' : '0')) : '';
+    const saques = Array.isArray(o.saques) ? o.saques.join(',') : '';
+    sig += o.id + ':' + o.status + ':' + (o.assignmentAccepted ? 1 : 0) + ':' + (o.responsibleOperatorId || '') + ':' + (o.assignedOperatorId || '') + ':' + (o.totalValue || 0) + ':' + (o.withdrawal || 0) + ':' + mods + ':' + saques + ':' + (o.updatedAt || o.createdAt || '') + ';';
   }
-  state.orders = data.orders || [];
-  state.operations = Array.isArray(data.operations) ? data.operations : [];
-  state.me = data.me || {};
-  state.companyName = data.companyName || state.me.companyName || 'Minha Empresa';
-  document.getElementById('company').textContent = state.companyName;
-  document.getElementById('company-2').textContent = state.companyName;
-  const account = document.getElementById('account');
-  if (account) account.textContent = state.me.name ? ('Conectado: ' + state.me.name) : 'Sem conta';
-  document.getElementById('sub').textContent = 'Pedidos em tempo real · ' + state.companyName;
-  if (!state.ready && state.me.role === 'OPERADOR') state.tab = 'meus';
-  state.ready = true;
-  paint();
-  syncAlert();
-  loadImages();
+  for (let i = 0; i < ops.length; i++) {
+    const o = ops[i];
+    sig += (o.id || '') + ':' + (o.deposit || 0) + ':' + (o.returned || o.withdrawal || 0) + ':' + (o.blogger || 0) + ':' + (o.commission || 0) + ':' + (o.netProfit || 0) + ';';
+  }
+  return sig;
+}
+let loadBusy = false;
+async function load() {
+  if (loadBusy) return;
+  loadBusy = true;
+  try {
+    const response = await fetch('/pedidos', { cache: 'no-store' });
+    const data = await response.json();
+    if (!data || !data.ok) {
+      document.getElementById('list').innerHTML = '<div class="empty"><h4>Entre na empresa</h4><p>' + esc((data && data.message) || 'A sessão da calculadora não está neste PC.') + '</p></div>';
+      return;
+    }
+    const sig = payloadSig(data);
+    if (state.ready && state._payloadSig === sig) {
+      syncAlert();
+      return;
+    }
+    state._payloadSig = sig;
+    state.orders = data.orders || [];
+    state.operations = Array.isArray(data.operations) ? data.operations : [];
+    state.me = data.me || {};
+    state.companyName = data.companyName || state.me.companyName || 'Minha Empresa';
+    document.getElementById('company').textContent = state.companyName;
+    document.getElementById('company-2').textContent = state.companyName;
+    const account = document.getElementById('account');
+    if (account) account.textContent = state.me.name ? ('Conectado: ' + state.me.name) : 'Sem conta';
+    document.getElementById('sub').textContent = 'Pedidos em tempo real · ' + state.companyName;
+    if (!state.ready && state.me.role === 'OPERADOR') state.tab = 'meus';
+    state.ready = true;
+    paint();
+    syncAlert();
+    loadImages();
+  } finally {
+    loadBusy = false;
+  }
 }
 if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('ready');
 function loadImages() {
@@ -1364,7 +1470,7 @@ document.getElementById('alert').addEventListener('click', async (event) => {
 load().catch(() => {
   document.getElementById('list').innerHTML = '<div class="empty"><h4>Não carregou a fila</h4><p>O programa não conseguiu ler os pedidos.</p></div>';
 });
-setInterval(() => { load().catch(() => {}); }, 8000);
+setInterval(() => { load().catch(() => {}); }, 12000);
 </script>
 </body>
 </html>
