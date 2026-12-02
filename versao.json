@@ -77,7 +77,7 @@
         "note": "sem-filtro-todos-pedidos"
     },
     "registro": {
-        "version": "1.0.79",
+        "version": "1.0.80",
         "remover": false,
         "files": [
             "app-versao.txt",
