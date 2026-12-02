@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.0.69",
+                    "version":  "1.0.70",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -76,7 +76,7 @@
                                   "pedidos-link.ui",
                                   "pedidos-login.ui"
                               ],
-                    "note":  "kpi-valores-centralizados"
+                    "note":  "sem-piscar-kpi-estavel"
                 },
     "registro":  {
                      "version":  "1.1.39",
