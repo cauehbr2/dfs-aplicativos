@@ -280,30 +280,44 @@ function campaignHasModuleDiscounts(campaign, module){
   return (Number(campaign.discountMontantes)||0)>0;
 }
 function campaignAppliesToModule(campaign, module){
+  // Igual ao site (useActiveCampaign).
   if(campaignHasModuleDiscounts(campaign, module)) return true;
   if(module==='media' && campaignHasModuleDiscounts(campaign, 'contas')) return true;
-  if(campaign.category==='Contas') return module==='contas' && campaignHasModuleDiscounts(campaign, 'contas');
+  if(campaign.category==='Contas') return module==='contas';
   if(campaign.category==='Media') return module==='media';
-  if(campaign.category==='Montantes'||campaign.category==='Montante') return module==='montante' && campaignHasModuleDiscounts(campaign, 'montante');
-  return false;
+  if(campaign.category==='Montantes'||campaign.category==='Montante') return module==='montante';
+  return true;
+}
+function campaignWindowNow(item){
+  const now=new Date();
+  const pad=n=>String(n).padStart(2,'0');
+  const today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  const time=pad(now.getHours())+':'+pad(now.getMinutes());
+  if(item.startDate && today<String(item.startDate).slice(0,10)) return false;
+  if(item.endDate && today>String(item.endDate).slice(0,10)) return false;
+  const startTime=String(item.startTime||'').trim();
+  const endTime=String(item.endTime||'').trim();
+  if(startTime && endTime && (time<startTime || time>endTime)) return false;
+  const days=Array.isArray(item.weekDays)?item.weekDays:[];
+  if(days.length){
+    const keys=['dom','seg','ter','qua','qui','sex','sab'];
+    if(!days.includes(keys[now.getDay()]) && !days.includes(now.getDay()) && !days.includes(String(now.getDay()))) return false;
+  }
+  return true;
 }
 function activeCampaignFor(module){
   const companyId=String((state.dados&&state.dados.me&&state.dados.me.companyId)||(state.dados&&state.dados.companyId)||'').trim();
-  const today=new Date().toISOString().slice(0,10);
   const list=((state.dados&&state.dados.campaigns)||[]).filter(item=>{
     if(!item) return false;
-    const st=String(item.status||'').toLowerCase();
-    if(st==='inactive'||st==='inativa'||st==='encerrada'||st==='pausada') return false;
-    if(item.status && item.status!=='Ativa' && item.status!=='Agendada' && st!=='ativa' && st!=='agendada') return false;
-    if(item.startDate && today<String(item.startDate).slice(0,10)) return false;
-    if(item.endDate && today>String(item.endDate).slice(0,10)) return false;
+    if(String(item.status||'')!=='Ativa') return false;
+    if(!campaignWindowNow(item)) return false;
     if(companyId){
       const cid=String(item.companyId||'').trim();
       if(cid && cid!==companyId) return false;
     }
     return true;
   });
-  list.sort((a,b)=>(a.panelKind==='semanal'?1:0)-(b.panelKind==='semanal'?1:0));
+  list.sort((a,b)=>(a.panelKind==='dia'?0:1)-(b.panelKind==='dia'?0:1));
   return list.find(c=>campaignAppliesToModule(c, module))||null;
 }
 function resolveCampaignDiscountPercent(campaign, module, groupLabel, montanteValue, quantidade){

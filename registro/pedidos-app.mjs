@@ -1746,7 +1746,11 @@ async function loadRegistroDados(session) {
     media: groupsForSector('media', ['Grupo 01', 'Grupo 02', 'Grupo 03']),
     montante: groupsForSector('montante', ['Grupo 01', 'Grupo 02']),
   };
-  let campaignRows = rowsOf(campaignsRes).filter(sameCompany);
+  // Query já veio com companyId; doc sem companyId ainda é da empresa (não zerar a campanha).
+  let campaignRows = rowsOf(campaignsRes).filter((item) => {
+    const cid = String((item && item.companyId) || '').trim();
+    return !cid || cid === companyId;
+  });
   if (!campaignRows.length) {
     const fallbackCampaigns = await safeQuery('campaigns', false);
     campaignRows = rowsOf(fallbackCampaigns).filter(sameCompany);
