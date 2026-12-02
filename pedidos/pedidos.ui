@@ -588,7 +588,6 @@
       radial-gradient(900px 480px at 50% 18%, rgba(245,158,11,.20), transparent 58%),
       radial-gradient(700px 420px at 82% 82%, rgba(251,191,36,.08), transparent 55%),
       rgba(0,0,0,.64);
-    backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px);
   }
   .alert[hidden] { display:none; }
   .alert-box {
@@ -597,14 +596,8 @@
     background:
       radial-gradient(640px 260px at 12% 0%, rgba(245,158,11,.20), transparent 55%),
       radial-gradient(520px 240px at 100% 0%, rgba(251,191,36,.08), transparent 50%),
-      linear-gradient(165deg, rgba(28,28,32,.94), rgba(12,12,15,.92));
+      linear-gradient(165deg, rgba(28,28,32,.96), rgba(12,12,15,.96));
     box-shadow:0 28px 70px rgba(0,0,0,.52), 0 0 42px rgba(245,158,11,.16), 0 0 0 1px rgba(255,255,255,.04) inset;
-    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-    animation:alertIn .28s ease-out;
-  }
-  @keyframes alertIn {
-    from { opacity:0; transform:translateY(10px) scale(.98); }
-    to { opacity:1; transform:none; }
   }
   .alert-head { display:flex; align-items:center; gap:14px; margin-bottom:18px; }
   .bell {
@@ -1907,11 +1900,14 @@ document.getElementById('logout').addEventListener('click', async (event) => {
 });
 let acceptingId = '';
 let beepKey = '';
+const acceptedLocal = Object.create(null);
 function designated() {
   const me = state.me && state.me.id;
   if (!me) return [];
-  return state.orders.filter((order) => order.assignedOperatorId === me && order.status === 'Designado' && order.assignmentAccepted !== true)
-    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+  return state.orders.filter((order) => {
+    if (!order || acceptedLocal[order.id]) return false;
+    return order.assignedOperatorId === me && order.status === 'Designado' && order.assignmentAccepted !== true;
+  }).sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
 }
 function tellHost(message) {
   if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(message);
@@ -1954,36 +1950,49 @@ function syncAlert() {
 document.getElementById('alert').addEventListener('click', async (event) => {
   const button = event.target.closest('[data-accept]');
   if (!button || acceptingId) return;
-  acceptingId = button.getAttribute('data-accept');
+  const id = button.getAttribute('data-accept');
+  acceptingId = id;
   document.getElementById('alert-error').textContent = '';
+  // Corta a sirene na hora — não espera a API nem o próximo sync.
+  acceptedLocal[id] = true;
+  beepKey = '';
+  tellHost('pedido-off');
+  const orderNow = state.orders.find((item) => item.id === id);
+  if (orderNow) {
+    orderNow.assignmentAccepted = true;
+    orderNow.status = 'Assumido';
+    orderNow.responsibleOperatorId = state.me && state.me.id;
+    orderNow.responsibleOperatorName = (state.me && state.me.name) || orderNow.responsibleOperatorName;
+  }
   syncAlert();
+  paint();
   try {
     const response = await fetch('/pedidos/aceitar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: acceptingId }),
+      body: JSON.stringify({ id: id }),
     });
     const data = await response.json();
     if (!data || !data.ok) throw new Error((data && data.message) || 'Não foi possível aceitar o pedido.');
-    const order = state.orders.find((item) => item.id === button.getAttribute('data-accept'));
-    if (order) {
-      order.assignmentAccepted = true;
-      order.status = 'Assumido';
-      order.responsibleOperatorName = state.me.name || order.responsibleOperatorName;
-    }
     acceptingId = '';
-    paint();
-    syncAlert();
+    state._payloadSig = '';
+    load().catch(() => {});
   } catch (err) {
+    delete acceptedLocal[id];
     acceptingId = '';
+    if (orderNow) {
+      orderNow.assignmentAccepted = false;
+      orderNow.status = 'Designado';
+    }
     document.getElementById('alert-error').textContent = err.message || 'Não foi possível aceitar o pedido.';
     syncAlert();
+    paint();
   }
 });
 load().catch(() => {
   document.getElementById('list').innerHTML = '<div class="empty"><h4>Não carregou a fila</h4><p>O programa não conseguiu ler os pedidos.</p></div>';
 });
-setInterval(() => { load().catch(() => {}); }, 12000);
+setInterval(() => { load().catch(() => {}); }, 3500);
 </script>
 </body>
 </html>
