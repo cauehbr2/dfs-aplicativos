@@ -49,7 +49,7 @@
         ]
     },
     "pedidos": {
-        "version": "1.0.43",
+        "version": "1.0.44",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -74,7 +74,7 @@
             "WebView2Loader.dll",
             "runtimes/win-x64/native/WebView2Loader.dll"
         ],
-        "note": "sair-limpa-token-site"
+        "note": "sair-exige-login-novo"
     },
     "registro": {
         "version": "1.0.81",
