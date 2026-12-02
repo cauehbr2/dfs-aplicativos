@@ -199,6 +199,16 @@
     margin-left:0; color:#71717a; padding:0; border-radius:999px; font-size:12px; line-height:1;
   }
   .pending-item .x:hover { color:#f87171; background:rgba(239,68,68,.12); }
+  .soft-tip {
+    position:fixed; z-index:120; pointer-events:none;
+    max-width:240px; padding:7px 11px;
+    border-radius:12px; border:1px solid rgba(63,63,70,.9);
+    background:rgba(24,24,27,.98); color:#fafafa;
+    font-size:11px; font-weight:700; line-height:1.35;
+    box-shadow:0 12px 28px rgba(0,0,0,.45), 0 0 0 1px rgba(251,191,36,.08) inset;
+    opacity:0; transform:translateY(4px); transition:opacity .12s ease, transform .12s ease;
+  }
+  .soft-tip.on { opacity:1; transform:translateY(0); }
   form { padding:12px 20px 14px 16px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
   .form-fixed { flex-shrink:0; display:flex; flex-direction:column; gap:12px; }
   .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:14px; margin-right:4px; }
@@ -1537,11 +1547,45 @@ function bindPromoControls() {
 function paintPendingHeader() {
   loadPending();
   if (!state.pendingDrafts.length) return '<span class="pending-empty">Nenhum ainda</span>';
-  return '<div class="pending-list">' + state.pendingDrafts.map((d, i) =>
-    '<button type="button" class="pending-item' + (state.pendingId === d.id ? ' on' : '') + '" data-pend="' + d.id + '" title="' + attrEsc(d.clientName || ('Pedido ' + (i + 1))) + '">'
-    + '<span>P' + (i + 1) + ' · ' + pendingLabel(d.type) + '</span>'
-    + '<span class="x" data-del="' + d.id + '" title="Remover">×</span></button>'
-  ).join('') + '</div>';
+  return '<div class="pending-list">' + state.pendingDrafts.map((d, i) => {
+    const tip = String(d.clientName || '').trim() || ('Pedido ' + (i + 1));
+    return '<button type="button" class="pending-item' + (state.pendingId === d.id ? ' on' : '') + '" data-pend="' + d.id + '" data-tip="' + attrEsc(tip) + '">'
+      + '<span>P' + (i + 1) + ' · ' + pendingLabel(d.type) + '</span>'
+      + '<span class="x" data-del="' + d.id + '" data-tip="Remover">×</span></button>';
+  }).join('') + '</div>';
+}
+function softTipHide() {
+  const tip = document.getElementById('soft-tip');
+  if (tip) tip.classList.remove('on');
+}
+function softTipShow(anchor, text) {
+  if (!anchor || !text) return;
+  let tip = document.getElementById('soft-tip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'soft-tip';
+    tip.className = 'soft-tip';
+    document.body.appendChild(tip);
+  }
+  tip.textContent = text;
+  tip.classList.add('on');
+  const r = anchor.getBoundingClientRect();
+  const tw = tip.offsetWidth || 120;
+  const th = tip.offsetHeight || 28;
+  let left = r.left + (r.width / 2) - (tw / 2);
+  let top = r.bottom + 8;
+  if (left < 8) left = 8;
+  if (left + tw > window.innerWidth - 8) left = window.innerWidth - tw - 8;
+  if (top + th > window.innerHeight - 8) top = r.top - th - 8;
+  tip.style.left = left + 'px';
+  tip.style.top = top + 'px';
+}
+function wirePendingTips() {
+  document.querySelectorAll('.pending-item[data-tip], .pending-item .x[data-tip]').forEach((el) => {
+    el.onmouseenter = () => softTipShow(el, el.getAttribute('data-tip') || '');
+    el.onmouseleave = softTipHide;
+    el.onmousedown = softTipHide;
+  });
 }
 function readFormDraft() {
   return {
@@ -1895,6 +1939,7 @@ function paintInner() {
   document.querySelectorAll('[data-pend]').forEach((btn) => {
     btn.onclick = (ev) => {
       if (ev.target.closest('[data-del]')) return;
+      softTipHide();
       const draft = state.pendingDrafts.find((d) => d.id === btn.dataset.pend);
       if (!draft) return;
       applyDraft(draft);
@@ -1904,11 +1949,13 @@ function paintInner() {
   document.querySelectorAll('[data-del]').forEach((btn) => {
     btn.onclick = (ev) => {
       ev.stopPropagation();
+      softTipHide();
       savePendingList(state.pendingDrafts.filter((d) => d.id !== btn.dataset.del));
       if (state.pendingId === btn.dataset.del) state.pendingId = null;
       paint();
     };
   });
+  wirePendingTips();
   const groups = document.getElementById('groups');
   if (groups) groups.onclick = (ev) => {
     const btn = ev.target.closest('button[data-g]');
