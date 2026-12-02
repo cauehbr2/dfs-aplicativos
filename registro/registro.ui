@@ -249,8 +249,9 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       </div>
       <div>
-        <h1 id="company-title"><span id="company">Empresa</span></h1>
+        <h1>Registro Central</h1>
         <p id="brand-sub">Registro de pedidos · fila operacional</p>
+        <span id="company" hidden>Empresa</span>
         <div id="company-pick-bar" style="display:none;margin-top:8px;max-width:320px">
           <label class="cap" style="margin:0 0 4px">Trocar empresa</label>
           <select id="company-pick-top" style="width:100%"></select>
@@ -2275,10 +2276,11 @@ function isRegistroDenied() {
   return !!(d && (d.needPermission || d.canRegister === false));
 }
 function setCompanyBrand(name) {
+  // Empresa só no seletor / conteúdo — a barra de cima e o título da janela ficam "Registro Central".
   const label = String(name || '').trim() || 'Empresa';
   const el = document.getElementById('company');
   if (el) el.textContent = label;
-  postHost('title:' + label);
+  postHost('title:Registro Central');
 }
 function setRegistroChrome(mode) {
   const denied = mode === 'denied';
