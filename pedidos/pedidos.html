@@ -407,17 +407,19 @@
   }
   .links { display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
   .link {
-    display:inline-flex; align-items:center; gap:14px; max-width:100%;
-    padding:9px 10px 9px 14px; border-radius:14px;
-    background:rgba(24,24,27,.96); border:1px solid rgba(63,63,70,.85);
-    box-shadow:0 0 0 1px rgba(9,9,11,.4) inset, 0 8px 18px rgba(0,0,0,.24);
+    display:inline-flex; align-items:stretch; max-width:100%; overflow:hidden;
+    border-radius:12px; border:1px solid rgba(63,63,70,.9);
+    background:rgba(18,18,22,.98);
+    box-shadow:0 8px 20px rgba(0,0,0,.28), 0 0 0 1px rgba(255,255,255,.03) inset;
   }
   .link a {
-    color:#e0f2fe; font-size:13px; font-weight:600; letter-spacing:.01em;
+    display:flex; align-items:center; gap:8px; min-width:0; flex:0 1 auto;
+    max-width:min(520px, calc(100vw - 220px)); padding:0 12px;
+    color:#f4f4f5; font-size:12px; font-weight:600; letter-spacing:.01em;
+    font-family:ui-monospace, Consolas, monospace; text-decoration:none;
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-    flex:0 1 auto; max-width:min(560px, calc(100vw - 160px)); text-decoration:none;
   }
-  .link a:hover { color:#fff; text-decoration:underline; }
+  .link a:hover { color:#fff; background:rgba(255,255,255,.03); }
   .icon, .abrir, .assumir {
     border:1px solid rgba(63,63,70,.75); background:rgba(39,39,42,.88); color:#d4d4d8; border-radius:999px;
     transition:transform .15s ease, border-color .15s ease, background .15s ease, box-shadow .15s ease;
@@ -428,18 +430,26 @@
   .icon.back:hover { background:rgba(245,158,11,.2); color:#fbbf24; border-color:rgba(251,191,36,.4); }
   .icon.stop:hover { background:rgba(239,68,68,.2); color:#f87171; border-color:rgba(248,113,113,.4); }
   .copy {
-    display:inline-flex; align-items:center; gap:4px; flex:none; height:26px;
-    padding:0 8px 0 7px; border-radius:8px; border:0;
-    background:linear-gradient(180deg,#34d399,#059669); color:#052e16;
-    font-size:9px; font-weight:900; letter-spacing:.04em; text-transform:uppercase;
-    box-shadow:0 4px 10px rgba(16,185,129,.22), inset 0 1px 0 rgba(255,255,255,.2);
+    position:relative; display:grid; place-items:center; flex:none;
+    width:92px; min-height:32px; margin:0; padding:0; border:0; border-radius:0;
+    border-left:1px solid rgba(63,63,70,.95);
+    background:linear-gradient(180deg, rgba(39,39,42,.98), rgba(24,24,27,.98));
+    color:#d4d4d8; cursor:pointer;
+    transition:background .2s ease, color .2s ease, border-color .2s ease;
   }
-  .copy svg { width:11px; height:11px; flex:none; }
-  .copy:hover {
-    transform:translateY(-1px);
-    filter:brightness(1.05);
-    box-shadow:0 6px 12px rgba(16,185,129,.28), inset 0 1px 0 rgba(255,255,255,.22);
+  .copy > span {
+    grid-area:1 / 1; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
+    transition:opacity .18s ease, transform .18s ease;
   }
+  .copy svg { width:13px; height:13px; flex:none; }
+  .copy .copy-ok { opacity:0; transform:translateY(6px); color:#86efac; }
+  .copy .copy-ok path { stroke-dasharray:22; stroke-dashoffset:22; transition:stroke-dashoffset .28s .08s ease; }
+  .copy:hover { background:linear-gradient(180deg, rgba(52,211,153,.18), rgba(16,185,129,.12)); color:#a7f3d0; }
+  .copy[data-done] { background:linear-gradient(180deg, #10b981, #059669); color:#052e16; border-left-color:rgba(16,185,129,.55); }
+  .copy[data-done] .copy-idle { opacity:0; transform:translateY(-6px); }
+  .copy[data-done] .copy-ok { opacity:1; transform:none; color:#052e16; }
+  .copy[data-done] .copy-ok path { stroke-dashoffset:0; }
   .abrir, .assumir {
     display:inline-flex; align-items:center; gap:5px; padding:7px 12px;
     font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
@@ -862,7 +872,14 @@ const eye = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const back = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
 const ban = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>';
 const clock = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l3 2"/></svg>';
-const copyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const copyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5 15V6.2A2.2 2.2 0 0 1 7.2 4H15"/></svg>';
+const checkIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function copyBtn(link) {
+  return '<button type="button" class="copy" data-copy="' + esc(link) + '" title="Copiar link" aria-label="Copiar link">'
+    + '<span class="copy-idle">' + copyIcon + '<span>Copiar</span></span>'
+    + '<span class="copy-ok" aria-hidden="true">' + checkIcon + '<span>Copiado</span></span>'
+    + '</button>';
+}
 const building = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5a2 2 0 0 1 2-2h6v18"/><path d="M12 21V9h6a2 2 0 0 1 2 2v10"/></svg>';
 function card(order) {
   const contas = order.type === 'contas';
@@ -891,7 +908,7 @@ function card(order) {
   const phone = (canViewOrders() || mine(order)) && order.phone ? '<span class="co">' + esc(order.phone) + '</span>' : '';
   const notes = order.notes ? '<p class="notes">"' + esc(order.notes) + '"</p>' : '';
   const links = (order.links || []).length
-    ? '<div class="links">' + order.links.map((link) => '<div class="link"><a href="' + esc(hrefOf(link)) + '" target="_blank" rel="noreferrer">' + esc(link) + '</a><button type="button" class="copy" data-copy="' + esc(link) + '" title="Copiar link">' + copyIcon + '<span>Copiar</span></button></div>').join('') + '</div>'
+    ? '<div class="links">' + order.links.map((link) => '<div class="link"><a href="' + esc(hrefOf(link)) + '" target="_blank" rel="noreferrer">' + esc(link) + '</a>' + copyBtn(link) + '</div>').join('') + '</div>'
     : '';
   const finished = order.status === 'Finalizado' || order.status === 'Concluído';
   const showCheck = order.status !== 'Cancelado' && (oversight() || ((order.status === 'Assumido' || order.status === 'Em andamento') && mine(order)) || (finished && mine(order)));
@@ -1232,7 +1249,7 @@ function openOrder(order) {
   const detail = contas
     ? '<div class="block pair">' + field('Faixa de depósito', order.faixa) + field('Grupo', order.grupo) + field('Qtd. contas', order.qtd) + field('Valor por conta', money.format(order.valorPorConta || 0)) + '</div>'
     : '<div class="block pair">' + field('Montante', money.format(order.valorMontante || order.totalValue || 0)) + field('Quantidade', order.quantidade) + field('Taxa', order.rollover) + '</div>';
-  const links = (order.links || []).map((link) => '<div class="link"><a href="' + esc(hrefOf(link)) + '" target="_blank" rel="noreferrer">' + esc(link) + '</a><button type="button" class="copy" data-copy="' + esc(link) + '" title="Copiar link">' + copyIcon + '<span>Copiar</span></button></div>').join('');
+  const links = (order.links || []).map((link) => '<div class="link"><a href="' + esc(hrefOf(link)) + '" target="_blank" rel="noreferrer">' + esc(link) + '</a>' + copyBtn(link) + '</div>').join('');
   document.getElementById('sheet-box').innerHTML = '<div class="sheet-head"><div><h3>Pedido completo</h3><p>' + esc(order.orderCode) + '</p></div><button type="button" class="back-btn" data-close>Fechar</button></div><div class="sheet-body"><div><span class="k">Marcar o que foi acrescentado</span><div class="mods">' + modMark(order) + '</div></div><div class="pair">' + field('Cliente', order.clientName) + ((oversight() || mine(order)) ? field('WhatsApp / Telefone', order.phone) : '') + field('Empresa', order.companyName) + field('Prioridade', order.priority) + '</div>' + detail + '<div class="pair">' + field('Blogueira', money.format(order.blogger || 0)) + field('Operador', order.responsibleOperatorName || order.assignedOperatorName || 'Livre na fila') + field('Pix recebido por', order.pixReceivedBy) + field('Status', order.status) + '</div>' + (links ? '<div><span class="k">Links</span><div class="links">' + links + '</div></div>' : '') + (order.notes ? '<p class="notes">"' + esc(order.notes) + '"</p>' : '') + '</div>';
   document.getElementById('sheet').hidden = false;
   fetch('/pedidos/imagens?id=' + encodeURIComponent(order.id), { cache: 'no-store' }).then((res) => res.json()).then((payload) => {
@@ -1336,16 +1353,21 @@ document.body.addEventListener('click', async (event) => {
   if (event.target.closest('[data-close]') || event.target.id === 'sheet') { closeSheet(); return; }
   const copy = event.target.closest('[data-copy]');
   if (copy) {
-  if (copy) {
     const text = copy.getAttribute('data-copy') || '';
+    const markCopied = () => {
+      copy.setAttribute('data-done', '1');
+      clearTimeout(copy._doneTimer);
+      copy._doneTimer = setTimeout(() => copy.removeAttribute('data-done'), 1400);
+      toast('Link copiado.');
+    };
     if (window.chrome && window.chrome.webview) {
       window.chrome.webview.postMessage('copy:' + text);
-      toast('Link copiado.');
+      markCopied();
       return;
     }
     try {
       await navigator.clipboard.writeText(text);
-      toast('Link copiado.');
+      markCopied();
     } catch (err) {
       const area = document.createElement('textarea');
       area.value = text;
@@ -1353,7 +1375,8 @@ document.body.addEventListener('click', async (event) => {
       area.select();
       const ok = document.execCommand('copy');
       area.remove();
-      toast(ok ? 'Link copiado.' : 'Não foi possível copiar o link.');
+      if (ok) markCopied();
+      else toast('Não foi possível copiar o link.');
     }
     return;
   }
