@@ -215,19 +215,14 @@
     opacity:0; transform:translateY(4px); transition:opacity .12s ease, transform .12s ease;
   }
   .soft-tip.on { opacity:1; transform:translateY(0); }
-  /* Grid: tipo/dia/cliente não sobrepõem; pedidos só usam o espaço que sobra. */
+  /* Uma rolagem só (tipo→pedidos). Operador/resumo/botões ficam fora e não são engolidos. */
   form {
     padding:12px 20px 14px 16px; flex:1; min-height:0; overflow:hidden; gap:10px;
-    display:grid;
-    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
-    align-content:stretch;
-  }
-  .form-fixed {
-    display:flex; flex-direction:column; gap:12px; min-height:0;
-    position:relative; z-index:3; background:#09090b;
+    display:flex; flex-direction:column;
   }
   .form-scroll-wrap {
-    position:relative; min-height:0; overflow:hidden; display:flex; flex-direction:column; z-index:1;
+    position:relative; flex:1 1 auto; min-height:0; overflow:hidden;
+    display:flex; flex-direction:column;
   }
   .form-scroll-wrap::before,
   .form-scroll-wrap::after {
@@ -246,13 +241,14 @@
   .form-scroll-wrap.fade-bot::after { opacity:1; }
   .form-scroll {
     flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px;
-    padding:8px 14px 14px 0; margin-right:4px;
+    padding:2px 14px 14px 0; margin-right:4px;
   }
   .assign-dock {
-    margin-top:4px; padding-top:10px; min-height:0;
+    flex-shrink:0; margin-top:4px; padding-top:10px;
     border-top:1px solid rgba(39,39,42,.7);
     background:linear-gradient(180deg, rgba(9,9,11,.15), rgba(9,9,11,.55));
   }
+  .summary, .foot { flex-shrink:0; }
   .assign-block { border:1px solid rgba(63,63,70,.55); background:rgba(24,24,27,.45); border-radius:18px; padding:12px; display:grid; gap:10px; }
   .assign-block .queue-lab { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:700; color:#d4d4d8; cursor:pointer; flex-wrap:wrap; margin:0; }
   .assign-block .queue-lab input { width:14px; height:14px; accent-color:#10b981; flex-shrink:0; }
@@ -1885,7 +1881,8 @@ function paintInner() {
     + '<div class="pending-box"><span>Pendentes</span>' + paintPendingHeader() + '</div>'
     + '<div class="who" style="margin:0;align-self:center">Conectado: ' + ((dados.me && dados.me.name) || '—') + '</div></div>'
     + '<form id="form">'
-    + '<div class="form-fixed" id="form-fixed">'
+    + '<div class="form-scroll-wrap" id="form-scroll-wrap">'
+    + '<div class="form-scroll" id="form-scroll">'
     + '<div class="paste-hint">Ctrl+V cola orçamento da calculadora nos campos · Ctrl+V com print cola imagem nas anotações (até 4)</div>'
     + '<div><label class="cap">Tipo do Pedido <span class="req">*</span></label><div class="seg" id="types">'
     + '<button type="button" data-type="contas" class="' + (state.type === 'contas' ? 'on' : '') + '">Op. Contas</button>'
@@ -1900,9 +1897,6 @@ function paintInner() {
     + '<div class="grid2"><div class="rel"><label class="cap">Cliente <span class="req">*</span> ' + (state.clientId ? '<span class="badge">Cadastrado</span>' : '') + '</label>'
     + '<input id="cliente" placeholder="Digite o nome do cliente..." autocomplete="off" required><div class="suggest" id="suggest"></div></div>'
     + '<div class="rel"><label class="cap">WhatsApp / Telefone</label><input id="phone" placeholder="(00) 00000-0000" autocomplete="off"><div class="suggest" id="suggest-phone"></div></div></div>'
-    + '</div>'
-    + '<div class="form-scroll-wrap" id="form-scroll-wrap">'
-    + '<div class="form-scroll" id="form-scroll">'
     + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante')
       ? renderPedidoBlocksHtml()
       : '')
