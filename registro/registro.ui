@@ -215,16 +215,19 @@
     opacity:0; transform:translateY(4px); transition:opacity .12s ease, transform .12s ease;
   }
   .soft-tip.on { opacity:1; transform:translateY(0); }
-  /* Grid: topo/rodapé intactos; pedidos encolhem até o mínimo sem estourar o layout. */
+  /* Grid: tipo/dia/cliente não sobrepõem; pedidos só usam o espaço que sobra. */
   form {
     padding:12px 20px 14px 16px; flex:1; min-height:0; overflow:hidden; gap:10px;
     display:grid;
-    grid-template-rows: auto minmax(180px, 1fr) auto auto auto;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
     align-content:stretch;
   }
-  .form-fixed { display:flex; flex-direction:column; gap:12px; min-height:0; position:relative; z-index:2; }
+  .form-fixed {
+    display:flex; flex-direction:column; gap:12px; min-height:0;
+    position:relative; z-index:3; background:#09090b;
+  }
   .form-scroll-wrap {
-    position:relative; min-height:180px; overflow:hidden; display:flex; flex-direction:column; z-index:1;
+    position:relative; min-height:0; overflow:hidden; display:flex; flex-direction:column; z-index:1;
   }
   .form-scroll-wrap::before,
   .form-scroll-wrap::after {
@@ -242,7 +245,7 @@
   .form-scroll-wrap.fade-top::before { opacity:1; }
   .form-scroll-wrap.fade-bot::after { opacity:1; }
   .form-scroll {
-    flex:1; min-height:160px; overflow:auto; display:flex; flex-direction:column; gap:12px;
+    flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px;
     padding:8px 14px 14px 0; margin-right:4px;
   }
   .assign-dock {
