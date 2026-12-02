@@ -16,16 +16,17 @@
     padding:12px 16px; border-bottom:1px solid var(--line); background:#0c0c0e;
     flex-shrink:0; position:relative; z-index:80; isolation:isolate;
   }
-  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
   .mark { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.25); color:var(--green); flex-shrink:0; }
-  .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .brand p { margin:2px 0 0; font-size:11px; color:var(--muted); }
+  .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex-shrink:0; }
   .brand .company-name { display:none; }
-  #company-pick-bar { position:relative; margin-top:8px; max-width:280px; z-index:40; }
+  #company-pick-bar {
+    position:relative; margin:0; max-width:280px; min-width:150px; flex:0 1 260px; z-index:40;
+  }
   .co-btn {
-    position:relative; width:100%; height:40px; padding:0 40px 0 14px; border:0; cursor:pointer;
+    position:relative; width:100%; height:36px; padding:0 36px 0 12px; border:0; cursor:pointer;
     display:flex; align-items:center; justify-content:space-between; gap:10px;
-    font:inherit; font-size:13px; font-weight:700; color:#fafafa; text-align:left;
+    font:inherit; font-size:12px; font-weight:700; color:#fafafa; text-align:left;
     border-radius:999px;
     border:1px solid rgba(52,211,153,.45);
     background:linear-gradient(180deg, rgba(39,39,42,.95), rgba(24,24,27,.98));
@@ -338,10 +339,6 @@
   .go:disabled::after { display:none; }
   .toast { position:fixed; right:18px; bottom:18px; background:#14532d; color:#bbf7d0; border:1px solid #166534; padding:12px 14px; border-radius:12px; font-size:13px; font-weight:700; display:none; z-index:50; max-width:360px; }
   .toast.err { background:#450a0a; color:#fecaca; border-color:#7f1d1d; }
-  .corner-version {
-    margin-left:8px; color:#71717a; font-size:10px; font-weight:700; letter-spacing:.04em;
-    white-space:nowrap; align-self:center;
-  }
   .empty { padding:40px 20px; text-align:center; color:var(--muted); }
   .perm-wrap {
     flex:1; min-height:0; width:100%; display:grid; place-items:center;
@@ -458,21 +455,17 @@
       <div class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       </div>
-      <div>
-        <h1>Registro Central</h1>
-        <p id="brand-sub">Registro de pedidos · fila operacional</p>
-        <span id="company" class="company-name" hidden>Empresa</span>
-        <div id="company-pick-bar" style="display:none">
-          <button type="button" class="co-btn" id="company-pick-btn" aria-haspopup="listbox" aria-expanded="false">
-            <span class="co-label" id="company-pick-label">Selecione uma empresa</span>
-            <svg class="co-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-          </button>
-          <div class="co-menu" id="company-pick-menu" role="listbox" hidden></div>
-        </div>
+      <h1>Registro Central</h1>
+      <span id="company" class="company-name" hidden>Empresa</span>
+      <div id="company-pick-bar" style="display:none">
+        <button type="button" class="co-btn" id="company-pick-btn" aria-haspopup="listbox" aria-expanded="false">
+          <span class="co-label" id="company-pick-label">Selecione uma empresa</span>
+          <svg class="co-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div class="co-menu" id="company-pick-menu" role="listbox" hidden></div>
       </div>
     </div>
     <div class="actions">
-      <span class="corner-version" id="app-version"></span>
       <button type="button" class="ghost" id="goto-fila">Fila de Pedidos</button>
       <button type="button" class="ghost" id="logout">Sair</button>
       <button type="button" class="fab" id="open-calc" title="Orçamento">
@@ -2655,7 +2648,7 @@ function paintCompanyPicker(companies, currentCompanyId, companyName, show) {
   const label = document.getElementById('company-pick-label');
   const menu = document.getElementById('company-pick-menu');
   if (!bar || !btn || !label || !menu) return;
-  bar.style.display = show ? 'block' : 'none';
+  bar.style.display = show ? '' : 'none';
   if (!show) {
     closeCompanyPicker();
     return;
@@ -2709,7 +2702,6 @@ function setRegistroChrome(mode) {
   const fila = document.getElementById('goto-fila');
   const calc = document.getElementById('open-calc');
   const logout = document.getElementById('logout');
-  const sub = document.getElementById('brand-sub');
   const pick = document.getElementById('company-pick-bar');
   if (fila) fila.style.display = denied ? 'none' : '';
   if (calc) {
@@ -2718,11 +2710,6 @@ function setRegistroChrome(mode) {
   }
   if (logout) logout.style.display = denied ? 'none' : '';
   if (pick && denied) pick.style.display = 'none';
-  if (sub) {
-    sub.textContent = denied
-      ? 'Acesso restrito nesta conta'
-      : 'Registro de pedidos · fila operacional';
-  }
   if (denied) postHost('calc-close');
 }
 document.getElementById('open-calc').onclick = () => {
@@ -2745,10 +2732,7 @@ document.getElementById('logout').onclick = async () => {
   postHost('sair');
 };
 function loadVersion() {
-  fetch('/registro/versao', { cache: 'no-store' }).then((res) => res.json()).then((data) => {
-    const el = document.getElementById('app-version');
-    if (el && data && data.version) el.textContent = 'Versão ' + data.version;
-  }).catch(() => {});
+  // Versão fica só na barra nativa do app — não no header do formulário.
 }
 function reportIdealHeight() {
   try {
