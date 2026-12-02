@@ -19,7 +19,15 @@
   .brand { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
   .mark { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.25); color:var(--green); flex-shrink:0; }
   .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex-shrink:0; }
-  .brand .company-name { display:none; }
+  .brand .company-name {
+    display:none; max-width:240px; min-width:0;
+    padding:6px 12px; border-radius:999px;
+    border:1px solid rgba(63,63,70,.75);
+    background:rgba(24,24,27,.9); color:#d4d4d8;
+    font-size:11px; font-weight:700; letter-spacing:.02em;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .brand .company-name.on { display:inline-block; }
   #company-pick-bar {
     position:relative; margin:0; max-width:220px; min-width:120px; flex:0 1 200px; z-index:40;
   }
@@ -455,7 +463,7 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       </div>
       <h1>Registro Central</h1>
-      <span id="company" class="company-name" hidden>Empresa</span>
+      <span id="company" class="company-name">Empresa</span>
       <div id="company-pick-bar" style="display:none">
         <button type="button" class="co-btn" id="company-pick-btn" aria-haspopup="listbox" aria-expanded="false">
           <span class="co-label" id="company-pick-label">Selecione uma empresa</span>
@@ -1823,10 +1831,13 @@ function paintInner() {
   snapForm();
   const snap = state.formSnap || {};
   const companies = Array.isArray(dados.companies) ? dados.companies : [];
-  const showCompanySelect = !!dados.showCompanySelect || String((dados.me && dados.me.role) || '') === 'ADM_MASTER' || companies.length > 1;
+  // Botão só pra quem escolhe empresa (ADM). Já vinculado: só o nome.
+  const showCompanySelect = !!dados.showCompanySelect
+    || (String((dados.me && dados.me.role) || '') === 'ADM_MASTER' && companies.length > 1);
   const currentCompanyId = String((dados.me && dados.me.companyId) || '') || '';
-  setCompanyBrand(dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa'));
-  paintCompanyPicker(companies, currentCompanyId, dados.companyName || '', showCompanySelect);
+  const companyLabel = dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa');
+  setCompanyBrand(companyLabel);
+  paintCompanyPicker(companies, currentCompanyId, companyLabel, showCompanySelect);
   loadPending();
   if (dados.needsCompany || !currentCompanyId) {
     document.getElementById('app').innerHTML =
@@ -2532,7 +2543,6 @@ function isRegistroDenied() {
   return !!(d && (d.needPermission || d.canRegister === false));
 }
 function setCompanyBrand(name) {
-  // Empresa só no seletor (pill). Nada de repetir o nome em cima.
   const label = String(name || '').trim() || 'Empresa';
   const el = document.getElementById('company');
   if (el) el.textContent = label;
@@ -2644,15 +2654,21 @@ function paintCompanyPicker(companies, currentCompanyId, companyName, show) {
   const btn = document.getElementById('company-pick-btn');
   const label = document.getElementById('company-pick-label');
   const menu = document.getElementById('company-pick-menu');
+  const nameEl = document.getElementById('company');
   if (!bar || !btn || !label || !menu) return;
+  const list = Array.isArray(companies) ? companies : [];
+  const current = list.find((c) => String(c.id) === String(currentCompanyId));
+  const text = (current && (current.name || current.id)) || companyName || 'Selecione uma empresa';
+  if (nameEl) {
+    nameEl.textContent = text;
+    nameEl.classList.toggle('on', !show && !!String(text || '').trim());
+  }
   bar.style.display = show ? '' : 'none';
   if (!show) {
     closeCompanyPicker();
     return;
   }
-  const list = Array.isArray(companies) ? companies : [];
-  const current = list.find((c) => String(c.id) === String(currentCompanyId));
-  const text = (current && (current.name || current.id)) || companyName || 'Selecione uma empresa';
+  if (nameEl) nameEl.classList.remove('on');
   label.textContent = text;
   menu.innerHTML =
     '<button type="button" class="co-item muted" data-co="" role="option">Selecione uma empresa</button>'
