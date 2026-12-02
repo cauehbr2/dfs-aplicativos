@@ -63,7 +63,6 @@
       <img src="/elite-cpa-logo-4.png" alt="" onerror="this.style.display='none'">
       <div>
         <h1>Fila de Pedidos</h1>
-        <p>Link de entrada</p>
       </div>
     </div>
     <p class="exemplo">Exemplo: <code>https://elitecpasystem.digital/#/login/empresa</code></p>
