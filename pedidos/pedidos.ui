@@ -1572,6 +1572,15 @@ async function switchCompany(companyId) {
     paintCompanyChrome();
     toast('Empresa: ' + (state.companyName || 'ok'));
     await load();
+    // Com a Fila aberta: avisa o host e o painel pra redesenhar (senão fica tela preta).
+    try {
+      if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage('fila-empresa');
+    } catch (e) {}
+    try {
+      const bc = new BroadcastChannel('dfs-fila-empresa');
+      bc.postMessage({ companyId: id, companyName: state.companyName || '' });
+      bc.close();
+    } catch (e) {}
   } catch (err) {
     toast(err.message || 'Não troquei a empresa.');
   }
