@@ -83,12 +83,7 @@
     flex:1; min-height:0; overflow:hidden !important; padding:10px 12px 12px;
     display:flex; flex-direction:column; gap:8px;
   }
-  .body > * { flex-shrink:0; }
-  /* Texto do orçamento fica escondido nas abas simples — libera altura e some a rolagem. */
-  .body #edit-wrap { display:none !important; }
-  .body.is-multi #edit-wrap {
-    display:flex !important; flex:1 1 auto; min-height:0; flex-direction:column; gap:6px; overflow:hidden;
-  }
+  .body > *:not(.calc-foot):not(#multi-list) { flex-shrink:0; }
   .body #multi-list {
     flex:1 1 auto; min-height:0; overflow:auto; display:grid; gap:8px;
     padding-right:2px;
@@ -101,9 +96,16 @@
     border-radius:999px; border:2px solid transparent; background-clip:padding-box;
   }
   .body .calc-foot {
-    margin-top:auto; flex-shrink:0; display:flex; flex-direction:column; gap:8px;
-    padding-top:4px;
+    margin-top:auto; flex:1 1 auto; min-height:0;
+    display:flex; flex-direction:column; gap:8px; padding-top:4px; overflow:hidden;
   }
+  .body .calc-foot .card { flex-shrink:0; }
+  .body .calc-foot .go { flex-shrink:0; }
+  .body #edit-wrap {
+    flex:1 1 auto; min-height:72px; display:none; flex-direction:column; gap:6px; overflow:hidden;
+  }
+  .body #edit-wrap.on { display:flex; }
+  .body.is-multi #edit-wrap { display:flex; }
   .soft-select { position:relative; width:100%; }
   select.soft-select-native {
     position:absolute !important; left:0; top:0; width:1px !important; height:1px !important;
@@ -178,8 +180,8 @@
   }
   textarea {
     font-family: ui-monospace, Consolas, monospace; font-size:11px;
-    line-height:1.45; resize:none; flex:1; min-height:0; height:auto; border-radius:14px;
-    scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent;
+    line-height:1.4; resize:none; flex:1 1 auto; min-height:0; height:auto; border-radius:14px;
+    overflow:auto; scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent;
   }
   .groups {
     display:flex; gap:5px; padding:3px; margin-bottom:0;
@@ -864,7 +866,7 @@ function paint(){
       +'<div><label class="cap">Qtd. Contas</label><input id="qtdm" type="number" min="0" value="'+(snap.qtdm||'0')+'"></div></div>'
       + pixBlock('montante')
       +'<div class="calc-foot"><div class="card" id="result"></div>'
-      +'<div id="edit-wrap" hidden><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
       +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button></div>';
     document.getElementById('groups').onclick=(ev)=>{ const b=ev.target.closest('button[data-g]'); if(!b)return; state.mgrupo=normalizeMontanteGrupo(b.dataset.g); state.descontoManual.montante=false; state.edited.montante=false; paint(); };
     document.getElementById('montante').oninput=()=>{
@@ -886,7 +888,7 @@ function paint(){
       +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'% pelo grupo da faixa'):'')+'"></div></div>'
       + pixBlock('contas')
       +'<div class="calc-foot"><div class="card" id="result"></div>'
-      +'<div id="edit-wrap" hidden><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
       +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button></div>';
     document.getElementById('groups').onclick=(ev)=>{
       const b=ev.target.closest('button[data-g]'); if(!b)return;
@@ -915,7 +917,7 @@ function paint(){
       +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'% pelo grupo da faixa'):'')+'"></div></div>'
       + pixBlock('media')
       +'<div class="calc-foot"><div class="card" id="result"></div>'
-      +'<div id="edit-wrap" hidden><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
       +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button></div>';
     document.getElementById('groups').onclick=(ev)=>{
       const b=ev.target.closest('button[data-g]'); if(!b)return;
@@ -1137,7 +1139,7 @@ function refresh(){
       +'<div class="line"><span>Valor Desconto ('+s.desc+'%):</span><span class="red">- '+money(s.disc)+'</span></div>'
       +'<div class="total"><span>VALOR ORÇAMENTO:</span><strong>'+money(s.final)+'</strong></div>';
     if(copy) copy.disabled=!(s.sub>0);
-    if(wrap){ wrap.hidden=true; wrap.style.display='none'; }
+    if(wrap) wrap.classList.toggle('on', s.sub>0);
     const key=state.tab==='media'?'media':'contas';
     if(!state.edited[key]) state.text[key]=state.tab==='media'?templateMedia(s):templateContas(s);
     if(text) text.value=state.text[key]||'';
@@ -1149,7 +1151,7 @@ function refresh(){
       +'<div class="line"><span>Desconto Aplicado ('+s.desc+'%):</span><span class="red">- '+money(s.disc)+'</span></div>'
       +'<div class="total"><span>VALOR ORÇAMENTO:</span><strong>'+money(s.final)+'</strong></div>';
     if(copy) copy.disabled=!(s.montante>0);
-    if(wrap){ wrap.hidden=true; wrap.style.display='none'; }
+    if(wrap) wrap.classList.toggle('on', s.montante>0);
     if(!state.edited.montante) state.text.montante=templateMontante(s);
     if(text) text.value=state.text.montante||'';
   } else {
