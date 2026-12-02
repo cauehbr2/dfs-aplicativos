@@ -1107,34 +1107,11 @@ function sendOperatorToActiveEnd(ops, userId, extra = {}) {
   next.splice(firstPausedIndex(next), 0, { ...moved, ...extra, active: true });
   return assignQueuePositions(next);
 }
-function filterActiveCycleQueueOperators(ops, resetTime = '00:00', lastResetAt, now = new Date()) {
+// Igual ao site (FloatingQueue): quem está no documento permanece.
+// Limpeza real só no wipe do horário armado (ensureQueueAutoReset).
+function filterActiveCycleQueueOperators(ops, _resetTime = '00:00', _lastResetAt, _now = new Date()) {
   if (!Array.isArray(ops)) return [];
-  const parts = String(resetTime || '00:00').split(':');
-  const h = parseInt(parts[0], 10) || 0;
-  const m = parseInt(parts[1], 10) || 0;
-  const cycleStart = new Date(now);
-  cycleStart.setHours(h, m, 0, 0);
-  if (cycleStart.getTime() > now.getTime()) cycleStart.setDate(cycleStart.getDate() - 1);
-  let minValid = cycleStart.getTime();
-  if (lastResetAt) {
-    const manualTs = new Date(lastResetAt).getTime();
-    if (!isNaN(manualTs) && manualTs > minValid) minValid = manualTs;
-  }
-  const today = localDateString(now);
-  const filtered = ops.filter((op) => {
-    let opTime = 0;
-    if (op.enteredAt) opTime = new Date(op.enteredAt).getTime();
-    else if (op.lastMovedAt) {
-      if (typeof op.lastMovedAt === 'string') opTime = new Date(op.lastMovedAt).getTime();
-      else if (op.lastMovedAt && typeof op.lastMovedAt === 'object' && op.lastMovedAt.seconds) {
-        opTime = op.lastMovedAt.seconds * 1000;
-      }
-    }
-    if (opTime && !isNaN(opTime)) return opTime >= minValid;
-    if (op.queueDate && op.queueDate === today) return true;
-    return false;
-  });
-  return assignQueuePositions(filtered);
+  return assignQueuePositions(ops);
 }
 async function readDoc(session, collection, id) {
   const res = await panelRequest('read', { collection, id, dfs_token: session.token });
