@@ -169,6 +169,7 @@
   .pending-item .x { margin-left:auto; color:#71717a; padding:2px 4px; border-radius:6px; }
   .pending-item .x:hover { color:#f87171; background:rgba(239,68,68,.1); }
   form { padding:12px 20px 14px 16px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
+  .form-fixed { flex-shrink:0; display:flex; flex-direction:column; gap:12px; }
   .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:14px; margin-right:4px; }
   .assign-dock {
     flex-shrink:0; margin-top:4px; padding-top:10px;
@@ -1768,7 +1769,7 @@ function paintInner() {
     + '<div class="pending-box" style="text-align:left;min-width:0;max-width:none;flex:1"><span>Pendentes</span>' + paintPendingHeader() + '</div>'
     + '<div class="who" style="margin:0;align-self:center">Conectado: ' + ((dados.me && dados.me.name) || '—') + '</div></div>'
     + '<form id="form">'
-    + '<div class="form-scroll" id="form-scroll">'
+    + '<div class="form-fixed" id="form-fixed">'
     + '<div class="paste-hint">Ctrl+V cola orçamento da calculadora nos campos · Ctrl+V com print cola imagem nas anotações (até 4)</div>'
     + '<div><label class="cap">Tipo do Pedido <span class="req">*</span></label><div class="seg" id="types">'
     + '<button type="button" data-type="contas" class="' + (state.type === 'contas' ? 'on' : '') + '">Op. Contas</button>'
@@ -1783,6 +1784,8 @@ function paintInner() {
     + '<div class="grid2"><div class="rel"><label class="cap">Cliente <span class="req">*</span> ' + (state.clientId ? '<span class="badge">Cadastrado</span>' : '') + '</label>'
     + '<input id="cliente" placeholder="Digite o nome do cliente..." autocomplete="off" required><div class="suggest" id="suggest"></div></div>'
     + '<div class="rel"><label class="cap">WhatsApp / Telefone</label><input id="phone" placeholder="(00) 00000-0000" autocomplete="off"><div class="suggest" id="suggest-phone"></div></div></div>'
+    + '</div>'
+    + '<div class="form-scroll" id="form-scroll">'
     + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante')
       ? renderPedidoBlocksHtml()
       : '')
