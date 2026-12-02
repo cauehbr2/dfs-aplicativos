@@ -17,28 +17,47 @@
   .brand p { margin:2px 0 0; font-size:11px; color:var(--muted); }
   .actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   button { font-family:inherit; }
-  .ghost, .fab, .go, .soft, .pend { border:0; cursor:pointer; border-radius:12px; font-weight:800; }
-  .ghost { background:#18181b; color:#e4e4e7; border:1px solid var(--line); padding:9px 12px; font-size:11px; }
-  .fab { width:38px; height:38px; display:grid; place-items:center; background:linear-gradient(180deg,#34d399,#059669); color:#052e16; box-shadow:0 8px 18px rgba(16,185,129,.25); }
-  .fab.on { background:#27272a; color:#fafafa; box-shadow:none; }
+  .ghost, .fab, .go, .soft, .pend { border:0; cursor:pointer; border-radius:999px; font-weight:800; transition:transform .15s ease, box-shadow .2s ease, filter .2s ease, background .2s ease, border-color .2s ease; }
+  .ghost { background:rgba(24,24,27,.9); color:#e4e4e7; border:1px solid rgba(63,63,70,.85); padding:9px 14px; font-size:11px; box-shadow:0 4px 14px rgba(0,0,0,.2); }
+  .ghost:hover { border-color:#a1a1aa; transform:translateY(-1px); }
+  .fab { width:38px; height:38px; border-radius:14px; display:grid; place-items:center; background:linear-gradient(180deg,#34d399,#059669); color:#052e16; box-shadow:0 8px 18px rgba(16,185,129,.28), inset 0 1px 0 rgba(255,255,255,.25); }
+  .fab:hover { transform:translateY(-1px); filter:brightness(1.06); }
+  .fab.on { background:#27272a; color:#fafafa; box-shadow:none; filter:none; }
   .fab svg { width:18px; height:18px; }
   main { flex:1; min-height:0; overflow:hidden; padding:10px 12px; display:flex; }
-  .panel { width:100%; max-width:896px; margin:0 auto; background:#09090b; border:1px solid var(--line); border-radius:24px; overflow:hidden; display:flex; flex-direction:column; min-height:0; flex:1; box-shadow:0 25px 50px rgba(0,0,0,.35); }
-  .head { display:flex; justify-content:space-between; gap:12px; padding:12px 20px; border-bottom:1px solid rgba(39,39,42,.8); background:rgba(24,24,27,.45); align-items:flex-start; flex-shrink:0; }
-  .head h2 { margin:0; font-size:15px; font-weight:800; letter-spacing:.02em; }
-  .head .sub { margin:3px 0 0; font-size:11px; color:var(--muted); }
+  .panel {
+    width:100%; max-width:896px; margin:0 auto;
+    background:
+      radial-gradient(720px 280px at 12% 0%, rgba(16,185,129,.10), transparent 55%),
+      radial-gradient(520px 240px at 100% 0%, rgba(59,130,246,.07), transparent 50%),
+      #0a0a0c;
+    border:1px solid rgba(52,211,153,.18);
+    border-radius:26px; overflow:hidden; display:flex; flex-direction:column; min-height:0; flex:1;
+    box-shadow:0 28px 60px rgba(0,0,0,.4), 0 0 0 1px rgba(255,255,255,.03) inset;
+    animation:panelIn .35s ease both;
+  }
+  @keyframes panelIn {
+    from { opacity:0; transform:translateY(8px); }
+    to { opacity:1; transform:none; }
+  }
+  .head {
+    display:flex; justify-content:flex-end; gap:12px; padding:10px 18px;
+    border-bottom:1px solid rgba(39,39,42,.55);
+    background:linear-gradient(180deg, rgba(24,24,27,.55), rgba(24,24,27,.22));
+    align-items:flex-start; flex-shrink:0;
+  }
   .who { font-size:11px; color:var(--muted); text-align:right; margin-top:6px; }
-  .pending-box { text-align:right; min-width:150px; max-width:260px; }
+  .pending-box { text-align:right; min-width:150px; max-width:280px; }
   .pending-box > span { display:block; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#fbbf24; margin-bottom:6px; }
   .pending-empty { font-size:11px; color:#71717a; }
   .pending-list { display:flex; flex-direction:column; gap:4px; max-height:88px; overflow:auto; }
-  .pending-item { display:flex; align-items:center; gap:6px; border:1px solid #27272a; background:#09090b; color:#d4d4d8; border-radius:12px; padding:6px 8px; cursor:pointer; text-align:left; width:100%; font-size:11px; font-weight:800; }
-  .pending-item.on { border-color:rgba(245,158,11,.5); background:rgba(245,158,11,.15); color:#fde68a; }
+  .pending-item { display:flex; align-items:center; gap:6px; border:1px solid rgba(63,63,70,.7); background:rgba(9,9,11,.7); color:#d4d4d8; border-radius:999px; padding:6px 10px; cursor:pointer; text-align:left; width:100%; font-size:11px; font-weight:800; transition:border-color .15s ease, background .15s ease; }
+  .pending-item.on { border-color:rgba(245,158,11,.55); background:rgba(245,158,11,.16); color:#fde68a; }
   .pending-item .x { margin-left:auto; color:#71717a; padding:2px 4px; border-radius:6px; }
   .pending-item .x:hover { color:#f87171; background:rgba(239,68,68,.1); }
   form { padding:12px 16px 14px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
-  .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:10px; padding-right:2px; }
-  .assign-block { border:1px solid rgba(39,39,42,.8); background:rgba(9,9,11,.5); border-radius:12px; padding:12px; display:grid; gap:10px; }
+  .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:2px; }
+  .assign-block { border:1px solid rgba(63,63,70,.55); background:rgba(24,24,27,.35); border-radius:18px; padding:12px; display:grid; gap:10px; }
   .assign-block .queue-lab { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:700; color:#d4d4d8; cursor:pointer; flex-wrap:wrap; margin:0; }
   .assign-block .queue-lab input { width:14px; height:14px; accent-color:#10b981; flex-shrink:0; }
   .assign-block select { width:100%; height:40px; font-size:12px; }
@@ -49,24 +68,25 @@
   label.cap { display:block; font-size:11px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; color:#a1a1aa; margin-bottom:6px; }
   label.cap .req { color:var(--green); }
   label.cap .hint { text-transform:none; letter-spacing:0; font-weight:600; color:#71717a; font-size:9px; margin-left:6px; }
-  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:4px; background:#18181b; border:1px solid var(--line); border-radius:16px; }
-  .seg.two { grid-template-columns:1fr 1fr; max-width:280px; height:42px; align-items:center; }
-  .seg button { border:0; border-radius:12px; padding:10px 8px; background:transparent; color:#a1a1aa; font-size:11px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
-  .seg button.on { background:var(--green); color:#052e16; box-shadow:0 4px 12px rgba(16,185,129,.25); }
-  .seg.blue button.on { background:var(--blue); color:#eff6ff; box-shadow:0 4px 12px rgba(59,130,246,.25); }
-  .seg.amber button.on { background:var(--amber); color:#1c1917; box-shadow:0 4px 12px rgba(245,158,11,.25); }
-  .seg.two button.on.hoje { background:var(--green); color:#052e16; }
-  .seg.two button.on.ontem { background:var(--amber); color:#1c1917; }
+  .seg { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:5px; background:rgba(24,24,27,.75); border:1px solid rgba(63,63,70,.55); border-radius:999px; }
+  .seg.two { grid-template-columns:1fr 1fr; max-width:280px; height:44px; align-items:center; }
+  .seg button { border:0; border-radius:999px; padding:10px 8px; background:transparent; color:#a1a1aa; font-size:11px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; transition:transform .15s ease, background .2s ease, color .2s ease, box-shadow .2s ease; }
+  .seg button:hover:not(.on) { color:#e4e4e7; background:rgba(255,255,255,.04); }
+  .seg button.on { background:linear-gradient(180deg,#34d399,#059669); color:#052e16; box-shadow:0 6px 16px rgba(16,185,129,.28), inset 0 1px 0 rgba(255,255,255,.22); transform:translateY(-1px); }
+  .seg.blue button.on { background:linear-gradient(180deg,#60a5fa,#2563eb); color:#eff6ff; box-shadow:0 6px 16px rgba(59,130,246,.28), inset 0 1px 0 rgba(255,255,255,.2); }
+  .seg.amber button.on { background:linear-gradient(180deg,#fbbf24,#d97706); color:#1c1917; box-shadow:0 6px 16px rgba(245,158,11,.28), inset 0 1px 0 rgba(255,255,255,.2); }
+  .seg.two button.on.hoje { background:linear-gradient(180deg,#34d399,#059669); color:#052e16; }
+  .seg.two button.on.ontem { background:linear-gradient(180deg,#fbbf24,#d97706); color:#1c1917; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
   .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
   .grid4 { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
-  input, select, textarea { width:100%; background:#18181b; border:1px solid #27272a; border-radius:12px; color:#fff; padding:10px 12px; font-size:13px; outline:none; }
-  input:focus, select:focus, textarea:focus { border-color:#10b981; }
+  input, select, textarea { width:100%; background:rgba(24,24,27,.88); border:1px solid rgba(63,63,70,.7); border-radius:14px; color:#fff; padding:10px 12px; font-size:13px; outline:none; transition:border-color .15s ease, box-shadow .15s ease; }
+  input:focus, select:focus, textarea:focus { border-color:rgba(52,211,153,.7); box-shadow:0 0 0 3px rgba(16,185,129,.15); }
   textarea { min-height:48px; max-height:48px; resize:none; }
   .groups { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
-  .groups button { flex:1; min-width:84px; border:0; border-radius:10px; padding:8px; background:#27272a; color:#d4d4d8; font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
-  .groups button.on { background:#10b981; color:#052e16; }
-  .mont-box { padding:14px; background:rgba(59,130,246,.05); border:1px solid rgba(59,130,246,.2); border-radius:16px; display:grid; gap:12px; }
+  .groups button { flex:1; min-width:84px; border:0; border-radius:999px; padding:8px; background:rgba(39,39,42,.9); color:#d4d4d8; font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; transition:transform .15s ease, background .2s ease, color .2s ease, box-shadow .2s ease; }
+  .groups button.on { background:linear-gradient(180deg,#34d399,#059669); color:#052e16; box-shadow:0 4px 12px rgba(16,185,129,.25); transform:translateY(-1px); }
+  .mont-box { padding:14px; background:rgba(59,130,246,.07); border:1px solid rgba(59,130,246,.22); border-radius:18px; display:grid; gap:12px; }
   .mont-box .title { font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#60a5fa; }
   .opbox .row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
   .opbox .row label { display:inline-flex; align-items:center; gap:6px; font-size:11px; color:#a1a1aa; cursor:pointer; text-transform:none; letter-spacing:0; font-weight:700; margin:0; }
@@ -93,13 +113,13 @@
   .hint { font-size:10px; color:#71717a; margin-top:2px; }
   .notes-wrap > .hint { display:none; }
   .pedido-card .notes-wrap .hint { display:block; }
-  .summary { background:rgba(24,24,27,.9); border:1px solid var(--line); border-radius:16px; padding:10px; display:grid; gap:8px; flex-shrink:0; }
+  .summary { background:rgba(24,24,27,.72); border:1px solid rgba(63,63,70,.5); border-radius:18px; padding:12px; display:grid; gap:8px; flex-shrink:0; box-shadow:0 10px 28px rgba(0,0,0,.2); }
   .summary .top { display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .summary .top span { font-size:11px; color:#a1a1aa; font-weight:800; letter-spacing:.06em; text-transform:uppercase; }
   .summary .top em { font-style:normal; font-size:10px; color:#71717a; }
   .sum-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
-  .sum-card { background:rgba(9,9,11,.6); border:1px solid rgba(39,39,42,.6); border-radius:12px; padding:10px; }
-  .sum-card.total { background:rgba(6,78,59,.3); border-color:rgba(6,95,70,.4); }
+  .sum-card { background:rgba(9,9,11,.55); border:1px solid rgba(63,63,70,.45); border-radius:14px; padding:10px; }
+  .sum-card.total { background:linear-gradient(160deg, rgba(6,78,59,.42), rgba(16,185,129,.12)); border-color:rgba(52,211,153,.35); box-shadow:0 0 0 1px rgba(52,211,153,.08) inset; }
   .sum-card span { display:block; font-size:10px; color:#71717a; font-weight:800; letter-spacing:.06em; text-transform:uppercase; margin-bottom:2px; }
   .sum-card.total span { color:rgba(52,211,153,.9); }
   .sum-card strong { display:block; font-size:13px; }
@@ -111,10 +131,16 @@
   .blog-line strong { color:var(--pink); font-weight:800; }
   .blog-input { width:140px; background:#09090b; border:1px solid #27272a; border-radius:10px; color:#34d399; font-weight:800; padding:8px 10px; font-size:13px; }
   .foot { display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid rgba(39,39,42,.8); flex-wrap:wrap; }
-  .soft { background:#18181b; color:#d4d4d8; padding:11px 16px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
-  .pend { background:rgba(245,158,11,.15); color:#fcd34d; border:1px solid rgba(245,158,11,.4); padding:11px 16px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
-  .go { background:var(--green); color:#052e16; padding:11px 18px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; box-shadow:0 8px 18px rgba(16,185,129,.2); }
-  .go:disabled { opacity:.5; cursor:wait; }
+  .soft { background:rgba(24,24,27,.95); color:#d4d4d8; border:1px solid rgba(63,63,70,.75); padding:11px 16px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  .soft:hover { border-color:#a1a1aa; transform:translateY(-1px); }
+  .pend { background:rgba(245,158,11,.16); color:#fcd34d; border:1px solid rgba(245,158,11,.42); padding:11px 16px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
+  .pend:hover { transform:translateY(-1px); filter:brightness(1.05); }
+  .go { background:linear-gradient(180deg,#34d399,#059669); color:#052e16; padding:11px 18px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; box-shadow:0 8px 20px rgba(16,185,129,.28), inset 0 1px 0 rgba(255,255,255,.22); position:relative; overflow:hidden; }
+  .go::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(105deg, transparent 38%, rgba(255,255,255,.32) 50%, transparent 62%); transform:translateX(-130%); animation:btnShine 2.8s ease-in-out infinite; }
+  @keyframes btnShine { 0%, 40% { transform:translateX(-130%); } 70%, 100% { transform:translateX(130%); } }
+  .go:hover { transform:translateY(-1px); filter:brightness(1.06); }
+  .go:disabled { opacity:.5; cursor:wait; transform:none; filter:none; }
+  .go:disabled::after { display:none; }
   .toast { position:fixed; right:18px; bottom:18px; background:#14532d; color:#bbf7d0; border:1px solid #166534; padding:12px 14px; border-radius:12px; font-size:13px; font-weight:700; display:none; z-index:50; max-width:360px; }
   .toast.err { background:#450a0a; color:#fecaca; border-color:#7f1d1d; }
   .corner-version { position:fixed; right:14px; bottom:8px; z-index:20; color:#71717a; font-size:11px; font-weight:700; letter-spacing:.04em; pointer-events:none; }
@@ -233,10 +259,10 @@
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       </div>
       <div>
-        <h1>Registro Central — <span id="company">Minha Empresa</span></h1>
-        <p id="brand-sub">Cadastre o pedido com bases sincronizadas para a fila operacional</p>
+        <h1 id="company-title"><span id="company">Empresa</span></h1>
+        <p id="brand-sub">Registro de pedidos · fila operacional</p>
         <div id="company-pick-bar" style="display:none;margin-top:8px;max-width:320px">
-          <label class="cap" style="margin:0 0 4px">Empresa <span class="req">*</span></label>
+          <label class="cap" style="margin:0 0 4px">Trocar empresa</label>
           <select id="company-pick-top" style="width:100%"></select>
         </div>
       </div>
@@ -1539,8 +1565,7 @@ function paintInner() {
   }
   if (dados.needPermission || dados.canRegister === false) {
     const who = (dados.me && dados.me.name) ? String(dados.me.name) : 'sua conta';
-    const company = dados.companyName || 'Registro Central';
-    document.getElementById('company').textContent = company;
+    setCompanyBrand(dados.companyName || 'Empresa');
     setRegistroChrome('denied');
     document.getElementById('app').innerHTML =
       '<div class="perm-wrap">'
@@ -1561,7 +1586,7 @@ function paintInner() {
   const companies = Array.isArray(dados.companies) ? dados.companies : [];
   const showCompanySelect = !!dados.showCompanySelect || String((dados.me && dados.me.role) || '') === 'ADM_MASTER' || companies.length > 1;
   const currentCompanyId = String((dados.me && dados.me.companyId) || '') || '';
-  document.getElementById('company').textContent = dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa');
+  setCompanyBrand(dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa'));
   const topPick = document.getElementById('company-pick-bar');
   const topSelect = document.getElementById('company-pick-top');
   if (topPick && topSelect) {
@@ -1574,14 +1599,7 @@ function paintInner() {
   if (dados.needsCompany || !currentCompanyId) {
     document.getElementById('app').innerHTML =
       '<div class="empty"><h3>Selecione a empresa</h3>'
-      + '<p>Escolha a empresa no topo para carregar faixas, clientes e operadores.</p>'
-      + (showCompanySelect
-        ? ('<div style="margin:16px auto 0;max-width:320px;text-align:left"><label class="cap">Empresa <span class="req">*</span></label>'
-          + '<select id="company-pick">' + topSelect.innerHTML + '</select></div>')
-        : '')
-      + '</div>';
-    const mid = document.getElementById('company-pick');
-    if (mid) mid.onchange = () => switchCompany(mid.value);
+      + '<p>Escolha a empresa no seletor do topo. O título passa a ser a empresa escolhida.</p></div>';
     return;
   }
   const ranges = rangesOfGrupo();
@@ -1598,12 +1616,6 @@ function paintInner() {
   const app = document.getElementById('app');
   const showContas = state.type === 'contas' || state.type === 'media' || state.type === 'multi';
   const showMontante = state.type === 'montante' || state.type === 'multi';
-  const companyField = showCompanySelect
-    ? ('<div><label class="cap">Empresa <span class="req">*</span></label><select id="company-pick">'
-      + '<option value="">Selecione uma empresa</option>'
-      + companies.map((c) => '<option value="' + c.id + '"' + (c.id === currentCompanyId ? ' selected' : '') + '>' + (c.name || c.id) + '</option>').join('')
-      + '</select></div>')
-    : '';
   // Site (contas/montante): Operador + Repasse ficam DEPOIS de Anotações, ANTES do Resumo.
   const operadorSelect =
     '<select id="assign"><option value="">Sem operador designado (Livre na fila)</option>'
@@ -1633,11 +1645,9 @@ function paintInner() {
     + '</div></div>';
 
   app.innerHTML =
-    '<div class="head"><div class="brand" style="gap:12px;padding:0;border:0;background:transparent">'
-    + '<div class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 5.5H20l-4.5 3.3 1.7 5.4L12 14.8 6.8 17.2l1.7-5.4L4 8.5h6.2z"/></svg></div>'
-    + '<div><h2>Registro Central de Pedido</h2><p class="sub">Cadastre o pedido com bases sincronizadas para a fila operacional</p></div></div>'
-    + '<div class="pending-box"><span>Pendentes</span>' + paintPendingHeader()
-    + '<div class="who">Conectado: ' + (dados.me.name || '—') + '</div></div></div>'
+    '<div class="head">'
+    + '<div class="pending-box" style="text-align:left;min-width:0;max-width:none;flex:1"><span>Pendentes</span>' + paintPendingHeader() + '</div>'
+    + '<div class="who" style="margin:0;align-self:center">Conectado: ' + (dados.me.name || '—') + '</div></div>'
     + '<form id="form">'
     + '<div class="form-scroll" id="form-scroll">'
     + '<div class="paste-hint">Ctrl+V cola orçamento da calculadora nos campos · Ctrl+V com print cola imagem nas anotações (até 4)</div>'
@@ -1651,7 +1661,6 @@ function paintInner() {
     + '<button type="button" data-day="ontem" class="' + (state.day === 'ontem' ? 'on ontem' : '') + '">Ontem</button>'
     + '<button type="button" data-day="hoje" class="' + (state.day === 'hoje' ? 'on hoje' : '') + '">Hoje</button>'
     + '</div></div>'
-    + companyField
     + '<div class="grid2"><div class="rel"><label class="cap">Cliente <span class="req">*</span> ' + (state.clientId ? '<span class="badge">Cadastrado</span>' : '') + '</label>'
     + '<input id="cliente" placeholder="Digite o nome do cliente..." autocomplete="off" required><div class="suggest" id="suggest"></div></div>'
     + '<div class="rel"><label class="cap">WhatsApp / Telefone</label><input id="phone" placeholder="(00) 00000-0000" autocomplete="off"><div class="suggest" id="suggest-phone"></div></div></div>'
@@ -1726,10 +1735,6 @@ function paintInner() {
     state.day = btn.dataset.day;
     paint();
   };
-  const companyPick = document.getElementById('company-pick');
-  if (companyPick) {
-    companyPick.onchange = () => switchCompany(companyPick.value);
-  }
   document.querySelectorAll('[data-pend]').forEach((btn) => {
     btn.onclick = (ev) => {
       if (ev.target.closest('[data-del]')) return;
@@ -2268,6 +2273,12 @@ function isRegistroDenied() {
   const d = state.dados;
   return !!(d && (d.needPermission || d.canRegister === false));
 }
+function setCompanyBrand(name) {
+  const label = String(name || '').trim() || 'Empresa';
+  const el = document.getElementById('company');
+  if (el) el.textContent = label;
+  postHost('title:' + label);
+}
 function setRegistroChrome(mode) {
   const denied = mode === 'denied';
   const fila = document.getElementById('goto-fila');
@@ -2281,11 +2292,11 @@ function setRegistroChrome(mode) {
     if (denied) calc.classList.remove('on');
   }
   if (logout) logout.style.display = denied ? 'none' : '';
-  if (pick) pick.style.display = denied ? 'none' : pick.style.display;
+  if (pick && denied) pick.style.display = 'none';
   if (sub) {
     sub.textContent = denied
       ? 'Acesso restrito nesta conta'
-      : 'Cadastre o pedido com bases sincronizadas para a fila operacional';
+      : 'Registro de pedidos · fila operacional';
   }
   if (denied) postHost('calc-close');
 }
