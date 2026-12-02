@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.0.96",
+                    "version":  "1.0.97",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -77,7 +77,7 @@
                                   "pedidos-link.ui",
                                   "pedidos-login.ui"
                               ],
-                    "note":  "fundo-forte-logo-suave"
+                    "note":  "pelicula-cards-mais-transparente"
                 },
     "registro":  {
                      "version":  "1.1.40",
