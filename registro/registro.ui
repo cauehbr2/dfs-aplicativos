@@ -307,20 +307,8 @@ function toast(msg, err) {
 function postHost(msg) {
   if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(msg);
 }
-function localFetchError(err) {
-  const msg = String((err && err.message) || err || '');
-  if (/failed to fetch|networkerror|load failed|fetch.*abort/i.test(msg)) {
-    return 'O serviço local do Registro parou. Espere 3 segundos e tente de novo — ou feche e abra o app.';
-  }
-  return msg || 'Não registrei o pedido.';
-}
 async function postJson(url, body) {
-  let res;
-  try {
-    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
-  } catch (err) {
-    throw new Error(localFetchError(err));
-  }
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; }
@@ -476,25 +464,38 @@ function campaignHasModuleDiscounts(campaign, module) {
   return (Number(campaign.discountMontantes) || 0) > 0;
 }
 function campaignAppliesToModule(campaign, module) {
+  // Só entra no módulo se a campanha tiver desconto desse módulo (ou Média herda Contas).
   if (campaignHasModuleDiscounts(campaign, module)) return true;
-  if (campaign.category === 'Contas') return module === 'contas';
+  if (module === 'media' && campaignHasModuleDiscounts(campaign, 'contas')) return true;
+  if (campaign.category === 'Contas') return module === 'contas' && campaignHasModuleDiscounts(campaign, 'contas');
   if (campaign.category === 'Media') return module === 'media';
-  if (campaign.category === 'Montantes' || campaign.category === 'Montante') return module === 'montante';
-  return true;
+  if (campaign.category === 'Montantes' || campaign.category === 'Montante') {
+    return module === 'montante' && campaignHasModuleDiscounts(campaign, 'montante');
+  }
+  // Ambos / sem categoria: sem desconto do módulo → não aplica (evita 0% / desconto cruzado).
+  return false;
 }
 function isCampaignLive(item) {
   if (!item) return false;
-  const st = String(item.status || '').toLowerCase();
-  if (st === 'inactive' || st === 'inativa' || st === 'encerrada' || st === 'pausada') return false;
-  // Igual à calculadora: Ativa/Agendada/programada e qualquer status não-inativo entra se a data bater.
+  const st = String(item.status || '').trim();
+  const stLow = st.toLowerCase();
+  if (stLow === 'inactive' || stLow === 'inativa' || stLow === 'encerrada' || stLow === 'pausada') return false;
+  if (st && st !== 'Ativa' && st !== 'Agendada' && stLow !== 'ativa' && stLow !== 'agendada') return false;
   const today = new Date().toISOString().slice(0, 10);
   if (item.startDate && today < String(item.startDate).slice(0, 10)) return false;
   if (item.endDate && today > String(item.endDate).slice(0, 10)) return false;
   return true;
 }
 function activeCampaignFor(module) {
-  const list = ((state.dados && state.dados.campaigns) || []).filter(isCampaignLive);
+  const companyId = String((state.dados && state.dados.me && state.dados.me.companyId) || (state.dados && state.dados.companyId) || '').trim();
+  const list = ((state.dados && state.dados.campaigns) || []).filter((c) => {
+    if (!isCampaignLive(c)) return false;
+    if (!companyId) return false;
+    const cid = String(c.companyId || '').trim();
+    return !cid || cid === companyId;
+  });
   if (!list.length) return null;
+  list.sort((a, b) => (a.panelKind === 'semanal' ? 1 : 0) - (b.panelKind === 'semanal' ? 1 : 0));
   return list.find((c) => campaignAppliesToModule(c, module)) || null;
 }
 function rulesForGroup(rules, groupLabel) {
@@ -1467,8 +1468,7 @@ function paintInner() {
   snapForm();
   const snap = state.formSnap || {};
   const companies = Array.isArray(dados.companies) ? dados.companies : [];
-  // Só ADM geral escolhe empresa. Quem já entra pelo vínculo/link da empresa não vê o seletor.
-  const showCompanySelect = !!dados.showCompanySelect;
+  const showCompanySelect = !!dados.showCompanySelect || String((dados.me && dados.me.role) || '') === 'ADM_MASTER' || companies.length > 1;
   const currentCompanyId = String((dados.me && dados.me.companyId) || '') || '';
   document.getElementById('company').textContent = dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa');
   const topPick = document.getElementById('company-pick-bar');
@@ -1496,10 +1496,6 @@ function paintInner() {
   const ranges = rangesOfGrupo();
   const rates = ratesOfGrupo();
   const ops = operatorsForType();
-  const allRanges = (dados && dados.ranges) || [];
-  const syncWarn = currentCompanyId && !allRanges.length
-    ? '<div class="empty" style="margin:0 0 12px;padding:12px 14px;border:1px solid rgba(248,113,113,.35);background:rgba(127,29,29,.25)"><strong style="color:#fecaca">Catálogo da empresa vazio</strong><p style="margin:6px 0 0;color:#fca5a5;font-size:12px">Faixas/taxas não vieram do painel. Feche o Registro, abra de novo pelo link da empresa e atualize o app.</p></div>'
-    : '';
   const qtdSnap = Number(snap.qtd) || 1;
   const montSnap = Number(snap.montante) || 0;
   const campContas = campaignPct('contas', state.grupo, null, qtdSnap);
@@ -1554,7 +1550,6 @@ function paintInner() {
     + '<form id="form">'
     + '<div class="form-scroll" id="form-scroll">'
     + '<div class="paste-hint">Ctrl+V cola orçamento da calculadora nos campos · Ctrl+V com print cola imagem nas anotações (até 4)</div>'
-    + syncWarn
     + '<div><label class="cap">Tipo do Pedido <span class="req">*</span></label><div class="seg" id="types">'
     + '<button type="button" data-type="contas" class="' + (state.type === 'contas' ? 'on' : '') + '">Op. Contas</button>'
     + '<button type="button" data-type="media" class="' + (state.type === 'media' ? 'on' : '') + '">Op. Média</button>'
