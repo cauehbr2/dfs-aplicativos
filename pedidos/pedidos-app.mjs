@@ -1320,45 +1320,98 @@ async function ensureQueueAutoReset(session, settingsDoc) {
   ]);
   return { ...(settings || {}), ...mark };
 }
-async function loadQueueState(session) {
-  try {
-    let [settingsDoc, contasDoc, montanteDoc, mediaDoc] = await Promise.all([
-      readDoc(session, 'queueSettings', 'global'),
+let queueMembersCache = { companyId: '', at: 0, ids: null };
+
+async function memberIdsForCompany(session, companyId) {
+  const cid = String(companyId || '').trim();
+  if (!cid) return new Set();
+  const now = Date.now();
+  if (queueMembersCache.companyId === cid && queueMembersCache.ids && (now - queueMembersCache.at) < 15000) {
+    return queueMembersCache.ids;
+  }
+  const users = await panelRequest('query', { collection: 'users', limit: 0, dfs_token: session.token })
+    .then((res) => rowsOf(res))
+    .catch(() => []);
+  const ids = new Set();
+  users.forEach((user) => {
+    const id = String((user && user.id) || '').trim();
+    if (!id) return;
+    if (userBelongsToCompany(user, cid)) ids.add(id);
+  });
+  queueMembersCache = { companyId: cid, at: now, ids };
+  return ids;
+}
+
+function filterQueueOpsForCompany(ops, memberIds) {
+  const list = Array.isArray(ops) ? ops : [];
+  if (!memberIds) return assignQueuePositions(list);
+  return assignQueuePositions(list.filter((op) => memberIds.has(String((op && op.userId) || ''))));
+}
+
+async function scopeQueueStateToCompany(session, state) {
+  const cid = String((session && session.companyId) || '').trim();
+  // Sem empresa no escopo: não mostra fila de outra empresa.
+  if (!cid) {
+    return {
+      ...queueStateFromOps(session, [], [], state, []),
+      companyId: '',
+    };
+  }
+  const members = await memberIdsForCompany(session, cid);
+  const scoped = queueStateFromOps(
+    session,
+    filterQueueOpsForCompany(state.contas, members),
+    filterQueueOpsForCompany(state.montante, members),
+    state,
+    filterQueueOpsForCompany(state.media, members)
+  );
+  return { ...scoped, companyId: cid };
+}
+
+async function loadQueueStateRaw(session) {
+  let [settingsDoc, contasDoc, montanteDoc, mediaDoc] = await Promise.all([
+    readDoc(session, 'queueSettings', 'global'),
+    readDoc(session, 'queueSectors', 'contas'),
+    readDoc(session, 'queueSectors', 'montante'),
+    readDoc(session, 'queueSectors', 'media').catch(() => null),
+  ]);
+  settingsDoc = await ensureQueueAutoReset(session, settingsDoc || {});
+  if (settingsDoc && (settingsDoc.lastResetType === 'auto')) {
+    const refreshed = await Promise.all([
       readDoc(session, 'queueSectors', 'contas'),
       readDoc(session, 'queueSectors', 'montante'),
       readDoc(session, 'queueSectors', 'media').catch(() => null),
     ]);
-    settingsDoc = await ensureQueueAutoReset(session, settingsDoc || {});
-    if (settingsDoc && (settingsDoc.lastResetType === 'auto')) {
-      // releitura se limpou setores
-      const refreshed = await Promise.all([
-        readDoc(session, 'queueSectors', 'contas'),
-        readDoc(session, 'queueSectors', 'montante'),
-        readDoc(session, 'queueSectors', 'media').catch(() => null),
-      ]);
-      contasDoc = refreshed[0];
-      montanteDoc = refreshed[1];
-      mediaDoc = refreshed[2];
-    }
-    const resetTime = (settingsDoc && settingsDoc.resetTime) || '00:00';
-    const lastResetAt = settingsDoc && settingsDoc.lastResetAt;
-    const lastResetType = (settingsDoc && settingsDoc.lastResetType) || '';
-    const contas = filterActiveCycleQueueOperators((contasDoc && contasDoc.operators) || [], resetTime, lastResetAt);
-    const montante = filterActiveCycleQueueOperators((montanteDoc && montanteDoc.operators) || [], resetTime, lastResetAt);
-    const media = filterActiveCycleQueueOperators((mediaDoc && mediaDoc.operators) || [], resetTime, lastResetAt);
-    const state = queueStateFromOps(session, contas, montante, {
-      resetTime,
-      lastResetAt,
-      lastResetType,
-      resetDate: (settingsDoc && settingsDoc.resetDate) || '',
-      resetMode: (settingsDoc && settingsDoc.resetMode) || '',
-      resetArmedAt: (settingsDoc && settingsDoc.resetArmedAt) || '',
-    }, media);
+    contasDoc = refreshed[0];
+    montanteDoc = refreshed[1];
+    mediaDoc = refreshed[2];
+  }
+  const resetTime = (settingsDoc && settingsDoc.resetTime) || '00:00';
+  const lastResetAt = settingsDoc && settingsDoc.lastResetAt;
+  const lastResetType = (settingsDoc && settingsDoc.lastResetType) || '';
+  const contas = filterActiveCycleQueueOperators((contasDoc && contasDoc.operators) || [], resetTime, lastResetAt);
+  const montante = filterActiveCycleQueueOperators((montanteDoc && montanteDoc.operators) || [], resetTime, lastResetAt);
+  const media = filterActiveCycleQueueOperators((mediaDoc && mediaDoc.operators) || [], resetTime, lastResetAt);
+  return queueStateFromOps(session, contas, montante, {
+    resetTime,
+    lastResetAt,
+    lastResetType,
+    resetDate: (settingsDoc && settingsDoc.resetDate) || '',
+    resetMode: (settingsDoc && settingsDoc.resetMode) || '',
+    resetArmedAt: (settingsDoc && settingsDoc.resetArmedAt) || '',
+  }, media);
+}
+
+async function loadQueueState(session) {
+  try {
+    const raw = await loadQueueStateRaw(session);
+    const state = await scopeQueueStateToCompany(session, raw);
     writeQueueStateCache(state);
     return state;
   } catch (e) {
     const cached = readQueueStateCache();
-    if (cached && cached.ok) {
+    const cid = String((session && session.companyId) || '').trim();
+    if (cached && cached.ok && String(cached.companyId || '') === cid) {
       return { ...cached, offline: true, message: 'Site fora do ar — fila do último estado neste PC.' };
     }
     throw e;
@@ -1404,29 +1457,32 @@ async function queueAction(session, action, sector) {
   const meId = String(session.userId || '');
   const meName = String(session.name || 'Operador');
   if (!meId) throw new Error('Entre de novo para usar a fila.');
-  let state;
+  // Mutação na lista completa do site; a tela recebe só a empresa do escopo.
+  let raw;
   try {
-    state = await loadQueueState(session);
+    raw = await loadQueueStateRaw(session);
   } catch (e) {
     const cached = readQueueStateCache();
     if (!cached || !cached.ok) throw e;
-    state = { ...cached, offline: true };
+    raw = { ...cached, offline: true };
   }
-  let ops = sectorId === 'montante'
-    ? (state.montante || []).slice()
+  const members = await memberIdsForCompany(session, session.companyId).catch(() => new Set());
+  const scoped = await scopeQueueStateToCompany(session, raw);
+  let scopedOps = sectorId === 'montante'
+    ? (scoped.montante || []).slice()
     : sectorId === 'media'
-      ? (state.media || state.contas || []).slice()
-      : (state.contas || []).slice();
+      ? (scoped.media || scoped.contas || []).slice()
+      : (scoped.contas || []).slice();
   const todayStr = localDateString();
   const nowIso = new Date().toISOString();
   let logAction = action;
   let note = '';
 
   if (action === 'enter') {
-    if (ops.some((op) => String(op.userId) === meId)) {
-      return { ok: true, already: true, ...state };
+    if (scopedOps.some((op) => String(op.userId) === meId)) {
+      return { ok: true, already: true, ...scoped };
     }
-    ops = insertAtActiveEnd(ops, {
+    scopedOps = insertAtActiveEnd(scopedOps, {
       userId: meId,
       name: meName,
       position: 0,
@@ -1437,26 +1493,26 @@ async function queueAction(session, action, sector) {
     });
     logAction = 'enter';
   } else if (action === 'leave') {
-    ops = assignQueuePositions(ops.filter((op) => String(op.userId) !== meId));
+    scopedOps = assignQueuePositions(scopedOps.filter((op) => String(op.userId) !== meId));
     logAction = 'leave';
   } else if (action === 'pause') {
-    const idx = ops.findIndex((op) => String(op.userId) === meId);
+    const idx = scopedOps.findIndex((op) => String(op.userId) === meId);
     if (idx < 0) throw new Error('Você não está nesta fila.');
-    const isActive = ops[idx].active !== false;
+    const isActive = scopedOps[idx].active !== false;
     if (isActive) {
-      ops = sendOperatorToPausedEnd(ops, meId);
+      scopedOps = sendOperatorToPausedEnd(scopedOps, meId);
       logAction = 'pause';
       note = 'Finalizou turno';
     } else {
-      ops = sendOperatorToActiveEnd(ops, meId, { lastMovedAt: nowIso, queueDate: todayStr });
+      scopedOps = sendOperatorToActiveEnd(scopedOps, meId, { lastMovedAt: nowIso, queueDate: todayStr });
       logAction = 'resume';
       note = 'Voltou ao ativo';
     }
   } else if (action === 'pass') {
-    const first = ops.find((op) => op.active !== false);
+    const first = scopedOps.find((op) => op.active !== false);
     if (!first) throw new Error('Não há operadores ativos nesta fila.');
     if (String(first.userId) !== meId) throw new Error('Somente o operador da vez pode avançar a fila.');
-    ops = sendOperatorToActiveEnd(ops, meId, { lastMovedAt: nowIso, queueDate: todayStr });
+    scopedOps = sendOperatorToActiveEnd(scopedOps, meId, { lastMovedAt: nowIso, queueDate: todayStr });
     logAction = 'pass';
   }
 
@@ -1469,9 +1525,18 @@ async function queueAction(session, action, sector) {
     actorName: meName,
     note,
   };
-  const nextContas = sectorId === 'contas' ? ops : (state.contas || []);
-  const nextMontante = sectorId === 'montante' ? ops : (state.montante || []);
-  const localState = queueStateFromOps(session, nextContas, nextMontante, state);
+  // Preserva quem é de outra empresa no documento global do site.
+  const fullSector = sectorId === 'montante'
+    ? (raw.montante || [])
+    : sectorId === 'media'
+      ? (raw.media || raw.contas || [])
+      : (raw.contas || []);
+  const others = fullSector.filter((op) => !members.has(String((op && op.userId) || '')));
+  const ops = assignQueuePositions(scopedOps.concat(others));
+  const nextContas = sectorId === 'contas' ? ops : (raw.contas || []);
+  const nextMontante = sectorId === 'montante' ? ops : (raw.montante || []);
+  const nextMedia = sectorId === 'media' ? ops : (raw.media || []);
+  const localState = await scopeQueueStateToCompany(session, queueStateFromOps(session, nextContas, nextMontante, raw, nextMedia));
   writeQueueStateCache(localState);
 
   try {
@@ -1657,6 +1722,9 @@ async function setSessionCompany(session, companyId) {
     companyId: hit.id,
     companyName: hit.name,
   });
+  // Troca de empresa: limpa cache da fila pra não listar gente da empresa anterior.
+  queueMembersCache = { companyId: '', at: 0, ids: null };
+  try { fs.unlinkSync(queueStateFile); } catch (e) {}
   return readSession();
 }
 async function loadRegistroDados(session) {
@@ -2548,6 +2616,8 @@ const server = http.createServer((req, res) => {
               companyId,
               companyName: preferred.name || companyId,
             });
+            queueMembersCache = { companyId: '', at: 0, ids: null };
+            try { fs.unlinkSync(queueStateFile); } catch (e) {}
             session = readSession() || session;
             companyId = String(session.companyId || companyId).trim();
           }
@@ -2734,7 +2804,8 @@ const server = http.createServer((req, res) => {
       .then((state) => sendJson(res, 200, state))
       .catch(() => {
         const cached = readQueueStateCache();
-        if (cached && cached.ok) {
+        const cid = String(session.companyId || '').trim();
+        if (cached && cached.ok && String(cached.companyId || '') === cid) {
           sendJson(res, 200, { ...cached, offline: true, message: 'Site fora do ar — fila do último estado neste PC.' });
           return;
         }
