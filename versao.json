@@ -77,7 +77,7 @@
                                   "pedidos-link.ui",
                                   "pedidos-login.ui"
                               ],
-                    "note":  "sem-pontas-pretas-atualizacao"
+                    "note":  "sem-pontas-pretas-mantem-efeito"
                 },
     "registro":  {
                      "version":  "1.1.40",
