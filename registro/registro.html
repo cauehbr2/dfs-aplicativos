@@ -211,7 +211,28 @@
   .soft-tip.on { opacity:1; transform:translateY(0); }
   form { padding:12px 20px 14px 16px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
   .form-fixed { flex-shrink:0; display:flex; flex-direction:column; gap:12px; }
-  .form-scroll { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px; padding-right:14px; margin-right:4px; }
+  .form-scroll-wrap {
+    position:relative; flex:1; min-height:0; display:flex; flex-direction:column;
+  }
+  .form-scroll-wrap::before,
+  .form-scroll-wrap::after {
+    content:""; position:absolute; left:0; right:10px; height:26px; z-index:6;
+    pointer-events:none; opacity:0; transition:opacity .15s ease;
+  }
+  .form-scroll-wrap::before {
+    top:0;
+    background:linear-gradient(180deg, #09090b 0%, rgba(9,9,11,.85) 40%, transparent 100%);
+  }
+  .form-scroll-wrap::after {
+    bottom:0;
+    background:linear-gradient(0deg, #09090b 0%, rgba(9,9,11,.85) 40%, transparent 100%);
+  }
+  .form-scroll-wrap.fade-top::before { opacity:1; }
+  .form-scroll-wrap.fade-bot::after { opacity:1; }
+  .form-scroll {
+    flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px;
+    padding:8px 14px 14px 0; margin-right:4px;
+  }
   .assign-dock {
     flex-shrink:0; margin-top:4px; padding-top:10px;
     border-top:1px solid rgba(39,39,42,.7);
@@ -1860,6 +1881,7 @@ function paintInner() {
     + '<input id="cliente" placeholder="Digite o nome do cliente..." autocomplete="off" required><div class="suggest" id="suggest"></div></div>'
     + '<div class="rel"><label class="cap">WhatsApp / Telefone</label><input id="phone" placeholder="(00) 00000-0000" autocomplete="off"><div class="suggest" id="suggest-phone"></div></div></div>'
     + '</div>'
+    + '<div class="form-scroll-wrap" id="form-scroll-wrap">'
     + '<div class="form-scroll" id="form-scroll">'
     + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante')
       ? renderPedidoBlocksHtml()
@@ -1900,7 +1922,7 @@ function paintInner() {
         + '<textarea id="notes" rows="2" placeholder="Instruções específicas para a operação... Ctrl+V cola uma imagem"></textarea>'
         + '<div class="imgs" id="imgs"></div><div class="hint">Ctrl+V cola um print. Até 4 imagens.</div></div>')
       : '')
-    + '</div>'
+    + '</div></div>'
     + '<div class="assign-dock">'
     + (state.type === 'multi' ? operadorFieldMulti : '')
     + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante') ? operadorERepasseBlock : '')
@@ -2110,6 +2132,20 @@ function paintInner() {
   paintImages();
   paintSummary();
   updateApostaHint();
+  wireFormScrollFade();
+}
+function wireFormScrollFade() {
+  const wrap = document.getElementById('form-scroll-wrap');
+  const scroll = document.getElementById('form-scroll');
+  if (!wrap || !scroll) return;
+  const sync = () => {
+    const top = scroll.scrollTop > 4;
+    const bot = scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 4;
+    wrap.classList.toggle('fade-top', top);
+    wrap.classList.toggle('fade-bot', bot);
+  };
+  scroll.onscroll = sync;
+  requestAnimationFrame(sync);
 }
 function qtdFromMontanteRules(value) {
   const rules = ((state.dados && state.dados.rules) || []).filter((r) => !r.grupo || String(r.grupo) === state.montanteGrupo);
