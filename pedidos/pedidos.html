@@ -27,6 +27,11 @@
     background-size: 28px 28px, 28px 28px, auto, auto;
     background-position: 20px 20px, 20px 20px, 0 0, 0 0;
   }
+  body::after {
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background: url("/elite-cpa-logo-fundo.png") center 46% / min(340px, 42vw) no-repeat;
+    opacity:.11;
+  }
   ::-webkit-scrollbar { width:8px; height:8px; }
   ::-webkit-scrollbar-track { background:transparent; }
   ::-webkit-scrollbar-thumb {

@@ -583,7 +583,7 @@ function registroDeniedPayload(session) {
     ok: true,
     needPermission: true,
     canRegister: false,
-    message: 'Entre em contato com o administrador para liberar a permissão.',
+    message: 'Entre em contato com o administrador da empresa para liberar a permissão.',
     me: {
       id: session && session.userId ? session.userId : '',
       name: session && session.name ? session.name : '',
@@ -2092,7 +2092,7 @@ async function createRegisteredOrder(session, body) {
     session = readSession();
   }
   if (!canRegisterOrder(session)) {
-    throw new Error('Sem permissão para registrar pedidos. Fale com o administrador e peça permissão.');
+    throw new Error('Sem permissão para registrar pedidos. Fale com o administrador da empresa e peça a liberação.');
   }
   const companyId = String(session.companyId || '').trim();
   if (!companyId) throw new Error('Entre na empresa para registrar o pedido.');
@@ -2812,10 +2812,11 @@ const server = http.createServer((req, res) => {
     }).catch(() => sendJson(res, 200, { ok: false, images: id ? [] : {}, byCode: {} }));
     return;
   }
-  if (url === '/elite-cpa-logo-4.png' && req.method === 'GET') {
+  if ((url === '/elite-cpa-logo-4.png' || url === '/elite-cpa-logo-fundo.png') && req.method === 'GET') {
+    const name = url === '/elite-cpa-logo-fundo.png' ? 'elite-cpa-logo-fundo.png' : 'elite-cpa-logo-4.png';
     const logo = [
-      path.join(installDir, 'elite-cpa-logo-4.png'),
-      path.join(codeDir, 'elite-cpa-logo-4.png'),
+      path.join(installDir, name),
+      path.join(codeDir, name),
     ].find((file) => fs.existsSync(file));
     if (!logo) { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
