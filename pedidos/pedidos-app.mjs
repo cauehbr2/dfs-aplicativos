@@ -25,6 +25,30 @@ const registroHtmlFile = [
   path.join(installDir, 'registro.ui'),
   path.join(codeDir, 'registro.ui'),
 ].find((file) => fs.existsSync(file)) || path.join(installDir, 'registro.html');
+const registroLoginHtmlFile = [
+  path.join(installDir, 'registro-login.html'),
+  path.join(codeDir, 'registro-login.html'),
+  path.join(installDir, 'registro-login.ui'),
+  path.join(codeDir, 'registro-login.ui'),
+].find((file) => fs.existsSync(file)) || path.join(installDir, 'registro-login.html');
+const registroLinkHtmlFile = [
+  path.join(installDir, 'registro-link.html'),
+  path.join(codeDir, 'registro-link.html'),
+  path.join(installDir, 'registro-link.ui'),
+  path.join(codeDir, 'registro-link.ui'),
+].find((file) => fs.existsSync(file)) || path.join(installDir, 'registro-link.html');
+const pedidosLoginHtmlFile = [
+  path.join(installDir, 'pedidos-login.html'),
+  path.join(codeDir, 'pedidos-login.html'),
+  path.join(installDir, 'pedidos-login.ui'),
+  path.join(codeDir, 'pedidos-login.ui'),
+].find((file) => fs.existsSync(file)) || path.join(installDir, 'pedidos-login.html');
+const pedidosLinkHtmlFile = [
+  path.join(installDir, 'pedidos-link.html'),
+  path.join(codeDir, 'pedidos-link.html'),
+  path.join(installDir, 'pedidos-link.ui'),
+  path.join(codeDir, 'pedidos-link.ui'),
+].find((file) => fs.existsSync(file)) || path.join(installDir, 'pedidos-link.html');
 const calcHtmlFile = [
   path.join(installDir, 'calc.html'),
   path.join(codeDir, 'calc.html'),
@@ -548,6 +572,28 @@ function canRegisterOrder(session) {
   if (!session) return false;
   if (session.role === 'ADM_MASTER') return true;
   return hasPerm(session, 'dashboard') && hasPerm(session, 'dashboard_order_registration');
+}
+/** Registro Central (não a Fila): sessão própria. */
+function isRegistroApp() {
+  return sessionName === 'painel-sessao-registro.json'
+    || String(process.env.DFS_APP || '').trim().toLowerCase() === 'registro';
+}
+function registroDeniedPayload(session) {
+  return {
+    ok: true,
+    needPermission: true,
+    canRegister: false,
+    message: 'Entre em contato com o administrador para liberar a permissão.',
+    me: {
+      id: session && session.userId ? session.userId : '',
+      name: session && session.name ? session.name : '',
+      role: session && session.role ? session.role : '',
+      companyId: session && session.companyId ? session.companyId : '',
+      companyName: session && session.companyName ? session.companyName : '',
+      permissions: session && Array.isArray(session.permissions) ? session.permissions : [],
+    },
+    companyName: session && session.companyName ? session.companyName : '',
+  };
 }
 function canViewOrders(session) {
   return hasPerm(session, 'order_queue_view');
@@ -1746,7 +1792,32 @@ async function loadRegistroDados(session) {
     media: groupsForSector('media', ['Grupo 01', 'Grupo 02', 'Grupo 03']),
     montante: groupsForSector('montante', ['Grupo 01', 'Grupo 02']),
   };
-  const campaigns = rowsOf(campaignsRes);
+  // Query já veio com companyId; doc sem companyId ainda é da empresa (não zerar a campanha).
+  let campaignRows = rowsOf(campaignsRes).filter((item) => {
+    const cid = String((item && item.companyId) || '').trim();
+    return !cid || cid === companyId;
+  });
+  if (!campaignRows.length) {
+    const fallbackCampaigns = await safeQuery('campaigns', false);
+    campaignRows = rowsOf(fallbackCampaigns).filter(sameCompany);
+  }
+  const campaigns = campaignRows.map((item) => ({
+    ...item,
+    id: item.id,
+    companyId,
+    status: item.status || '',
+    panelKind: item.panelKind || 'dia',
+    category: item.category || '',
+    startDate: item.startDate || '',
+    endDate: item.endDate || '',
+    startTime: item.startTime || '',
+    endTime: item.endTime || '',
+    weekDays: Array.isArray(item.weekDays) ? item.weekDays : [],
+    discountContas: item.discountContas,
+    discountMontantes: item.discountMontantes,
+    discountMedia: item.discountMedia,
+    groupDiscounts: Array.isArray(item.groupDiscounts) ? item.groupDiscounts : [],
+  }));
   const users = rowsOf(usersRes)
     .filter((user) => userBelongsToCompany(user, companyId))
     .filter((user) => String(user.status || 'active') === 'active');
@@ -2220,6 +2291,150 @@ const server = http.createServer((req, res) => {
     res.end(fs.readFileSync(registroHtmlFile));
     return;
   }
+  if ((url === '/registro-login' || url === '/registro-login.html') && req.method === 'GET') {
+    if (!fs.existsSync(registroLoginHtmlFile)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Login</title><body style="margin:0;background:#09090b;color:#f4f4f5;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh"><p>Atualize o Registro Central (falta a tela de login).</p></body>');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(registroLoginHtmlFile));
+    return;
+  }
+  if ((url === '/registro-link' || url === '/registro-link.html') && req.method === 'GET') {
+    if (!fs.existsSync(registroLinkHtmlFile)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Link</title><body style="margin:0;background:#09090b;color:#f4f4f5;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh"><p>Atualize o Registro Central (falta a tela do link).</p></body>');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(registroLinkHtmlFile));
+    return;
+  }
+  if ((url === '/registro/site-info' || url === '/pedidos/site-info') && req.method === 'GET') {
+    const site = readSite();
+    const saveLink = !!(site.saveLink || site.loginReady);
+    sendJson(res, 200, {
+      ok: true,
+      origin: String(site.origin || ''),
+      link: saveLink ? String(site.link || '') : '',
+      companySlug: saveLink ? companySlug(String(site.companySlug || site.link || '')) : '',
+      loginReady: !!site.loginReady,
+      saveLink,
+    });
+    return;
+  }
+  if ((url === '/registro/site-link' || url === '/pedidos/site-link') && req.method === 'POST') {
+    readBody(req).then((body) => {
+      const raw = String((body && body.link) || '').trim();
+      const saveLink = !!(body && (body.save === true || body.save === 1 || body.save === '1' || body.save === 'true'));
+      let origin = readOrigin() || 'https://elitecpasystem.digital';
+      try {
+        const u = new URL(raw);
+        if (u.protocol === 'http:' || u.protocol === 'https:') origin = u.origin;
+      } catch (e) { /* slug ou caminho relativo */ }
+      let slug = '';
+      const m = raw.match(/login\/([^/?#\s]+)/i);
+      if (m && m[1]) slug = companySlug(decodeURIComponent(m[1]));
+      else if (raw
+        && raw.indexOf('://') < 0
+        && raw.toLowerCase().indexOf('#/login') < 0
+        && raw.toLowerCase() !== 'login') {
+        slug = companySlug(raw);
+      }
+      if (slug === 'login') slug = '';
+      const keepOrigin = String(origin || 'https://elitecpasystem.digital').replace(/\/+$/, '');
+      const link = slug ? (keepOrigin + '/#/login/' + slug) : (keepOrigin + '/#/login');
+      try {
+        fs.mkdirSync(dataDir, { recursive: true });
+        fs.writeFileSync(siteFile, JSON.stringify({
+          origin: keepOrigin,
+          link,
+          companySlug: slug,
+          saveLink,
+          loginReady: saveLink,
+        }));
+      } catch (e) {
+        sendJson(res, 500, { ok: false, message: 'Não gravei o link neste PC.' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, origin: keepOrigin, link, companySlug: slug, saveLink });
+    }).catch(() => sendJson(res, 400, { ok: false, message: 'Não li o link.' }));
+    return;
+  }
+  if ((url === '/registro/login-info' || url === '/pedidos/login-info') && req.method === 'GET') {
+    const site = readSite();
+    const session = readSession();
+    sendJson(res, 200, {
+      ok: true,
+      companySlug: companySlug(String(site.companySlug || site.link || '')),
+      email: session && session.email ? String(session.email) : '',
+    });
+    return;
+  }
+  if ((url === '/pedidos-login' || url === '/pedidos-login.html') && req.method === 'GET') {
+    if (!fs.existsSync(pedidosLoginHtmlFile)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Login</title><body style="margin:0;background:#09090b;color:#f4f4f5;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh"><p>Atualize a Fila de Pedidos (falta a tela de login).</p></body>');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(pedidosLoginHtmlFile));
+    return;
+  }
+  if ((url === '/pedidos-link' || url === '/pedidos-link.html') && req.method === 'GET') {
+    if (!fs.existsSync(pedidosLinkHtmlFile)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Link</title><body style="margin:0;background:#09090b;color:#f4f4f5;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh"><p>Atualize a Fila de Pedidos (falta a tela do link).</p></body>');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(pedidosLinkHtmlFile));
+    return;
+  }
+  if (url === '/pedidos/login' && req.method === 'POST') {
+    readBody(req).then(async (body) => {
+      const email = String((body && body.email) || '').trim();
+      const password = String((body && body.password) || '');
+      const site = readSite();
+      const slug = companySlug(String(site.companySlug || site.link || ''));
+      if (!email || !password) {
+        sendJson(res, 400, { ok: false, message: 'Informe e-mail e senha.' });
+        return;
+      }
+      try {
+        const loginRes = await panelRequest('auth/login', {
+          email,
+          password,
+          companySlug: slug,
+          desktopApp: true,
+        });
+        const json = loginRes.json || {};
+        if (json.error) {
+          const msg = (json.error && json.error.message) || 'E-mail ou senha inválidos.';
+          sendJson(res, json.error.status || 401, { ok: false, message: msg });
+          return;
+        }
+        const token = String(json.token || (json.data && json.data.token) || '').trim();
+        if (!token) {
+          sendJson(res, 401, { ok: false, message: 'A sessão do painel não veio.' });
+          return;
+        }
+        const session = await adoptPanelToken(token);
+        sendJson(res, 200, {
+          ok: true,
+          name: session.name || '',
+          role: session.role || '',
+          companyId: session.companyId || '',
+          companyName: session.companyName || '',
+          canRegister: canRegisterOrder(session),
+        });
+      } catch (err) {
+        sendJson(res, 401, { ok: false, message: err.message || 'Não entrei.' });
+      }
+    }).catch(() => sendJson(res, 400, { ok: false, message: 'Não li o login.' }));
+    return;
+  }
   if ((url === '/calc' || url === '/calc.html') && req.method === 'GET') {
     if (!fs.existsSync(calcHtmlFile)) { res.writeHead(404); res.end('calc.html'); return; }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -2230,6 +2445,10 @@ const server = http.createServer((req, res) => {
     const session = readSession();
     if (!session || !session.token) {
       sendJson(res, 200, { ok: false, message: 'Entre na empresa para registrar pedidos.' });
+      return;
+    }
+    if (isRegistroApp() && !canRegisterOrder(session)) {
+      sendJson(res, 200, registroDeniedPayload(session));
       return;
     }
     loadRegistroDados(session)
@@ -2505,6 +2724,7 @@ const server = http.createServer((req, res) => {
           role: session.role || '',
           companyId: session.companyId || '',
           companyName: session.companyName || '',
+          canRegister: canRegisterOrder(session),
         });
       } catch (err) {
         sendJson(res, 401, { ok: false, message: err.message || 'A sessão do painel não valeu.' });
@@ -2512,8 +2732,63 @@ const server = http.createServer((req, res) => {
     }).catch(() => sendJson(res, 400, { ok: false, message: 'Não li a sessão.' }));
     return;
   }
+  // Google no navegador do Windows: o site devolve o token aqui (WebView não passa no Google).
+  if (url === '/oauth/callback' && req.method === 'GET') {
+    const token = String(query.get('token') || '').trim();
+    const oauthReadyFile = path.join(dataDir, 'oauth-ready.json');
+    if (!token) {
+      res.writeHead(400, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Login</title><body style="font-family:sans-serif;background:#09090b;color:#fafafa;display:grid;place-items:center;min-height:100vh"><p>Token ausente. Volte ao app e tente de novo.</p></body>');
+      return;
+    }
+    adoptPanelToken(token).then((session) => {
+      try {
+        fs.writeFileSync(oauthReadyFile, JSON.stringify({
+          ok: true,
+          at: new Date().toISOString(),
+          name: session.name || '',
+          role: session.role || '',
+          companyId: session.companyId || '',
+          canRegister: canRegisterOrder(session),
+        }));
+      } catch (e) {}
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(
+        '<!doctype html><meta charset="utf-8"><title>Login ok</title>'
+        + '<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#09090b;color:#fafafa;font-family:Segoe UI,sans-serif">'
+        + '<main style="text-align:center;padding:24px"><h1 style="margin:0 0 8px;font-size:22px">Entrou</h1>'
+        + '<p style="margin:0;color:#a1a1aa">Pode voltar ao Registro Central / Fila. Esta aba pode fechar.</p></main>'
+        + '<script>try{window.close()}catch(e){}</script></body>'
+      );
+    }).catch((err) => {
+      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><meta charset="utf-8"><body style="font-family:sans-serif;background:#09090b;color:#fb7185;display:grid;place-items:center;min-height:100vh"><p>'
+        + String((err && err.message) || 'Sessão inválida.')
+        + '</p></body>');
+    });
+    return;
+  }
+  if (url === '/oauth/status' && req.method === 'GET') {
+    const oauthReadyFile = path.join(dataDir, 'oauth-ready.json');
+    try {
+      const data = JSON.parse(fs.readFileSync(oauthReadyFile, 'utf8'));
+      if (data && data.ok) {
+        try { fs.unlinkSync(oauthReadyFile); } catch (e) {}
+        sendJson(res, 200, { ok: true, ready: true, name: data.name || '', role: data.role || '', companyId: data.companyId || '' });
+        return;
+      }
+    } catch (e) {}
+    sendJson(res, 200, { ok: true, ready: false });
+    return;
+  }
+  if (url === '/oauth/clear' && req.method === 'POST') {
+    try { fs.unlinkSync(path.join(dataDir, 'oauth-ready.json')); } catch (e) {}
+    sendJson(res, 200, { ok: true });
+    return;
+  }
   if (url === '/pedidos/sair' && req.method === 'POST') {
     try { fs.unlinkSync(sessionFile); } catch (e) {}
+    try { fs.unlinkSync(path.join(dataDir, 'oauth-ready.json')); } catch (e) {}
     sendJson(res, 200, { ok: true });
     return;
   }
@@ -2535,6 +2810,16 @@ const server = http.createServer((req, res) => {
         sendJson(res, 200, { ok: true, images: part, byCode });
       } else sendJson(res, 200, { ok: true, images: byCode, byCode });
     }).catch(() => sendJson(res, 200, { ok: false, images: id ? [] : {}, byCode: {} }));
+    return;
+  }
+  if (url === '/elite-cpa-logo-4.png' && req.method === 'GET') {
+    const logo = [
+      path.join(installDir, 'elite-cpa-logo-4.png'),
+      path.join(codeDir, 'elite-cpa-logo-4.png'),
+    ].find((file) => fs.existsSync(file));
+    if (!logo) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(logo));
     return;
   }
   res.writeHead(404);
