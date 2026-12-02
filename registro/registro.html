@@ -256,8 +256,8 @@
         <h1>Registro Central</h1>
         <p id="brand-sub">Registro de pedidos · fila operacional</p>
         <strong id="company" class="company-name">Empresa</strong>
-        <div id="company-pick-bar" style="display:none;max-width:320px">
-          <select id="company-pick-top" style="width:100%" title="Trocar empresa"></select>
+        <div id="company-pick-bar" style="display:none;margin-top:2px;max-width:320px">
+          <select id="company-pick-top" style="width:100%" aria-label="Trocar empresa"></select>
         </div>
       </div>
     </div>
@@ -2283,7 +2283,7 @@ function setCompanyBrand(name) {
   const label = String(name || '').trim() || 'Empresa';
   const el = document.getElementById('company');
   if (el) el.textContent = label;
-  postHost('title:Registro Central');
+  postHost('title:Elite CPA System');
 }
 function setRegistroChrome(mode) {
   const denied = mode === 'denied';
