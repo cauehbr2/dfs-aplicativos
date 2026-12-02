@@ -1843,6 +1843,7 @@ async function load() {
     state.companies = Array.isArray(data.companies) ? data.companies : [];
     state.showCompanySelect = !!data.showCompanySelect;
     state.companyName = data.companyName || state.me.companyName || '';
+    applyAcceptedLocal(state.orders);
     paintCompanyChrome();
     const account = document.getElementById('account');
     if (account) account.textContent = state.me.name ? ('Conectado: ' + state.me.name) : 'Sem conta';
@@ -1901,6 +1902,24 @@ document.getElementById('logout').addEventListener('click', async (event) => {
 let acceptingId = '';
 let beepKey = '';
 const acceptedLocal = Object.create(null);
+function applyAcceptedLocal(orders) {
+  const list = Array.isArray(orders) ? orders : [];
+  const me = state.me && state.me.id;
+  const myName = (state.me && state.me.name) || '';
+  Object.keys(acceptedLocal).forEach((id) => {
+    const order = list.find((item) => item && item.id === id);
+    if (!order) return;
+    if (order.status === 'Assumido' || order.status === 'Em andamento' || order.assignmentAccepted === true) {
+      delete acceptedLocal[id];
+      return;
+    }
+    // Poll velho ainda traz Designado: mantém o card como Assumido na tela.
+    order.assignmentAccepted = true;
+    order.status = 'Assumido';
+    order.responsibleOperatorId = me || order.responsibleOperatorId;
+    order.responsibleOperatorName = myName || order.responsibleOperatorName;
+  });
+}
 function designated() {
   const me = state.me && state.me.id;
   if (!me) return [];
@@ -1964,6 +1983,9 @@ document.getElementById('alert').addEventListener('click', async (event) => {
     orderNow.responsibleOperatorId = state.me && state.me.id;
     orderNow.responsibleOperatorName = (state.me && state.me.name) || orderNow.responsibleOperatorName;
   }
+  // Vai pra Assumidos na hora — senão o card some da aba Designados e parece atraso.
+  state.tab = 'assumidos';
+  paint._listSig = '';
   syncAlert();
   paint();
   try {
