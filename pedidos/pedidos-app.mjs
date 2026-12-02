@@ -2534,10 +2534,24 @@ const server = http.createServer((req, res) => {
     panelRequest('query', { collection: 'orders', limit: 0, dfs_token: session.token })
       .then(async (result) => {
         let orders = rowsOf(result);
-        const companyId = String(session.companyId || '').trim();
+        let companyId = String(session.companyId || '').trim();
         const lockedToCompany = !!companySlug(String(session.companySlug || readSite().companySlug || readSite().link || ''));
         const showCompanySelect = String(session.role || '') === 'ADM_MASTER' && !lockedToCompany;
         const companies = await listSessionCompanies(session).catch(() => []);
+        // ADM sem empresa na sessão: escolhe a 1ª (como o Registro), pra fila/números não ficarem vazios.
+        if (!companyId && showCompanySelect && companies.length >= 1) {
+          const preferred = companies.find((item) => /principal/i.test(String(item.name || ''))) || companies[0];
+          companyId = String(preferred.id || '').trim();
+          if (companyId) {
+            writeSession({
+              ...session,
+              companyId,
+              companyName: preferred.name || companyId,
+            });
+            session = readSession() || session;
+            companyId = String(session.companyId || companyId).trim();
+          }
+        }
         if (String(session.role || '') === 'ADM_MASTER') {
           if (companyId) {
             orders = orders.filter((order) => String(order.companyId || '') === companyId);

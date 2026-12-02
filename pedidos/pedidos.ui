@@ -82,9 +82,10 @@
   .filters {
     padding:14px 16px 16px; border-bottom:1px solid rgba(39,39,42,.7);
     background:linear-gradient(180deg, rgba(12,12,15,.72), rgba(9,9,11,.42));
-    display:flex; flex-direction:column; gap:12px; flex:none; min-width:0; overflow:hidden;
+    display:flex; flex-direction:column; gap:12px; flex:none; min-width:0; overflow:visible;
   }
   .row { display:flex; align-items:center; gap:8px; overflow:visible; flex-wrap:wrap; }
+  #periods:empty, #tabs:empty { display:none; }
   #periods, #tabs {
     gap:0; padding:4px; border-radius:14px;
     background:rgba(9,9,11,.72); border:1px solid rgba(63,63,70,.55);
@@ -1869,6 +1870,18 @@ async function load() {
       document.getElementById('list').innerHTML = '<div class="empty"><div class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5a2 2 0 0 1 2-2h6v18"/><path d="M12 21V9h6a2 2 0 0 1 2 2v10"/></svg></div><h4>Selecione a empresa</h4><p>O ADM geral escolhe a empresa para ver a fila e as categorias.</p></div>';
       const kpi = document.getElementById('kpi-strip');
       if (kpi) { kpi.dataset.sig = ''; kpi.innerHTML = ''; }
+      // Mantém período/abas no topo mesmo sem empresa (antes sumiam e o menu da empresa ficava sem contexto).
+      syncPeriods();
+      syncTabs({ todos: 0, meus: 0, aguardando: 0, designados: 0, assumidos: 0, finalizados: 0, concluidos: 0, cancelados: 0 });
+      const countEl = document.getElementById('count');
+      if (countEl) countEl.textContent = '0 PEDIDOS';
+      const cycle = document.getElementById('cycle');
+      if (cycle) {
+        cycle.hidden = state.period !== 'hoje';
+        if (!cycle.hidden) {
+          cycle.textContent = 'Ciclo de Hoje • ' + new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'long' });
+        }
+      }
       syncAlert();
       return;
     }
