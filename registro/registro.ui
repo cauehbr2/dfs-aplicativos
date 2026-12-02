@@ -391,47 +391,29 @@
   .rel { position:relative; }
   .badge { font-size:10px; color:#34d399; font-weight:800; background:rgba(16,185,129,.1); border:1px solid rgba(16,185,129,.2); padding:2px 8px; border-radius:6px; }
   .paste-hint { display:none; }
-  .pedido-blocks { display:grid; gap:8px; }
-  /* Só os cards Pedido 01/02 compactam; tipo/dia/cliente ficam normais. */
-  .pedido-card {
-    border:1px solid rgba(16,185,129,.45); background:rgba(16,185,129,.04);
-    border-radius:14px; padding:10px; display:grid; gap:8px;
-  }
+  .pedido-blocks { display:grid; gap:10px; }
+  .pedido-card { border:1px solid rgba(16,185,129,.45); background:rgba(16,185,129,.04); border-radius:16px; padding:12px; display:grid; gap:10px; }
   .pedido-card.mont { border-color:rgba(59,130,246,.45); background:rgba(59,130,246,.05); }
   .pedido-card .card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-  .pedido-card .card-head .left { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
-  .pedido-card .card-head strong { font-size:11px; letter-spacing:.06em; text-transform:uppercase; }
-  .pedido-card .pill { font-size:9px; font-weight:800; padding:2px 7px; border-radius:999px; border:1px solid rgba(16,185,129,.35); color:#6ee7b7; background:rgba(16,185,129,.12); }
+  .pedido-card .card-head .left { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .pedido-card .card-head strong { font-size:12px; letter-spacing:.06em; text-transform:uppercase; }
+  .pedido-card .pill { font-size:10px; font-weight:800; padding:3px 8px; border-radius:999px; border:1px solid rgba(16,185,129,.35); color:#6ee7b7; background:rgba(16,185,129,.12); }
   .pedido-card.mont .pill { border-color:rgba(59,130,246,.35); color:#93c5fd; background:rgba(59,130,246,.12); }
   .pedido-card .pill.fixo { color:#a1a1aa; border-color:#3f3f46; background:#18181b; }
-  .pedido-card .rm { width:28px; height:28px; border:0; border-radius:8px; background:transparent; color:#71717a; cursor:pointer; font-size:15px; }
+  .pedido-card .rm { width:32px; height:32px; border:0; border-radius:10px; background:transparent; color:#71717a; cursor:pointer; font-size:16px; }
   .pedido-card .rm:hover { color:#f87171; background:rgba(239,68,68,.1); }
-  .pedido-card .groups { margin-bottom:4px; gap:5px; }
-  .pedido-card .groups button { min-width:72px; padding:6px 8px; font-size:9px; }
-  .pedido-card label.cap { margin-bottom:4px; font-size:10px; }
-  .pedido-card input, .pedido-card select, .pedido-card textarea {
-    padding:8px 10px; font-size:12px; border-radius:12px;
-  }
-  .pedido-card textarea { min-height:40px; max-height:40px; }
-  .pedido-card .notes-wrap { gap:6px; }
-  .pedido-card .imgs .shot { width:56px; height:56px; border-radius:8px; }
-  .pedido-card .hint { font-size:10px; }
-  /* Grade fluida: acompanha a largura sem espremer campo. */
+  /* Grade que acompanha a largura da janela sem espremer os campos. */
   .pedido-card .card-fields {
-    display:grid; gap:8px; margin-top:6px;
-    grid-template-columns:repeat(auto-fit, minmax(148px, 1fr));
+    display:grid; gap:12px; margin-top:12px;
+    grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));
   }
-  .add-pedido {
-    width:100%; border:1px dashed rgba(16,185,129,.45); background:rgba(16,185,129,.06);
-    color:#6ee7b7; border-radius:12px; padding:9px; font-size:10px; font-weight:900;
-    letter-spacing:.06em; text-transform:uppercase; cursor:pointer;
-  }
+  .add-pedido { width:100%; border:1px dashed rgba(16,185,129,.45); background:rgba(16,185,129,.06); color:#6ee7b7; border-radius:14px; padding:12px; font-size:11px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
   .add-pedido.mont { border-color:rgba(59,130,246,.45); background:rgba(59,130,246,.06); color:#93c5fd; }
   .add-pedido:hover { filter:brightness(1.08); }
   @media (max-width:900px) {
     .grid2, .grid3, .grid4, .sum-grid { grid-template-columns:1fr 1fr; }
     .panel { border-radius:16px; }
-    .pedido-card .card-fields { grid-template-columns:repeat(auto-fit, minmax(132px, 1fr)); }
+    .pedido-card .card-fields { grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); }
   }
   @media (max-width:760px) {
     .grid2, .grid3, .grid4, .sum-grid { grid-template-columns:1fr; }
@@ -441,12 +423,15 @@
     .pedido-card .card-fields { grid-template-columns:1fr 1fr; }
   }
   @media (max-height:720px) {
+    .head { padding:8px 14px; }
+    form { padding:10px 12px 12px; gap:8px; }
     .form-scroll { gap:8px; }
-    .pedido-blocks { gap:6px; }
-    .pedido-card { padding:8px; gap:6px; }
-    .pedido-card .card-fields { gap:6px; margin-top:4px; }
-    .pedido-card input, .pedido-card select, .pedido-card textarea { padding:7px 9px; }
-    .add-pedido { padding:8px; }
+    .summary { padding:8px; }
+    .sum-card { padding:8px; }
+    .foot { padding-top:8px; }
+    label.cap { margin-bottom:4px; }
+    input, select, textarea { padding:8px 10px; font-size:12px; }
+    .seg button { padding:8px 6px; font-size:10px; }
   }
 </style>
 </head>

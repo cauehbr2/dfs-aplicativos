@@ -79,7 +79,7 @@
                     "note":  "card-atualizacao-espacamento"
                 },
     "registro":  {
-                     "version":  "1.1.27",
+                     "version":  "1.1.28",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -107,6 +107,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "cards-pedido-compactos-cabecalho-normal"
+                     "note":  "sem-piscar-no-resize-cards-tamanho-normal"
                  }
 }
