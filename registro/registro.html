@@ -15,9 +15,30 @@
   .mark { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.25); color:var(--green); flex-shrink:0; }
   .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .brand p { margin:2px 0 0; font-size:11px; color:var(--muted); }
-  .brand .company-name {
-    display:block; margin:8px 0 4px; font-size:13px; font-weight:800; color:#fafafa;
-    letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  .brand .company-name { display:none; }
+  #company-pick-bar { margin-top:8px; max-width:280px; }
+  #company-pick-top {
+    width:100%; height:40px; padding:0 36px 0 14px; font-size:13px; font-weight:700;
+    color:#fafafa; cursor:pointer; appearance:none; -webkit-appearance:none;
+    border-radius:999px;
+    border:1px solid rgba(52,211,153,.45);
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2334d399' stroke-width='2.4'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 12px center / 14px no-repeat,
+      linear-gradient(180deg, rgba(39,39,42,.95), rgba(24,24,27,.98));
+    box-shadow:0 6px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06);
+    transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+  }
+  #company-pick-top:hover {
+    border-color:rgba(52,211,153,.75);
+    transform:translateY(-1px);
+    box-shadow:0 8px 18px rgba(16,185,129,.18);
+  }
+  #company-pick-top:focus {
+    outline:none; border-color:#34d399;
+    box-shadow:0 0 0 3px rgba(16,185,129,.18), 0 8px 18px rgba(0,0,0,.28);
+  }
+  #company-pick-top option {
+    background:#18181b; color:#fafafa; font-weight:600;
   }
   .actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   button { font-family:inherit; }
@@ -255,9 +276,9 @@
       <div>
         <h1>Registro Central</h1>
         <p id="brand-sub">Registro de pedidos · fila operacional</p>
-        <strong id="company" class="company-name">Empresa</strong>
-        <div id="company-pick-bar" style="display:none;margin-top:2px;max-width:320px">
-          <select id="company-pick-top" style="width:100%" aria-label="Trocar empresa"></select>
+        <span id="company" class="company-name" hidden>Empresa</span>
+        <div id="company-pick-bar" style="display:none">
+          <select id="company-pick-top" aria-label="Trocar empresa"></select>
         </div>
       </div>
     </div>
@@ -2279,7 +2300,7 @@ function isRegistroDenied() {
   return !!(d && (d.needPermission || d.canRegister === false));
 }
 function setCompanyBrand(name) {
-  // Marca verde + "Registro Central"; logo abaixo, o nome da empresa selecionada.
+  // Empresa só no seletor (pill). Nada de repetir o nome em cima.
   const label = String(name || '').trim() || 'Empresa';
   const el = document.getElementById('company');
   if (el) el.textContent = label;
