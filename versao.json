@@ -77,7 +77,7 @@
                     "note":  "anti-loop-atom-sha"
                 },
     "registro":  {
-                     "version":  "1.0.86",
+                     "version": "1.0.87",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -104,6 +104,7 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "bloqueia-login-sem-permissao-registro"
+                     "note": "tela-sem-permissao-apos-login"
                  }
 }
+

@@ -1474,6 +1474,20 @@ function paintInner() {
     if (btn) btn.onclick = () => { if (window.chrome && window.chrome.webview) postHost('login'); };
     return;
   }
+  if (dados.needPermission || dados.canRegister === false) {
+    const who = (dados.me && dados.me.name) ? String(dados.me.name) : 'sua conta';
+    document.getElementById('company').textContent = dados.companyName || 'Registro Central';
+    document.getElementById('app').innerHTML =
+      '<div class="empty" style="max-width:440px;margin:48px auto;padding:28px 24px;border:1px solid #27272a;border-radius:18px;background:rgba(24,24,27,.92);text-align:center">'
+      + '<h3 style="margin:0 0 10px;font-size:20px">Sem permissão</h3>'
+      + '<p style="margin:0;color:#a1a1aa;line-height:1.5">Entre em contato com o administrador para liberar a permissão.</p>'
+      + '<p style="margin:14px 0 0;color:#71717a;font-size:12px">Conectado: ' + who.replace(/</g, '&lt;') + '</p>'
+      + '<p style="margin-top:18px"><button type="button" id="btn-logout-denied" class="ghost">Sair</button></p>'
+      + '</div>';
+    const out = document.getElementById('btn-logout-denied');
+    if (out) out.onclick = () => { if (window.chrome && window.chrome.webview) postHost('logout'); };
+    return;
+  }
   snapForm();
   const snap = state.formSnap || {};
   const companies = Array.isArray(dados.companies) ? dados.companies : [];
@@ -2077,17 +2091,15 @@ async function switchCompany(companyId) {
 async function load(full) {
   const res = await fetch('/registro/dados', { cache: 'no-store' });
   const data = await res.json();
-  if (data && data.needLogin) {
-    location.replace('/registro-login.html?ts=' + Date.now());
-    return;
-  }
   const prevSig = rangesSig(state.dados && state.dados.ranges);
   const nextSig = rangesSig(data && data.ranges);
   const rangesChanged = prevSig !== nextSig;
   const companyChanged = String((state.dados && state.dados.me && state.dados.me.companyId) || '')
     !== String((data && data.me && data.me.companyId) || '');
+  const permChanged = !!(state.dados && state.dados.needPermission) !== !!(data && data.needPermission)
+    || !!(state.dados && state.dados.canRegister) !== !!(data && data.canRegister);
   state.dados = data;
-  if (full || !document.getElementById('form') || rangesChanged || companyChanged || data.needsCompany) paint();
+  if (full || !document.getElementById('form') || rangesChanged || companyChanged || permChanged || data.needsCompany || data.needPermission || data.canRegister === false) paint();
   else paintAssignOnly();
 }
 async function refreshQueueSoft() {

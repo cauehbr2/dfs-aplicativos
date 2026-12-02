@@ -560,12 +560,22 @@ function isRegistroApp() {
   return sessionName === 'painel-sessao-registro.json'
     || String(process.env.DFS_APP || '').trim().toLowerCase() === 'registro';
 }
-function assertRegistroAccess(session) {
-  if (!isRegistroApp()) return session;
-  if (canRegisterOrder(session)) return session;
-  try { fs.unlinkSync(sessionFile); } catch (e) {}
-  try { fs.unlinkSync(path.join(dataDir, 'oauth-ready.json')); } catch (e) {}
-  throw new Error('Sem permissão para o Registro Central. Peça Dashboard + Registro de Pedido ao administrador.');
+function registroDeniedPayload(session) {
+  return {
+    ok: true,
+    needPermission: true,
+    canRegister: false,
+    message: 'Entre em contato com o administrador para liberar a permissão.',
+    me: {
+      id: session && session.userId ? session.userId : '',
+      name: session && session.name ? session.name : '',
+      role: session && session.role ? session.role : '',
+      companyId: session && session.companyId ? session.companyId : '',
+      companyName: session && session.companyName ? session.companyName : '',
+      permissions: session && Array.isArray(session.permissions) ? session.permissions : [],
+    },
+    companyName: session && session.companyName ? session.companyName : '',
+  };
 }
 function canViewOrders(session) {
   return hasPerm(session, 'order_queue_view');
@@ -2311,13 +2321,14 @@ const server = http.createServer((req, res) => {
           sendJson(res, 401, { ok: false, message: 'A sessão do painel não veio.' });
           return;
         }
-        const session = assertRegistroAccess(await adoptPanelToken(token));
+        const session = await adoptPanelToken(token);
         sendJson(res, 200, {
           ok: true,
           name: session.name || '',
           role: session.role || '',
           companyId: session.companyId || '',
           companyName: session.companyName || '',
+          canRegister: canRegisterOrder(session),
         });
       } catch (err) {
         sendJson(res, 401, { ok: false, message: err.message || 'Não entrei.' });
@@ -2337,8 +2348,8 @@ const server = http.createServer((req, res) => {
       sendJson(res, 200, { ok: false, message: 'Entre na empresa para registrar pedidos.' });
       return;
     }
-    try { assertRegistroAccess(session); } catch (err) {
-      sendJson(res, 200, { ok: false, needLogin: true, message: err.message || 'Sem permissão para o Registro Central.' });
+    if (isRegistroApp() && !canRegisterOrder(session)) {
+      sendJson(res, 200, registroDeniedPayload(session));
       return;
     }
     loadRegistroDados(session)
@@ -2607,13 +2618,14 @@ const server = http.createServer((req, res) => {
       const token = String(body.token || '').trim();
       if (!token) { sendJson(res, 400, { ok: false, message: 'A sessão do painel não veio.' }); return; }
       try {
-        const session = assertRegistroAccess(await adoptPanelToken(token));
+        const session = await adoptPanelToken(token);
         sendJson(res, 200, {
           ok: true,
           name: session.name || '',
           role: session.role || '',
           companyId: session.companyId || '',
           companyName: session.companyName || '',
+          canRegister: canRegisterOrder(session),
         });
       } catch (err) {
         sendJson(res, 401, { ok: false, message: err.message || 'A sessão do painel não valeu.' });
@@ -2630,7 +2642,7 @@ const server = http.createServer((req, res) => {
       res.end('<!doctype html><meta charset="utf-8"><title>Login</title><body style="font-family:sans-serif;background:#09090b;color:#fafafa;display:grid;place-items:center;min-height:100vh"><p>Token ausente. Volte ao app e tente de novo.</p></body>');
       return;
     }
-    adoptPanelToken(token).then((session) => assertRegistroAccess(session)).then((session) => {
+    adoptPanelToken(token).then((session) => {
       try {
         fs.writeFileSync(oauthReadyFile, JSON.stringify({
           ok: true,
@@ -2638,6 +2650,7 @@ const server = http.createServer((req, res) => {
           name: session.name || '',
           role: session.role || '',
           companyId: session.companyId || '',
+          canRegister: canRegisterOrder(session),
         }));
       } catch (e) {}
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
