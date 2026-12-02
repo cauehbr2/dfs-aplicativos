@@ -27,10 +27,14 @@
     background-size: 28px 28px, 28px 28px, auto, auto;
     background-position: 20px 20px, 20px 20px, 0 0, 0 0;
   }
-  body::after {
-    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
-    background: url("/elite-cpa-logo-fundo.png") center 46% / min(340px, 42vw) no-repeat;
-    opacity:.11;
+  .stage {
+    position:relative; flex:1; min-height:0; display:flex; flex-direction:column;
+  }
+  .bg-logo {
+    position:absolute; left:50%; top:50%; transform:translate(-50%, -50%);
+    width:min(300px, 46vw); height:auto; pointer-events:none; z-index:0;
+    opacity:.42; mix-blend-mode:lighten;
+    filter:saturate(1.35) brightness(1.12);
   }
   ::-webkit-scrollbar { width:8px; height:8px; }
   ::-webkit-scrollbar-track { background:transparent; }
@@ -218,7 +222,7 @@
   .kpi.tone-amber { border-color:rgba(251,191,36,.28); }
   .kpi.tone-zinc .kpi-label, .kpi .tone-zinc { color:#d4d4d8; }
   .kpi.tone-zinc .kpi-ico { background:rgba(63,63,70,.45); color:#a1a1aa; }
-  .list { flex:1; overflow:auto; padding:18px 20px 24px; }
+  .list { position:relative; z-index:1; flex:1; overflow:auto; padding:18px 20px 24px; background:transparent; }
   .cards { display:grid; grid-template-columns:1fr 1fr; gap:18px; }
   .empty {
     height:256px; border:1px dashed rgba(52,211,153,.28); border-radius:24px;
@@ -567,9 +571,12 @@
       </div>
     </div>
   </section>
-  <main class="list" id="list">
-    <div class="sync"><div class="spin"></div>Sincronizando Fila de Pedidos...</div>
-  </main>
+  <div class="stage">
+    <img class="bg-logo" src="/elite-cpa-logo-4.png" alt="" aria-hidden="true" />
+    <main class="list" id="list">
+      <div class="sync"><div class="spin"></div>Sincronizando Fila de Pedidos...</div>
+    </main>
+  </div>
 </div>
 <div class="alert" id="alert" hidden>
   <div class="alert-box">
