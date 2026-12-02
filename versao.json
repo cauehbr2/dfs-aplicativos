@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.0.62",
+                    "version":  "1.0.63",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -76,10 +76,10 @@
                                   "pedidos-link.ui",
                                   "pedidos-login.ui"
                               ],
-                    "note":  "titulo-sem-link-de-entrada"
+                    "note":  "botoes-pill-antialias-brilho"
                 },
     "registro":  {
-                     "version":  "1.0.104",
+                     "version":  "1.0.105",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -107,6 +107,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "titulo-sem-link-de-entrada"
+                     "note":  "botoes-pill-antialias-brilho"
                  }
 }
