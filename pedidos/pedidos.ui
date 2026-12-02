@@ -407,8 +407,8 @@
   }
   .links { display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
   .link {
-    display:inline-flex; align-items:center; gap:8px; max-width:100%;
-    padding:9px 8px 9px 14px; border-radius:14px;
+    display:inline-flex; align-items:center; gap:14px; max-width:100%;
+    padding:9px 10px 9px 14px; border-radius:14px;
     background:rgba(24,24,27,.96); border:1px solid rgba(63,63,70,.85);
     box-shadow:0 0 0 1px rgba(9,9,11,.4) inset, 0 8px 18px rgba(0,0,0,.24);
   }
