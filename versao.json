@@ -79,7 +79,7 @@
                     "note":  "card-atualizacao-espacamento"
                 },
     "registro":  {
-                     "version":  "1.1.5",
+                     "version":  "1.1.6",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -107,6 +107,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "barra-nome-programa-sem-empresa"
+                     "note":  "marca-programa-nome-empresa-abaixo"
                  }
 }

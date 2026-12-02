@@ -15,6 +15,10 @@
   .mark { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.25); color:var(--green); flex-shrink:0; }
   .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .brand p { margin:2px 0 0; font-size:11px; color:var(--muted); }
+  .brand .company-name {
+    display:block; margin:8px 0 4px; font-size:13px; font-weight:800; color:#fafafa;
+    letter-spacing:.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
   .actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   button { font-family:inherit; }
   .ghost, .fab, .go, .soft, .pend { border:0; cursor:pointer; border-radius:999px; font-weight:800; transition:transform .15s ease, box-shadow .2s ease, filter .2s ease, background .2s ease, border-color .2s ease; }
@@ -251,10 +255,9 @@
       <div>
         <h1>Registro Central</h1>
         <p id="brand-sub">Registro de pedidos · fila operacional</p>
-        <span id="company" hidden>Empresa</span>
-        <div id="company-pick-bar" style="display:none;margin-top:8px;max-width:320px">
-          <label class="cap" style="margin:0 0 4px">Trocar empresa</label>
-          <select id="company-pick-top" style="width:100%"></select>
+        <strong id="company" class="company-name">Empresa</strong>
+        <div id="company-pick-bar" style="display:none;max-width:320px">
+          <select id="company-pick-top" style="width:100%" title="Trocar empresa"></select>
         </div>
       </div>
     </div>
@@ -2276,7 +2279,7 @@ function isRegistroDenied() {
   return !!(d && (d.needPermission || d.canRegister === false));
 }
 function setCompanyBrand(name) {
-  // Empresa só no seletor / conteúdo — a barra de cima e o título da janela ficam "Registro Central".
+  // Marca verde + "Registro Central"; logo abaixo, o nome da empresa selecionada.
   const label = String(name || '').trim() || 'Empresa';
   const el = document.getElementById('company');
   if (el) el.textContent = label;
