@@ -119,6 +119,68 @@
   .toast.err { background:#450a0a; color:#fecaca; border-color:#7f1d1d; }
   .corner-version { position:fixed; right:14px; bottom:8px; z-index:20; color:#71717a; font-size:11px; font-weight:700; letter-spacing:.04em; pointer-events:none; }
   .empty { padding:40px 20px; text-align:center; color:var(--muted); }
+  .perm-wrap {
+    flex:1; min-height:0; width:100%; display:grid; place-items:center;
+    padding:28px 20px;
+    background:
+      radial-gradient(720px 360px at 50% 18%, rgba(16,185,129,.14), transparent 58%),
+      radial-gradient(520px 280px at 80% 90%, rgba(59,130,246,.08), transparent 55%),
+      #09090b;
+  }
+  .perm-card {
+    width:min(420px, 100%);
+    padding:34px 28px 28px;
+    border-radius:22px;
+    text-align:center;
+    border:1px solid rgba(63,63,70,.9);
+    background:
+      radial-gradient(380px 160px at 50% 0%, rgba(16,185,129,.16), transparent 62%),
+      rgba(24,24,27,.94);
+    box-shadow:0 24px 70px rgba(0,0,0,.45), 0 0 0 1px rgba(52,211,153,.08) inset;
+    animation:permIn .45s ease both;
+  }
+  @keyframes permIn {
+    from { opacity:0; transform:translateY(10px) scale(.98); }
+    to { opacity:1; transform:none; }
+  }
+  .perm-icon {
+    width:64px; height:64px; margin:0 auto 16px; border-radius:18px;
+    display:grid; place-items:center; color:#6ee7b7;
+    background:linear-gradient(160deg, rgba(39,39,42,.95), rgba(9,9,11,.98));
+    border:1px solid rgba(52,211,153,.4);
+    box-shadow:0 0 0 0 rgba(52,211,153,0), 0 10px 24px rgba(0,0,0,.35);
+    animation:permPulse 2.5s ease-in-out infinite;
+  }
+  .perm-icon svg { width:28px; height:28px; }
+  @keyframes permPulse {
+    0%, 100% { box-shadow:0 0 0 0 rgba(52,211,153,0), 0 10px 24px rgba(0,0,0,.35); }
+    50% { box-shadow:0 0 0 8px rgba(52,211,153,.12), 0 12px 28px rgba(16,185,129,.22); }
+  }
+  .perm-card h3 {
+    margin:0 0 10px; font-size:22px; font-weight:800; letter-spacing:-.02em; color:#fafafa;
+  }
+  .perm-card p {
+    margin:0; color:#a1a1aa; font-size:14px; line-height:1.55;
+  }
+  .perm-who {
+    margin:16px 0 0; padding:10px 12px; border-radius:12px;
+    background:rgba(9,9,11,.55); border:1px solid rgba(39,39,42,.9);
+    color:#71717a; font-size:12px; font-weight:700;
+  }
+  .perm-who strong { color:#d4d4d8; font-weight:800; }
+  .perm-actions { margin-top:22px; }
+  .perm-btn {
+    min-width:160px; height:46px; border:0; border-radius:999px;
+    padding:0 22px; cursor:pointer; font:inherit; font-size:14px; font-weight:800;
+    color:#fafafa; background:#18181b; border:1px solid #3f3f46;
+    box-shadow:0 6px 18px rgba(0,0,0,.25);
+    transition:transform .15s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease;
+  }
+  .perm-btn:hover {
+    transform:translateY(-1px); background:#27272a; border-color:#a1a1aa;
+    box-shadow:0 10px 24px rgba(0,0,0,.35);
+  }
+  .perm-btn:active { transform:translateY(1px); }
   .suggest { position:absolute; left:0; right:0; top:100%; margin-top:4px; background:#18181b; border:1px solid #3f3f46; border-radius:14px; max-height:220px; overflow:auto; z-index:30; display:none; }
   .suggest .cap-list { padding:6px 12px; font-size:10px; font-weight:800; color:#71717a; text-transform:uppercase; background:#09090b; }
   .suggest button { display:block; width:100%; text-align:left; border:0; background:transparent; color:#fff; padding:10px 12px; cursor:pointer; border-bottom:1px solid #27272a; font-size:13px; }
@@ -1476,14 +1538,17 @@ function paintInner() {
   }
   if (dados.needPermission || dados.canRegister === false) {
     const who = (dados.me && dados.me.name) ? String(dados.me.name) : 'sua conta';
-    document.getElementById('company').textContent = dados.companyName || 'Registro Central';
+    const company = dados.companyName || 'Registro Central';
+    document.getElementById('company').textContent = company;
     document.getElementById('app').innerHTML =
-      '<div class="empty" style="max-width:440px;margin:48px auto;padding:28px 24px;border:1px solid #27272a;border-radius:18px;background:rgba(24,24,27,.92);text-align:center">'
-      + '<h3 style="margin:0 0 10px;font-size:20px">Sem permissão</h3>'
-      + '<p style="margin:0;color:#a1a1aa;line-height:1.5">Entre em contato com o administrador para liberar a permissão.</p>'
-      + '<p style="margin:14px 0 0;color:#71717a;font-size:12px">Conectado: ' + who.replace(/</g, '&lt;') + '</p>'
-      + '<p style="margin-top:18px"><button type="button" id="btn-logout-denied" class="ghost">Sair</button></p>'
-      + '</div>';
+      '<div class="perm-wrap">'
+      + '<div class="perm-card">'
+      + '<div class="perm-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.2"/></svg></div>'
+      + '<h3>Sem permissão</h3>'
+      + '<p>Para registrar pedidos neste app, entre em contato com o administrador da empresa e peça a liberação do acesso.</p>'
+      + '<div class="perm-who">Conectado: <strong>' + who.replace(/</g, '&lt;') + '</strong></div>'
+      + '<div class="perm-actions"><button type="button" id="btn-logout-denied" class="perm-btn">Sair</button></div>'
+      + '</div></div>';
     const out = document.getElementById('btn-logout-denied');
     if (out) out.onclick = () => { if (window.chrome && window.chrome.webview) postHost('logout'); };
     return;

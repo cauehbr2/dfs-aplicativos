@@ -37,6 +37,18 @@ const registroLinkHtmlFile = [
   path.join(installDir, 'registro-link.ui'),
   path.join(codeDir, 'registro-link.ui'),
 ].find((file) => fs.existsSync(file)) || path.join(installDir, 'registro-link.html');
+const pedidosLoginHtmlFile = [
+  path.join(installDir, 'pedidos-login.html'),
+  path.join(codeDir, 'pedidos-login.html'),
+  path.join(installDir, 'pedidos-login.ui'),
+  path.join(codeDir, 'pedidos-login.ui'),
+].find((file) => fs.existsSync(file)) || path.join(installDir, 'pedidos-login.html');
+const pedidosLinkHtmlFile = [
+  path.join(installDir, 'pedidos-link.html'),
+  path.join(codeDir, 'pedidos-link.html'),
+  path.join(installDir, 'pedidos-link.ui'),
+  path.join(codeDir, 'pedidos-link.ui'),
+].find((file) => fs.existsSync(file)) || path.join(installDir, 'pedidos-link.html');
 const calcHtmlFile = [
   path.join(installDir, 'calc.html'),
   path.join(codeDir, 'calc.html'),
@@ -571,7 +583,7 @@ function registroDeniedPayload(session) {
     ok: true,
     needPermission: true,
     canRegister: false,
-    message: 'Entre em contato com o administrador para liberar a permissão.',
+    message: 'Entre em contato com o administrador da empresa para liberar a permissão.',
     me: {
       id: session && session.userId ? session.userId : '',
       name: session && session.name ? session.name : '',
@@ -2080,7 +2092,7 @@ async function createRegisteredOrder(session, body) {
     session = readSession();
   }
   if (!canRegisterOrder(session)) {
-    throw new Error('Sem permissão para registrar pedidos. Fale com o administrador e peça permissão.');
+    throw new Error('Sem permissão para registrar pedidos. Fale com o administrador da empresa e peça a liberação.');
   }
   const companyId = String(session.companyId || '').trim();
   if (!companyId) throw new Error('Entre na empresa para registrar o pedido.');
@@ -2299,7 +2311,7 @@ const server = http.createServer((req, res) => {
     res.end(fs.readFileSync(registroLinkHtmlFile));
     return;
   }
-  if (url === '/registro/site-info' && req.method === 'GET') {
+  if ((url === '/registro/site-info' || url === '/pedidos/site-info') && req.method === 'GET') {
     const site = readSite();
     const saveLink = !!(site.saveLink || site.loginReady);
     sendJson(res, 200, {
@@ -2312,7 +2324,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (url === '/registro/site-link' && req.method === 'POST') {
+  if ((url === '/registro/site-link' || url === '/pedidos/site-link') && req.method === 'POST') {
     readBody(req).then((body) => {
       const raw = String((body && body.link) || '').trim();
       const saveLink = !!(body && (body.save === true || body.save === 1 || body.save === '1' || body.save === 'true'));
@@ -2350,7 +2362,7 @@ const server = http.createServer((req, res) => {
     }).catch(() => sendJson(res, 400, { ok: false, message: 'Não li o link.' }));
     return;
   }
-  if (url === '/registro/login-info' && req.method === 'GET') {
+  if ((url === '/registro/login-info' || url === '/pedidos/login-info') && req.method === 'GET') {
     const site = readSite();
     const session = readSession();
     sendJson(res, 200, {
@@ -2358,6 +2370,26 @@ const server = http.createServer((req, res) => {
       companySlug: companySlug(String(site.companySlug || site.link || '')),
       email: session && session.email ? String(session.email) : '',
     });
+    return;
+  }
+  if ((url === '/pedidos-login' || url === '/pedidos-login.html') && req.method === 'GET') {
+    if (!fs.existsSync(pedidosLoginHtmlFile)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Login</title><body style="margin:0;background:#09090b;color:#f4f4f5;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh"><p>Atualize a Fila de Pedidos (falta a tela de login).</p></body>');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(pedidosLoginHtmlFile));
+    return;
+  }
+  if ((url === '/pedidos-link' || url === '/pedidos-link.html') && req.method === 'GET') {
+    if (!fs.existsSync(pedidosLinkHtmlFile)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end('<!doctype html><meta charset="utf-8"><title>Link</title><body style="margin:0;background:#09090b;color:#f4f4f5;font-family:Segoe UI,sans-serif;display:grid;place-items:center;min-height:100vh"><p>Atualize a Fila de Pedidos (falta a tela do link).</p></body>');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(pedidosLinkHtmlFile));
     return;
   }
   if (url === '/pedidos/login' && req.method === 'POST') {
