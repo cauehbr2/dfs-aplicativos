@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.0.57",
+                    "version":  "1.0.58",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -76,10 +76,10 @@
                                   "pedidos-link.ui",
                                   "pedidos-login.ui"
                               ],
-                    "note":  "card-compacto-sem-moldura"
+                    "note":  "download-sem-botao-card-compacto"
                 },
     "registro":  {
-                     "version":  "1.0.99",
+                     "version":  "1.0.100",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -107,6 +107,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "card-compacto-sem-moldura"
+                     "note":  "download-sem-botao-card-compacto"
                  }
 }
