@@ -79,7 +79,7 @@
                     "note":  "card-atualizacao-espacamento"
                 },
     "registro":  {
-                     "version":  "1.1.12",
+                     "version":  "1.1.13",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -107,6 +107,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "so-pedidos-rolam-topo-fixo"
+                     "note":  "calc-compacta-sem-rolagem"
                  }
 }
