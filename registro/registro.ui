@@ -8,47 +8,23 @@
   :root { color-scheme: dark; --bg:#09090b; --card:#18181b; --line:#27272a; --text:#fafafa; --muted:#a1a1aa; --green:#10b981; --amber:#f59e0b; --pink:#f472b6; --blue:#3b82f6; }
   * { box-sizing: border-box; }
   html, body { height:100%; margin:0; overflow:hidden; color-scheme:dark; }
-  /* Mesmo fundo da tela de entrada — atrás do painel (o “quadrado” do formulário). */
-  body {
-    font-family: Inter, Segoe UI, system-ui, sans-serif; color:var(--text);
-    background:
-      radial-gradient(1200px 600px at 10% -10%, rgba(16,185,129,.18), transparent 55%),
-      radial-gradient(900px 500px at 100% 0%, rgba(59,130,246,.12), transparent 50%),
-      #09090b;
-  }
-  .shell {
-    height:100%; display:flex; flex-direction:column; overflow:hidden; position:relative;
-    background:transparent;
-  }
-  /* Cabeçalho sempre por cima — não pode ser engolido pelo formulário. */
-  .bar {
-    display:flex; align-items:center; justify-content:space-between; gap:12px;
-    padding:12px 16px; border-bottom:1px solid var(--line); background:#0c0c0e;
-    flex-shrink:0; position:relative; z-index:80; isolation:isolate;
-  }
-  .brand { display:flex; align-items:center; gap:12px; min-width:0; flex:1; }
+  body { font-family: Inter, Segoe UI, system-ui, sans-serif; background:var(--bg); color:var(--text); }
+  .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; }
+  .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); background:#0c0c0e; flex-shrink:0; }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
   .mark { width:36px; height:36px; border-radius:12px; display:grid; place-items:center; background:rgba(16,185,129,.12); border:1px solid rgba(16,185,129,.25); color:var(--green); flex-shrink:0; }
-  .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex-shrink:0; }
-  .brand .company-name {
-    display:none; max-width:240px; min-width:0;
-    padding:6px 12px; border-radius:999px;
-    border:1px solid rgba(63,63,70,.75);
-    background:rgba(24,24,27,.9); color:#d4d4d8;
-    font-size:11px; font-weight:700; letter-spacing:.02em;
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-  }
-  .brand .company-name.on { display:inline-block; }
-  #company-pick-bar {
-    position:relative; margin:0; max-width:220px; min-width:120px; flex:0 1 200px; z-index:40;
-  }
+  .brand h1 { margin:0; font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .brand p { margin:2px 0 0; font-size:11px; color:var(--muted); }
+  .brand .company-name { display:none; }
+  #company-pick-bar { position:relative; margin-top:8px; max-width:280px; z-index:40; }
   .co-btn {
-    position:relative; width:100%; height:30px; padding:0 30px 0 10px; border:0; cursor:pointer;
-    display:flex; align-items:center; justify-content:space-between; gap:8px;
-    font:inherit; font-size:11px; font-weight:700; color:#fafafa; text-align:left;
+    position:relative; width:100%; height:40px; padding:0 40px 0 14px; border:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    font:inherit; font-size:13px; font-weight:700; color:#fafafa; text-align:left;
     border-radius:999px;
     border:1px solid rgba(52,211,153,.45);
     background:linear-gradient(180deg, rgba(39,39,42,.95), rgba(24,24,27,.98));
-    box-shadow:0 4px 12px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.06);
+    box-shadow:0 6px 16px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06);
     transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
   }
   .co-btn:hover {
@@ -61,7 +37,7 @@
   }
   .co-btn .co-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .co-btn .co-caret {
-    position:absolute; right:10px; width:12px; height:12px; color:#34d399;
+    position:absolute; right:14px; width:14px; height:14px; color:#34d399;
     transition:transform .18s ease;
   }
   .co-btn.open .co-caret { transform:rotate(180deg); }
@@ -179,7 +155,7 @@
   .fab:hover { transform:translateY(-1px); filter:brightness(1.06); }
   .fab.on { background:#27272a; color:#fafafa; box-shadow:none; filter:none; }
   .fab svg { width:18px; height:18px; }
-  main { flex:1; min-height:0; overflow:hidden; padding:10px 18px 10px 12px; display:flex; position:relative; z-index:1; background:transparent; }
+  main { flex:1; min-height:0; overflow:hidden; padding:10px 18px 10px 12px; display:flex; }
   .panel {
     width:100%; max-width:896px; margin:0 auto;
     background:
@@ -233,14 +209,10 @@
     opacity:0; transform:translateY(4px); transition:opacity .12s ease, transform .12s ease;
   }
   .soft-tip.on { opacity:1; transform:translateY(0); }
-  /* Uma rolagem só (tipo→pedidos). Operador/resumo/botões ficam fora e não são engolidos. */
-  form {
-    padding:12px 20px 14px 16px; flex:1; min-height:0; overflow:hidden; gap:10px;
-    display:flex; flex-direction:column;
-  }
+  form { padding:12px 20px 14px 16px; display:flex; flex-direction:column; gap:10px; overflow:hidden; flex:1; min-height:0; }
+  .form-fixed { flex-shrink:0; display:flex; flex-direction:column; gap:12px; }
   .form-scroll-wrap {
-    position:relative; flex:1 1 auto; min-height:0; overflow:hidden;
-    display:flex; flex-direction:column;
+    position:relative; flex:1; min-height:0; display:flex; flex-direction:column;
   }
   .form-scroll-wrap::before,
   .form-scroll-wrap::after {
@@ -259,14 +231,13 @@
   .form-scroll-wrap.fade-bot::after { opacity:1; }
   .form-scroll {
     flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:12px;
-    padding:2px 14px 14px 0; margin-right:4px;
+    padding:8px 14px 14px 0; margin-right:4px;
   }
   .assign-dock {
     flex-shrink:0; margin-top:4px; padding-top:10px;
     border-top:1px solid rgba(39,39,42,.7);
     background:linear-gradient(180deg, rgba(9,9,11,.15), rgba(9,9,11,.55));
   }
-  .summary, .foot { flex-shrink:0; }
   .assign-block { border:1px solid rgba(63,63,70,.55); background:rgba(24,24,27,.45); border-radius:18px; padding:12px; display:grid; gap:10px; }
   .assign-block .queue-lab { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:700; color:#d4d4d8; cursor:pointer; flex-wrap:wrap; margin:0; }
   .assign-block .queue-lab input { width:14px; height:14px; accent-color:#10b981; flex-shrink:0; }
@@ -340,10 +311,7 @@
   .blog-line span { color:#a1a1aa; font-weight:600; }
   .blog-line strong { color:var(--pink); font-weight:800; }
   .blog-input { width:140px; background:#09090b; border:1px solid #27272a; border-radius:10px; color:#34d399; font-weight:800; padding:8px 10px; font-size:13px; }
-  .foot {
-    display:flex; justify-content:flex-end; gap:10px; padding-top:12px; padding-bottom:4px;
-    border-top:1px solid rgba(39,39,42,.8); flex-wrap:wrap; min-height:52px; align-items:center;
-  }
+  .foot { display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid rgba(39,39,42,.8); flex-wrap:wrap; }
   .soft { background:rgba(24,24,27,.95); color:#d4d4d8; border:1px solid rgba(63,63,70,.75); padding:11px 16px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
   .soft:hover { border-color:#a1a1aa; transform:translateY(-1px); }
   .pend { background:rgba(245,158,11,.16); color:#fcd34d; border:1px solid rgba(245,158,11,.42); padding:11px 16px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; }
@@ -356,6 +324,7 @@
   .go:disabled::after { display:none; }
   .toast { position:fixed; right:18px; bottom:18px; background:#14532d; color:#bbf7d0; border:1px solid #166534; padding:12px 14px; border-radius:12px; font-size:13px; font-weight:700; display:none; z-index:50; max-width:360px; }
   .toast.err { background:#450a0a; color:#fecaca; border-color:#7f1d1d; }
+  .corner-version { position:fixed; right:14px; bottom:8px; z-index:20; color:#71717a; font-size:11px; font-weight:700; letter-spacing:.04em; pointer-events:none; }
   .empty { padding:40px 20px; text-align:center; color:var(--muted); }
   .perm-wrap {
     flex:1; min-height:0; width:100%; display:grid; place-items:center;
@@ -432,25 +401,18 @@
   .pedido-card .pill.fixo { color:#a1a1aa; border-color:#3f3f46; background:#18181b; }
   .pedido-card .rm { width:32px; height:32px; border:0; border-radius:10px; background:transparent; color:#71717a; cursor:pointer; font-size:16px; }
   .pedido-card .rm:hover { color:#f87171; background:rgba(239,68,68,.1); }
-  /* Grade que acompanha a largura da janela sem espremer os campos. */
-  .pedido-card .card-fields {
-    display:grid; gap:12px; margin-top:12px;
-    grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));
-  }
   .add-pedido { width:100%; border:1px dashed rgba(16,185,129,.45); background:rgba(16,185,129,.06); color:#6ee7b7; border-radius:14px; padding:12px; font-size:11px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
   .add-pedido.mont { border-color:rgba(59,130,246,.45); background:rgba(59,130,246,.06); color:#93c5fd; }
   .add-pedido:hover { filter:brightness(1.08); }
   @media (max-width:900px) {
     .grid2, .grid3, .grid4, .sum-grid { grid-template-columns:1fr 1fr; }
     .panel { border-radius:16px; }
-    .pedido-card .card-fields { grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); }
   }
   @media (max-width:760px) {
     .grid2, .grid3, .grid4, .sum-grid { grid-template-columns:1fr; }
     .seg { grid-template-columns:1fr; }
     .bar { flex-wrap:wrap; height:auto; padding:10px 12px; }
     main { padding:8px; }
-    .pedido-card .card-fields { grid-template-columns:1fr 1fr; }
   }
   @media (max-height:720px) {
     .head { padding:8px 14px; }
@@ -472,14 +434,17 @@
       <div class="mark" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
       </div>
-      <h1>Registro Central</h1>
-      <span id="company" class="company-name">Empresa</span>
-      <div id="company-pick-bar" style="display:none">
-        <button type="button" class="co-btn" id="company-pick-btn" aria-haspopup="listbox" aria-expanded="false">
-          <span class="co-label" id="company-pick-label">Selecione uma empresa</span>
-          <svg class="co-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <div class="co-menu" id="company-pick-menu" role="listbox" hidden></div>
+      <div>
+        <h1>Registro Central</h1>
+        <p id="brand-sub">Registro de pedidos · fila operacional</p>
+        <span id="company" class="company-name" hidden>Empresa</span>
+        <div id="company-pick-bar" style="display:none">
+          <button type="button" class="co-btn" id="company-pick-btn" aria-haspopup="listbox" aria-expanded="false">
+            <span class="co-label" id="company-pick-label">Selecione uma empresa</span>
+            <svg class="co-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="co-menu" id="company-pick-menu" role="listbox" hidden></div>
+        </div>
       </div>
     </div>
     <div class="actions">
@@ -496,6 +461,7 @@
     </div>
   </main>
 </div>
+<span class="corner-version" id="app-version"></span>
 <div class="toast" id="toast"></div>
 <script>
 const PENDING_KEY = 'dfs_order_pending_drafts_v1';
@@ -586,6 +552,8 @@ function resetFormAfterRegister() {
   state.day = 'hoje';
   state.formSnap = emptyFormSnap();
   state.skipSnap = true;
+  // Com “só quem está na fila”: próximo pedido já nasce no novo 1º (não em Livre).
+  if (state.onlyQueue) state.forceAssignFirst = true;
   const imgs = document.getElementById('imgs');
   if (imgs) imgs.innerHTML = '';
 }
@@ -1129,7 +1097,7 @@ function renderContasCard(block, index) {
       ? groupRanges.map((r) => '<option value="' + attrEsc(r.id) + '" data-valor="' + attrEsc(r.valor) + '" data-nome="' + attrEsc(r.nome) + '"' + (selected && selected.id === r.id ? ' selected' : '') + '>' + attrEsc(r.nome) + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
       : '<option value="">Nenhuma faixa neste grupo</option>')
     + '</select>'
-    + '<div class="card-fields"><div><label class="cap">Qtd Contas</label><input data-f="qtd" type="number" min="1" value="' + attrEsc(block.qtd || '1') + '"></div>'
+    + '<div class="grid3" style="margin-top:12px"><div><label class="cap">Qtd Contas</label><input data-f="qtd" type="number" min="1" value="' + attrEsc(block.qtd || '1') + '"></div>'
     + '<div><label class="cap">Valor por Conta (R$)</label><input data-f="valor" type="number" min="0" step="0.01" value="' + attrEsc(valor) + '"></div>'
     + '<div><label class="cap">Desconto (%)' + (campContas != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input data-f="desconto" value="' + attrEsc(disc) + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
     + '</div></div>'
@@ -1157,7 +1125,7 @@ function renderMontanteCard(block, index) {
     + '</div>'
     + '<div class="groups" data-role="mgroups">'
     + groupsOfKind('montante').map((g) => '<button type="button" data-f="grupo" data-g="' + g + '"' + (grupo === g ? ' class="on"' : '') + '>' + g + '</button>').join('') + '</div>'
-    + '<div class="card-fields">'
+    + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">'
     + '<div><label class="cap">Valor Montante (R$)</label><input data-f="montante" type="number" min="0" step="0.01" value="' + attrEsc(block.montante || '0') + '"></div>'
     + '<div><label class="cap">Quantidade</label><input data-f="qtdm" type="number" min="0" value="' + attrEsc(block.qtdm || '0') + '"></div>'
     + '<div><label class="cap">Taxa</label><select data-f="taxa">' + use.map((r) => {
@@ -1529,6 +1497,28 @@ function applyBudgetText(text) {
   toast('Orçamento colado no formulário.');
   return true;
 }
+/** Escolhe o operador no select: 1º da fila quando forceAssignFirst; Livre só se o usuário pediu. */
+function applyAssignSelection(assign, preferred) {
+  if (!assign) return;
+  const ops = operatorsForType();
+  const selected = preferred != null ? String(preferred) : String(assign.value || '');
+  const stillValid = selected && ops.some((op) => String(op.id) === selected);
+  if (state.onlyQueue && ops.length && state.forceAssignFirst) {
+    assign.value = ops[0].id;
+    state.forceAssignFirst = false;
+  } else if (stillValid) {
+    assign.value = selected;
+  } else if (state.onlyQueue && ops.length && selected) {
+    // Pessoa saiu da fila → cai no novo 1º (não em Livre).
+    assign.value = ops[0].id;
+    state.forceAssignFirst = false;
+  } else {
+    // Livre: só fica se o usuário escolheu (selected vazio) ou não há ninguém na fila.
+    assign.value = '';
+    state.forceAssignFirst = false;
+  }
+  try { softSelectSync(assign); } catch (e) {}
+}
 function paintAssignOnly() {
   const assign = document.getElementById('assign');
   const count = document.getElementById('qcount');
@@ -1537,17 +1527,7 @@ function paintAssignOnly() {
   const ops = operatorsForType();
   assign.innerHTML = '<option value="">Sem operador designado (Livre na fila)</option>'
     + ops.map((op) => '<option value="' + op.id + '">' + op.name + ' (' + op.role + ')</option>').join('');
-  const stillValid = selected && ops.some((op) => String(op.id) === String(selected));
-  if (stillValid) {
-    assign.value = selected;
-  } else if (state.onlyQueue && ops.length && (state.forceAssignFirst || !selected)) {
-    // 1º da fila ao marcar o filtro; se o usuário trocar, mantém a escolha.
-    assign.value = ops[0].id;
-    state.forceAssignFirst = false;
-  } else {
-    assign.value = '';
-    state.forceAssignFirst = false;
-  }
+  applyAssignSelection(assign, selected);
   if (count) count.textContent = queueLabel();
 }
 function blogueiraValor() {
@@ -1841,13 +1821,10 @@ function paintInner() {
   snapForm();
   const snap = state.formSnap || {};
   const companies = Array.isArray(dados.companies) ? dados.companies : [];
-  // Botão só pra quem escolhe empresa (ADM). Já vinculado: só o nome.
-  const showCompanySelect = !!dados.showCompanySelect
-    || (String((dados.me && dados.me.role) || '') === 'ADM_MASTER' && companies.length > 1);
+  const showCompanySelect = !!dados.showCompanySelect || String((dados.me && dados.me.role) || '') === 'ADM_MASTER' || companies.length > 1;
   const currentCompanyId = String((dados.me && dados.me.companyId) || '') || '';
-  const companyLabel = dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa');
-  setCompanyBrand(companyLabel);
-  paintCompanyPicker(companies, currentCompanyId, companyLabel, showCompanySelect);
+  setCompanyBrand(dados.companyName || (currentCompanyId ? 'Empresa' : 'Selecione a empresa'));
+  paintCompanyPicker(companies, currentCompanyId, dados.companyName || '', showCompanySelect);
   loadPending();
   if (dados.needsCompany || !currentCompanyId) {
     document.getElementById('app').innerHTML =
@@ -1902,8 +1879,7 @@ function paintInner() {
     + '<div class="pending-box"><span>Pendentes</span>' + paintPendingHeader() + '</div>'
     + '<div class="who" style="margin:0;align-self:center">Conectado: ' + ((dados.me && dados.me.name) || '—') + '</div></div>'
     + '<form id="form">'
-    + '<div class="form-scroll-wrap" id="form-scroll-wrap">'
-    + '<div class="form-scroll" id="form-scroll">'
+    + '<div class="form-fixed" id="form-fixed">'
     + '<div class="paste-hint">Ctrl+V cola orçamento da calculadora nos campos · Ctrl+V com print cola imagem nas anotações (até 4)</div>'
     + '<div><label class="cap">Tipo do Pedido <span class="req">*</span></label><div class="seg" id="types">'
     + '<button type="button" data-type="contas" class="' + (state.type === 'contas' ? 'on' : '') + '">Op. Contas</button>'
@@ -1918,6 +1894,9 @@ function paintInner() {
     + '<div class="grid2"><div class="rel"><label class="cap">Cliente <span class="req">*</span> ' + (state.clientId ? '<span class="badge">Cadastrado</span>' : '') + '</label>'
     + '<input id="cliente" placeholder="Digite o nome do cliente..." autocomplete="off" required><div class="suggest" id="suggest"></div></div>'
     + '<div class="rel"><label class="cap">WhatsApp / Telefone</label><input id="phone" placeholder="(00) 00000-0000" autocomplete="off"><div class="suggest" id="suggest-phone"></div></div></div>'
+    + '</div>'
+    + '<div class="form-scroll-wrap" id="form-scroll-wrap">'
+    + '<div class="form-scroll" id="form-scroll">'
     + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante')
       ? renderPedidoBlocksHtml()
       : '')
@@ -2093,10 +2072,17 @@ function paintInner() {
     const notesEl = document.getElementById('notes');
     if (notesEl) notesEl.value = snap.notes;
   }
-  if (snap.assign) { const a = document.getElementById('assign'); if (a) a.value = snap.assign; }
+  {
+    const a = document.getElementById('assign');
+    if (a) applyAssignSelection(a, snap.assign || '');
+  }
   if (snap.customFaixa) { const c = document.getElementById('custom-faixa'); if (c) c.value = snap.customFaixa; }
   updateApostaHint();
   softSelectAll(document.getElementById('app') || document);
+  {
+    const a = document.getElementById('assign');
+    if (a) softSelectSync(a);
+  }
   const only = document.getElementById('only-queue');
   if (only) only.onchange = () => {
     state.onlyQueue = only.checked;
@@ -2388,6 +2374,18 @@ async function submitForm(ev) {
       state.pendingId = null;
     }
     resetFormAfterRegister();
+    // Puxa a fila já com o 1º no fim — o paint coloca o novo 1º no designado.
+    try {
+      const res = await fetch('/fila/estado', { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.ok && state.dados) {
+        state.dados.queue = {
+          contas: Array.isArray(data.contas) ? data.contas : [],
+          montante: Array.isArray(data.montante) ? data.montante : [],
+          media: Array.isArray(data.media) ? data.media : [],
+        };
+      }
+    } catch (e) {}
     paint();
     state.noteImages = [];
     paintImages();
@@ -2462,6 +2460,7 @@ async function refreshQueueSoft() {
     state.dados.queue = {
       contas: Array.isArray(data.contas) ? data.contas : [],
       montante: Array.isArray(data.montante) ? data.montante : [],
+      media: Array.isArray(data.media) ? data.media : [],
     };
     paintAssignOnly();
   } catch (e) {}
@@ -2553,6 +2552,7 @@ function isRegistroDenied() {
   return !!(d && (d.needPermission || d.canRegister === false));
 }
 function setCompanyBrand(name) {
+  // Empresa só no seletor (pill). Nada de repetir o nome em cima.
   const label = String(name || '').trim() || 'Empresa';
   const el = document.getElementById('company');
   if (el) el.textContent = label;
@@ -2664,21 +2664,15 @@ function paintCompanyPicker(companies, currentCompanyId, companyName, show) {
   const btn = document.getElementById('company-pick-btn');
   const label = document.getElementById('company-pick-label');
   const menu = document.getElementById('company-pick-menu');
-  const nameEl = document.getElementById('company');
   if (!bar || !btn || !label || !menu) return;
-  const list = Array.isArray(companies) ? companies : [];
-  const current = list.find((c) => String(c.id) === String(currentCompanyId));
-  const text = (current && (current.name || current.id)) || companyName || 'Selecione uma empresa';
-  if (nameEl) {
-    nameEl.textContent = text;
-    nameEl.classList.toggle('on', !show && !!String(text || '').trim());
-  }
-  bar.style.display = show ? '' : 'none';
+  bar.style.display = show ? 'block' : 'none';
   if (!show) {
     closeCompanyPicker();
     return;
   }
-  if (nameEl) nameEl.classList.remove('on');
+  const list = Array.isArray(companies) ? companies : [];
+  const current = list.find((c) => String(c.id) === String(currentCompanyId));
+  const text = (current && (current.name || current.id)) || companyName || 'Selecione uma empresa';
   label.textContent = text;
   menu.innerHTML =
     '<button type="button" class="co-item muted" data-co="" role="option">Selecione uma empresa</button>'
@@ -2725,6 +2719,7 @@ function setRegistroChrome(mode) {
   const fila = document.getElementById('goto-fila');
   const calc = document.getElementById('open-calc');
   const logout = document.getElementById('logout');
+  const sub = document.getElementById('brand-sub');
   const pick = document.getElementById('company-pick-bar');
   if (fila) fila.style.display = denied ? 'none' : '';
   if (calc) {
@@ -2733,6 +2728,11 @@ function setRegistroChrome(mode) {
   }
   if (logout) logout.style.display = denied ? 'none' : '';
   if (pick && denied) pick.style.display = 'none';
+  if (sub) {
+    sub.textContent = denied
+      ? 'Acesso restrito nesta conta'
+      : 'Registro de pedidos · fila operacional';
+  }
   if (denied) postHost('calc-close');
 }
 document.getElementById('open-calc').onclick = () => {
@@ -2755,7 +2755,10 @@ document.getElementById('logout').onclick = async () => {
   postHost('sair');
 };
 function loadVersion() {
-  // Versão fica só na barra nativa do app — não no header do formulário.
+  fetch('/registro/versao', { cache: 'no-store' }).then((res) => res.json()).then((data) => {
+    const el = document.getElementById('app-version');
+    if (el && data && data.version) el.textContent = 'Versão ' + data.version;
+  }).catch(() => {});
 }
 function reportIdealHeight() {
   try {
@@ -2794,14 +2797,7 @@ setInterval(() => { refreshQueueSoft(); }, 2500);
 setInterval(() => { load(false).catch(function () {}); }, 12000);
 window.addEventListener('focus', () => { load(false).catch(function () {}); });
 window.addEventListener('resize', () => {
-  // Fecha menus flutuantes — abertos no resize eles cobrem o topo.
-  try {
-    document.querySelectorAll('.soft-select-menu.open').forEach((el) => el.classList.remove('open'));
-    document.querySelectorAll('.soft-select-btn.open').forEach((el) => el.classList.remove('open'));
-    document.querySelectorAll('.co-menu.open').forEach((el) => { el.classList.remove('open'); el.hidden = true; });
-    document.querySelectorAll('.co-btn.open').forEach((el) => el.classList.remove('open'));
-    document.querySelectorAll('.suggest').forEach((el) => { el.style.display = 'none'; });
-  } catch (e) {}
+  // Só recompacta layout CSS; o host manda no tamanho da janela.
 });
 </script>
 </body>

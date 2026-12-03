@@ -552,6 +552,8 @@ function resetFormAfterRegister() {
   state.day = 'hoje';
   state.formSnap = emptyFormSnap();
   state.skipSnap = true;
+  // Com “só quem está na fila”: próximo pedido já nasce no novo 1º (não em Livre).
+  if (state.onlyQueue) state.forceAssignFirst = true;
   const imgs = document.getElementById('imgs');
   if (imgs) imgs.innerHTML = '';
 }
@@ -1495,6 +1497,28 @@ function applyBudgetText(text) {
   toast('Orçamento colado no formulário.');
   return true;
 }
+/** Escolhe o operador no select: 1º da fila quando forceAssignFirst; Livre só se o usuário pediu. */
+function applyAssignSelection(assign, preferred) {
+  if (!assign) return;
+  const ops = operatorsForType();
+  const selected = preferred != null ? String(preferred) : String(assign.value || '');
+  const stillValid = selected && ops.some((op) => String(op.id) === selected);
+  if (state.onlyQueue && ops.length && state.forceAssignFirst) {
+    assign.value = ops[0].id;
+    state.forceAssignFirst = false;
+  } else if (stillValid) {
+    assign.value = selected;
+  } else if (state.onlyQueue && ops.length && selected) {
+    // Pessoa saiu da fila → cai no novo 1º (não em Livre).
+    assign.value = ops[0].id;
+    state.forceAssignFirst = false;
+  } else {
+    // Livre: só fica se o usuário escolheu (selected vazio) ou não há ninguém na fila.
+    assign.value = '';
+    state.forceAssignFirst = false;
+  }
+  try { softSelectSync(assign); } catch (e) {}
+}
 function paintAssignOnly() {
   const assign = document.getElementById('assign');
   const count = document.getElementById('qcount');
@@ -1503,17 +1527,7 @@ function paintAssignOnly() {
   const ops = operatorsForType();
   assign.innerHTML = '<option value="">Sem operador designado (Livre na fila)</option>'
     + ops.map((op) => '<option value="' + op.id + '">' + op.name + ' (' + op.role + ')</option>').join('');
-  const stillValid = selected && ops.some((op) => String(op.id) === String(selected));
-  if (stillValid) {
-    assign.value = selected;
-  } else if (state.onlyQueue && ops.length && (state.forceAssignFirst || !selected)) {
-    // 1º da fila ao marcar o filtro; se o usuário trocar, mantém a escolha.
-    assign.value = ops[0].id;
-    state.forceAssignFirst = false;
-  } else {
-    assign.value = '';
-    state.forceAssignFirst = false;
-  }
+  applyAssignSelection(assign, selected);
   if (count) count.textContent = queueLabel();
 }
 function blogueiraValor() {
@@ -2058,10 +2072,17 @@ function paintInner() {
     const notesEl = document.getElementById('notes');
     if (notesEl) notesEl.value = snap.notes;
   }
-  if (snap.assign) { const a = document.getElementById('assign'); if (a) a.value = snap.assign; }
+  {
+    const a = document.getElementById('assign');
+    if (a) applyAssignSelection(a, snap.assign || '');
+  }
   if (snap.customFaixa) { const c = document.getElementById('custom-faixa'); if (c) c.value = snap.customFaixa; }
   updateApostaHint();
   softSelectAll(document.getElementById('app') || document);
+  {
+    const a = document.getElementById('assign');
+    if (a) softSelectSync(a);
+  }
   const only = document.getElementById('only-queue');
   if (only) only.onchange = () => {
     state.onlyQueue = only.checked;
@@ -2353,6 +2374,18 @@ async function submitForm(ev) {
       state.pendingId = null;
     }
     resetFormAfterRegister();
+    // Puxa a fila já com o 1º no fim — o paint coloca o novo 1º no designado.
+    try {
+      const res = await fetch('/fila/estado', { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.ok && state.dados) {
+        state.dados.queue = {
+          contas: Array.isArray(data.contas) ? data.contas : [],
+          montante: Array.isArray(data.montante) ? data.montante : [],
+          media: Array.isArray(data.media) ? data.media : [],
+        };
+      }
+    } catch (e) {}
     paint();
     state.noteImages = [];
     paintImages();
@@ -2427,6 +2460,7 @@ async function refreshQueueSoft() {
     state.dados.queue = {
       contas: Array.isArray(data.contas) ? data.contas : [],
       montante: Array.isArray(data.montante) ? data.montante : [],
+      media: Array.isArray(data.media) ? data.media : [],
     };
     paintAssignOnly();
   } catch (e) {}
