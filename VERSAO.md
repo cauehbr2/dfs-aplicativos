@@ -1,4 +1,6 @@
-﻿- Fila **1.0.34**: republica 1.0.33 (link ADM/empresa + correção do crash) para o Atualizar pegar.
+- Registro **1.1.50**: Op. Média cola prints nos pedidos; descontos Contas/Montante/campanha isolados; registrar mostra progresso e mexe na fila só no último do lote.
+- Calculadora **1.1.50**: desconto manual/campanha separado por aba (Contas x Montante) e por item no Múltiplo.
+- Fila **1.0.34**: republica 1.0.33 (link ADM/empresa + correção do crash) para o Atualizar pegar.
 - Fila **1.0.33**: pede link ADM ou empresa (igual Registro); corrige queda ao abrir o login.
 - Fila **1.0.32**: pede link de entrada igual ao Registro (ADM #/login ou empresa #/login/nome).
 - Fila **1.0.30**: aplicativo independente (licença própria, pasta própria); abre o Registro Central só se estiver instalado à parte.

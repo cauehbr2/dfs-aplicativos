@@ -1,6 +1,6 @@
 {
     "calculadora":  {
-                        "version":  "1.1.49",
+                        "version":  "1.1.50",
                         "remover":  false,
                         "files":  [
                                       "app-versao.txt",
@@ -80,7 +80,7 @@
                     "note":  "recupera-tela-preta-watchdog-node"
                 },
     "registro":  {
-                     "version":  "1.1.49",
+                     "version":  "1.1.50",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -108,6 +108,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "designa-proximo-primeiro-da-fila"
+                     "note":  "media-imgs-desconto-isolado-registro-rapido"
                  }
 }
