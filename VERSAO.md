@@ -1,3 +1,4 @@
+- Registro **1.1.51**: calculadora do Registro isola desconto Contas/Média/Montante (manual e campanha) ao trocar de aba.
 - Registro **1.1.50**: Op. Média cola prints nos pedidos; descontos Contas/Montante/campanha isolados; registrar mostra progresso e mexe na fila só no último do lote.
 - Calculadora **1.1.50**: desconto manual/campanha separado por aba (Contas x Montante) e por item no Múltiplo.
 - Fila **1.0.34**: republica 1.0.33 (link ADM/empresa + correção do crash) para o Atualizar pegar.

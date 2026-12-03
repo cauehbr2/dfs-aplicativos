@@ -601,21 +601,71 @@ function camp(tab, grupo, montanteValue, qtd){
   const g=grupo!=null?grupo:(module==='montante'?state.mgrupo:(module==='media'?state.grupoMedia:state.grupo));
   return resolveCampaignDiscountPercent(active, module, g, montanteValue, qtd);
 }
-function snapCalc(){
-  state.formSnap={
-    montante:document.getElementById('montante')?.value||'',
-    qtd:document.getElementById('qtd')?.value||'1',
-    qtdm:document.getElementById('qtdm')?.value||'0',
-    desconto:document.getElementById('desconto')?.value||'0',
-    pix:document.getElementById('pix')?.value||'',
-    faixa:document.getElementById('faixa')?.value||'',
-    taxa:document.getElementById('taxa')?.value||'',
+function emptyFormSnap(){
+  return {
+    montante:'',
+    qtd:'1',
+    qtdMedia:'1',
+    qtdm:'0',
+    descontoContas:'',
+    descontoMedia:'',
+    descontoMontante:'',
+    pixContas:'',
+    pixMedia:'',
+    pixMontante:'',
+    faixaContas:'',
+    faixaMedia:'',
+    taxa:'',
   };
+}
+/** DOM da aba atual ainda está na tela? Evita gravar desconto de Contas em Montante na troca. */
+function domMatchesTab(){
+  if(state.tab==='montante') return !!document.getElementById('montante');
+  if(state.tab==='contas'||state.tab==='media') return !!document.getElementById('faixa')&&!!document.getElementById('qtd');
+  if(state.tab==='multiplo') return !!document.getElementById('add-contas')||!!document.getElementById('multi-list');
+  return false;
+}
+function snapCalc(){
+  const prev=state.formSnap||emptyFormSnap();
+  const next=Object.assign({}, prev);
+  const take=(id, key)=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    next[key]=el.value;
+  };
+  // Cada aba grava só o próprio desconto / faixa / pix — sem misturar Contas↔Média↔Montante.
+  if(state.tab==='montante'){
+    take('montante','montante');
+    take('qtdm','qtdm');
+    take('desconto','descontoMontante');
+    take('pix','pixMontante');
+    take('taxa','taxa');
+  } else if(state.tab==='contas'){
+    take('qtd','qtd');
+    take('desconto','descontoContas');
+    take('pix','pixContas');
+    take('faixa','faixaContas');
+  } else if(state.tab==='media'){
+    take('qtd','qtdMedia');
+    take('desconto','descontoMedia');
+    take('pix','pixMedia');
+    take('faixa','faixaMedia');
+  } else if(state.tab==='multiplo'){
+    take('pix','pixContas');
+  }
+  state.formSnap=next;
+}
+function discountSnapKey(module){
+  if(module==='montante') return 'descontoMontante';
+  if(module==='media') return 'descontoMedia';
+  return 'descontoContas';
 }
 function discountValue(module, campVal){
   const snap=state.formSnap||{};
-  if(state.descontoManual[module]) return snap.desconto!=null?snap.desconto:'0';
-  return campVal!=null?String(campVal):(snap.desconto||'0');
+  const key=discountSnapKey(module);
+  const stored=snap[key];
+  if(state.descontoManual[module]) return stored!=null&&stored!==''?stored:'0';
+  return campVal!=null?String(campVal):(stored!=null&&stored!==''?stored:'0');
 }
 function qtdRule(value){
   const target=normalizeMontanteGrupo(state.mgrupo);
@@ -857,10 +907,11 @@ function paint(){
   if(cg.length&&!cg.some(g=>sameDepositGroup(g,state.grupo))) state.grupo=cg[0];
   const mgMedia=mediaGroups();
   if(mgMedia.length&&!mgMedia.some(g=>sameDepositGroup(g,state.grupoMedia))) state.grupoMedia=mgMedia[0];
-  snapCalc();
-  const snap=state.formSnap||{};
+  // Só grava snap se o DOM ainda é da aba atual (troca de aba já salvou antes).
+  if(domMatchesTab()) snapCalc();
+  const snap=state.formSnap||emptyFormSnap();
   const cContas=camp('contas', state.grupo, null, Number(snap.qtd)||1);
-  const cMedia=camp('media', state.grupoMedia, null, Number(snap.qtd)||1);
+  const cMedia=camp('media', state.grupoMedia, null, Number(snap.qtdMedia)||1);
   const cMont=camp('montante', state.mgrupo, Number(snap.montante)||0, null);
   if(state.tab==='montante'){
     const list=rates();
@@ -891,7 +942,7 @@ function paint(){
     const disc=discountValue('contas', c);
     box.innerHTML=
       '<div><label class="cap">Grupo da Faixa</label><div class="groups" id="groups">'+contasGroups().map(g=>'<button type="button" data-g="'+g+'" class="'+(sameDepositGroup(state.grupo,g)?'on':'')+'">'+g+'</button>').join('')+'</div>'
-      +'<label class="cap">Faixa de Depósito</label><select id="faixa">'+list.map(r=>'<option value="'+r.id+'" data-valor="'+r.valor+'" data-nome="'+String(r.nome||'').replace(/"/g,'&quot;')+'"'+(snap.faixa===r.id?' selected':'')+'>'+r.nome+' — '+money(r.valor)+'</option>').join('')+'</select></div>'
+      +'<label class="cap">Faixa de Depósito</label><select id="faixa">'+list.map(r=>'<option value="'+r.id+'" data-valor="'+r.valor+'" data-nome="'+String(r.nome||'').replace(/"/g,'&quot;')+'"'+(snap.faixaContas===r.id?' selected':'')+'>'+r.nome+' — '+money(r.valor)+'</option>').join('')+'</select></div>'
       +'<div class="row2"><div><label class="cap">Qtd. de Contas</label><input id="qtd" type="number" min="1" value="'+(snap.qtd||'1')+'"></div>'
       +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'% pelo grupo da faixa'):'')+'"></div></div>'
       + pixBlock('contas')
@@ -904,7 +955,7 @@ function paint(){
       state.descontoManual.contas=false;
       state.edited.contas=false;
       // Igual ao site: ao clicar no grupo, já pega a 1ª faixa.
-      state.formSnap=Object.assign({}, state.formSnap||{}, { faixa:'' });
+      state.formSnap=Object.assign({}, state.formSnap||emptyFormSnap(), { faixaContas:'' });
       paint();
     };
     document.getElementById('faixa').onchange=()=>{
@@ -920,8 +971,8 @@ function paint(){
     const disc=discountValue('media', c);
     box.innerHTML=
       '<div><label class="cap">Grupo da Faixa (Média)</label><div class="groups" id="groups">'+mediaGroups().map(g=>'<button type="button" data-g="'+g+'" class="'+(sameDepositGroup(state.grupoMedia,g)?'on':'')+'">'+g+'</button>').join('')+'</div>'
-      +'<label class="cap">Faixa de Depósito</label><select id="faixa">'+list.map(r=>'<option value="'+r.id+'" data-valor="'+r.valor+'" data-nome="'+String(r.nome||'').replace(/"/g,'&quot;')+'"'+(snap.faixa===r.id?' selected':'')+'>'+r.nome+' — '+money(r.valor)+'</option>').join('')+'</select></div>'
-      +'<div class="row2"><div><label class="cap">Qtd. de Contas</label><input id="qtd" type="number" min="1" value="'+(snap.qtd||'1')+'"></div>'
+      +'<label class="cap">Faixa de Depósito</label><select id="faixa">'+list.map(r=>'<option value="'+r.id+'" data-valor="'+r.valor+'" data-nome="'+String(r.nome||'').replace(/"/g,'&quot;')+'"'+(snap.faixaMedia===r.id?' selected':'')+'>'+r.nome+' — '+money(r.valor)+'</option>').join('')+'</select></div>'
+      +'<div class="row2"><div><label class="cap">Qtd. de Contas</label><input id="qtd" type="number" min="1" value="'+(snap.qtdMedia||'1')+'"></div>'
       +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'% pelo grupo da faixa'):'')+'"></div></div>'
       + pixBlock('media')
       +'<div class="calc-foot"><div class="card" id="result"></div>'
@@ -932,7 +983,7 @@ function paint(){
       state.grupoMedia=b.dataset.g;
       state.descontoManual.media=false;
       state.edited.media=false;
-      state.formSnap=Object.assign({}, state.formSnap||{}, { faixa:'' });
+      state.formSnap=Object.assign({}, state.formSnap||emptyFormSnap(), { faixaMedia:'' });
       paint();
     };
     document.getElementById('faixa').onchange=()=>{
@@ -953,20 +1004,22 @@ function paint(){
       +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
       +'<button type="button" class="go" id="copy">Copiar Texto do Orçamento</button></div>';
     document.getElementById('clear-multi').onclick=()=>{ state.multi=[]; state.edited.multiplo=false; paint(); };
-    document.getElementById('add-contas').onclick=()=>{ state.multi.push({kind:'CONTAS', faixaId:(ranges()[0]&&ranges()[0].id)||'', qtd:1, desc:camp('contas', state.grupo, null, 1)||0}); state.edited.multiplo=false; paint(); };
-    document.getElementById('add-montante').onclick=()=>{ state.multi.push({kind:'MONTANTE', montante:0, taxaId:(rates()[0]&&rates()[0].id)||'', qtd:0, desc:camp('montante', state.mgrupo, 0, null)||0}); state.edited.multiplo=false; paint(); };
+    document.getElementById('add-contas').onclick=()=>{ state.multi.push({kind:'CONTAS', faixaId:(ranges()[0]&&ranges()[0].id)||'', qtd:1, desc:camp('contas', state.grupo, null, 1)||0, descontoManual:false}); state.edited.multiplo=false; paint(); };
+    document.getElementById('add-montante').onclick=()=>{ state.multi.push({kind:'MONTANTE', montante:0, taxaId:(rates()[0]&&rates()[0].id)||'', qtd:0, desc:camp('montante', state.mgrupo, 0, null)||0, descontoManual:false}); state.edited.multiplo=false; paint(); };
     renderMulti();
   }
   wireOnlyQueue();
   {
     const p=document.getElementById('pix');
     if(p){
+      const pixKey=state.tab==='montante'?'pixMontante':(state.tab==='media'?'pixMedia':'pixContas');
+      const savedPix=snap[pixKey]||'';
       const keys=pix(state.tab==='montante'?'montante':(state.tab==='media'?'media':'contas'));
       if(state.onlyQueue){
-        if(!state.pixFollowFirst && snap.pix && keys.some(k=>String(k.id)===String(snap.pix))) p.value=String(snap.pix);
+        if(!state.pixFollowFirst && savedPix && keys.some(k=>String(k.id)===String(savedPix))) p.value=String(savedPix);
         else if(keys[0]){ p.value=String(keys[0].id); state.pixFollowFirst=true; }
         else p.value='';
-      } else if(snap.pix && [...p.options].some(o=>o.value===snap.pix)) p.value=snap.pix;
+      } else if(savedPix && [...p.options].some(o=>o.value===savedPix)) p.value=savedPix;
       else if(keys[0]) p.value=String(keys[0].id);
     }
   }
@@ -1104,10 +1157,30 @@ function renderMulti(){
   list.querySelectorAll('select,input').forEach(el=>el.oninput=()=>{
     const i=Number(el.dataset.f||el.dataset.q||el.dataset.d||el.dataset.m||el.dataset.t);
     if(!state.multi[i]) return;
-    if(el.dataset.f!=null) state.multi[i].faixaId=el.value;
-    if(el.dataset.q!=null) state.multi[i].qtd=Number(el.value)||1;
-    if(el.dataset.d!=null) state.multi[i].desc=Number(el.value)||0;
-    if(el.dataset.m!=null){ state.multi[i].montante=Number(el.value)||0; state.multi[i].qtd=qtdRule(el.value); }
+    if(el.dataset.f!=null){
+      state.multi[i].faixaId=el.value;
+      if(!state.multi[i].descontoManual){
+        const r=((state.dados&&state.dados.ranges)||[]).find(x=>x.id===el.value);
+        const g=r?rangeCategoryOf(r):state.grupo;
+        state.multi[i].desc=camp('contas', g, null, Number(state.multi[i].qtd)||1)||0;
+      }
+    }
+    if(el.dataset.q!=null){
+      state.multi[i].qtd=Number(el.value)||1;
+      if(state.multi[i].kind==='CONTAS'&&!state.multi[i].descontoManual){
+        const r=((state.dados&&state.dados.ranges)||[]).find(x=>x.id===state.multi[i].faixaId);
+        const g=r?rangeCategoryOf(r):state.grupo;
+        state.multi[i].desc=camp('contas', g, null, state.multi[i].qtd)||0;
+      }
+    }
+    if(el.dataset.d!=null){ state.multi[i].desc=Number(el.value)||0; state.multi[i].descontoManual=true; }
+    if(el.dataset.m!=null){
+      state.multi[i].montante=Number(el.value)||0;
+      state.multi[i].qtd=qtdRule(el.value);
+      if(!state.multi[i].descontoManual){
+        state.multi[i].desc=camp('montante', state.mgrupo, state.multi[i].montante, null)||0;
+      }
+    }
     if(el.dataset.t!=null) state.multi[i].taxaId=el.value;
     state.edited.multiplo=false; refresh();
   });
@@ -1221,7 +1294,11 @@ async function copyText(){
 }
 document.getElementById('tabs').onclick=(ev)=>{
   const b=ev.target.closest('button[data-tab]'); if(!b) return;
-  state.tab=b.dataset.tab;
+  const next=b.dataset.tab;
+  if(!next||next===state.tab) return;
+  // Salva desconto/campos da aba atual ANTES de trocar (DOM ainda é dela).
+  if(domMatchesTab()) snapCalc();
+  state.tab=next;
   [...document.getElementById('tabs').children].forEach(x=>x.classList.toggle('on',x===b));
   paint();
 };
