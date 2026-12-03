@@ -1,3 +1,4 @@
+- Registro **1.1.52**: evita tela preta (handlers/paint com guarda); mantém descontos isolados na calculadora do Registro.
 - Registro **1.1.51**: calculadora do Registro isola desconto Contas/Média/Montante (manual e campanha) ao trocar de aba.
 - Registro **1.1.50**: Op. Média cola prints nos pedidos; descontos Contas/Montante/campanha isolados; registrar mostra progresso e mexe na fila só no último do lote.
 - Calculadora **1.1.50**: desconto manual/campanha separado por aba (Contas x Montante) e por item no Múltiplo.

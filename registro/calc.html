@@ -899,6 +899,17 @@ function markPixChoice(select){
 }
 function paint(){
   const box=document.getElementById('box');
+  if(!box) return;
+  try{
+    paintInner(box);
+  }catch(err){
+    try{
+      box.classList.remove('is-multi');
+      box.innerHTML='<div class="hint">Não montou a calculadora: '+String((err&&err.message)||err||'erro').replace(/</g,'&lt;')+'</div>';
+    }catch(e2){}
+  }
+}
+function paintInner(box){
   if(!state.dados||!state.dados.ok){ box.classList.remove('is-multi'); box.innerHTML='<div class="hint">'+(state.dados&&state.dados.message||'Entre na empresa.')+'</div>'; return; }
   box.classList.toggle('is-multi', state.tab==='multiplo');
   const mg=montanteGroups();
@@ -1292,14 +1303,15 @@ async function copyText(){
   if(btn){ btn.textContent='Orçamento Copiado!'; btn.classList.add('ok'); setTimeout(()=>{ btn.textContent='Copiar Texto do Orçamento'; btn.classList.remove('ok'); },1800); }
   toast('Orçamento copiado.');
 }
-document.getElementById('tabs').onclick=(ev)=>{
+const tabsEl=document.getElementById('tabs');
+if(tabsEl) tabsEl.onclick=(ev)=>{
   const b=ev.target.closest('button[data-tab]'); if(!b) return;
   const next=b.dataset.tab;
   if(!next||next===state.tab) return;
   // Salva desconto/campos da aba atual ANTES de trocar (DOM ainda é dela).
   if(domMatchesTab()) snapCalc();
   state.tab=next;
-  [...document.getElementById('tabs').children].forEach(x=>x.classList.toggle('on',x===b));
+  [...tabsEl.children].forEach(x=>x.classList.toggle('on',x===b));
   paint();
 };
 function applyDados(data, opts){

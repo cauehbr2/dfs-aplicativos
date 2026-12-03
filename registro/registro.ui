@@ -564,7 +564,7 @@ function restoreBlocksForType(type) {
   state.blocks = defaultBlocksForType(type === 'montante' ? 'montante' : type === 'media' ? 'media' : 'contas');
   const kind = type === 'montante' ? 'montante' : type === 'media' ? 'media' : 'contas';
   (state.blocks || []).forEach((b) => applyCampDiscountToBlock(b, kind));
-};
+}
 function emptyFormSnap() {
   return {
     cliente: '', phone: '', notes: '', assign: '',
@@ -2811,16 +2811,19 @@ function setRegistroChrome(mode) {
   }
   if (denied) postHost('calc-close');
 }
-document.getElementById('open-calc').onclick = () => {
+const btnOpenCalc = document.getElementById('open-calc');
+if (btnOpenCalc) btnOpenCalc.onclick = () => {
   if (isRegistroDenied()) return;
-  document.getElementById('open-calc').classList.toggle('on');
+  btnOpenCalc.classList.toggle('on');
   postHost('calc-toggle');
 };
-document.getElementById('goto-fila').onclick = () => {
+const btnGotoFila = document.getElementById('goto-fila');
+if (btnGotoFila) btnGotoFila.onclick = () => {
   if (isRegistroDenied()) return;
   postHost('open-fila');
 };
-document.getElementById('logout').onclick = async () => {
+const btnLogout = document.getElementById('logout');
+if (btnLogout) btnLogout.onclick = async () => {
   try { await fetch('/pedidos/sair', { method: 'POST' }); } catch (e) {}
   try {
     localStorage.removeItem('dfs_auth_token');
