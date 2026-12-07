@@ -1704,7 +1704,9 @@ async function setSessionCompany(session, companyId) {
   try { fs.unlinkSync(queueStateFile); } catch (e) {}
   return readSession();
 }
-async function loadRegistroDados(session) {
+const registroCatalogCache = { key: '', at: 0, data: null };
+const REGISTRO_CATALOG_MS = 45000;
+async function loadRegistroDados(session, force) {
   const companies = await listSessionCompanies(session).catch(() => []);
   let companyId = String(session.companyId || '').trim();
   if (!companyId && companies.length >= 1) {
@@ -1760,6 +1762,18 @@ async function loadRegistroDados(session) {
   }
   const filters = [{ field: 'companyId', op: '==', value: companyId }];
   const token = session.token;
+  const catalogKey = String(token) + '|' + companyId;
+  if (!force && registroCatalogCache.data && registroCatalogCache.key === catalogKey && (Date.now() - registroCatalogCache.at) < REGISTRO_CATALOG_MS) {
+    const freshQueue = await loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [], media: [] }));
+    return {
+      ...registroCatalogCache.data,
+      queue: {
+        contas: Array.isArray(freshQueue.contas) ? freshQueue.contas : [],
+        montante: Array.isArray(freshQueue.montante) ? freshQueue.montante : [],
+        media: Array.isArray(freshQueue.media) ? freshQueue.media : [],
+      },
+    };
+  }
   const catalog = loadBudgetTemplatesFile();
   const safeQuery = (collection, useCompanyFilter) => panelRequest('query', {
     collection,
@@ -1939,7 +1953,7 @@ async function loadRegistroDados(session) {
   }
   const budgetDefaults = parseBudgetDefaults(budgetRaw, catalog.defaults || {});
   const companyName = session.companyName || (companies.find((item) => item.id === companyId) || {}).name || companyId;
-  return {
+  const payload = {
     ok: true,
     needsCompany: false,
     showCompanySelect,
@@ -1980,6 +1994,10 @@ async function loadRegistroDados(session) {
       media: Array.isArray(queueState.media) ? queueState.media : [],
     },
   };
+  registroCatalogCache.key = String(token) + '|' + companyId;
+  registroCatalogCache.at = Date.now();
+  registroCatalogCache.data = payload;
+  return payload;
 }
 function normalizeCategoryLabel(raw) {
   const text = String(raw || '').replace(/\s+/g, ' ').trim();
@@ -2143,6 +2161,79 @@ async function skipDesignatedOperatorTurn(session, order) {
   } catch (e) { /* fila ocupada / offline — pedido já gravou */ }
 }
 
+function normClientText(text) {
+  return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/** Busca no site (POST clients/search): nome, telefone ou nº do cliente. Até 20 por vez. */
+async function searchSiteClients(session, companyId, q, limit) {
+  const res = await panelRequest('clients/search', {
+    companyId,
+    q: String(q || '').trim(),
+    limit: Math.max(1, Math.min(20, Number(limit) || 12)),
+    dfs_token: session.token,
+  });
+  const json = (res && res.json) || {};
+  if (!res || res.status >= 400 || json.ok === false) {
+    throw new Error(json.message || ('HTTP ' + ((res && res.status) || '?')));
+  }
+  return Array.isArray(json.clients) ? json.clients : [];
+}
+
+/**
+ * Igual ao modal de pedido do site: cliente já cadastrado (por telefone ou nome) é reaproveitado;
+ * cliente novo é cadastrado no banco de clientes do site. Nunca derruba o pedido.
+ */
+async function resolveOrderClient(session, companyId, clientName, phone, givenId) {
+  if (givenId) return { id: String(givenId), created: false };
+  const name = String(clientName || '').trim();
+  if (!name) return { id: null, created: false };
+  const normName = normClientText(name);
+  const phoneDigits = String(phone || '').replace(/\D/g, '');
+  try {
+    if (phoneDigits.length >= 8) {
+      const byPhone = await searchSiteClients(session, companyId, phoneDigits, 20);
+      const hit = byPhone.find((c) => String(c.normalizedPhone || '').replace(/\D/g, '') === phoneDigits);
+      if (hit && hit.id) return { id: String(hit.id), created: false };
+    }
+    const byName = await searchSiteClients(session, companyId, name, 20);
+    const sameName = byName.find((c) => normClientText(c.name) === normName);
+    if (sameName && sameName.id) return { id: String(sameName.id), created: false };
+  } catch (e) {
+    // Busca falhou: não cria às cegas (evita duplicar). O pedido segue sem vínculo.
+    return { id: null, created: false, error: String((e && e.message) || e || 'busca falhou') };
+  }
+  try {
+    const nowIso = new Date().toISOString();
+    const res = await panelRequest('write', {
+      op: 'create',
+      collection: 'clients',
+      data: {
+        name,
+        normalizedName: normName,
+        phone: String(phone || '').trim(),
+        normalizedPhone: phoneDigits,
+        companyId,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        createdBy: session.userId || '',
+        lastUsedAt: nowIso,
+        usageCount: 1,
+        active: true,
+      },
+      dfs_token: session.token,
+    });
+    const json = (res && res.json) || {};
+    const id = String(json.id || (json.data && json.data.id) || (json.doc && json.doc.id) || '').trim();
+    if (!res || res.status >= 400 || json.error || !id) {
+      return { id: null, created: false, error: json.message || ('HTTP ' + ((res && res.status) || '?')) };
+    }
+    return { id, created: true };
+  } catch (e) {
+    return { id: null, created: false, error: String((e && e.message) || e || 'cadastro falhou') };
+  }
+}
+
 async function createRegisteredOrder(session, body) {
   const companyIdEarly = String(session.companyId || '').trim();
   if (companyIdEarly) {
@@ -2191,11 +2282,13 @@ async function createRegisteredOrder(session, body) {
   const noteImages = Array.isArray(body.noteImages)
     ? body.noteImages.filter((item) => typeof item === 'string' && item.indexOf('data:image/') === 0).slice(0, 4)
     : [];
+  // Cliente: reaproveita o cadastrado (telefone/nome) ou cadastra o novo no site, como o modal do site.
+  const client = await resolveOrderClient(session, companyId, clientName, body.phone, body.clientId);
   const payload = {
     orderCode: orderCodeNow(),
     type,
     status: assignedOperatorId ? 'Designado' : 'Aguardando operador',
-    clientId: body.clientId || null,
+    clientId: client.id || null,
     clientName,
     phone: String(body.phone || '').trim(),
     companyId,
@@ -2325,7 +2418,15 @@ async function createRegisteredOrder(session, body) {
       await skipDesignatedOperatorTurn(session, order);
     }
   }
-  return { ok: true, id, orderCode: payload.orderCode, order: publicOrder(order) };
+  return {
+    ok: true,
+    id,
+    orderCode: payload.orderCode,
+    order: publicOrder(order),
+    clientId: client.id || null,
+    clientCreated: !!client.created,
+    clientWarn: client.id ? '' : (client.error || ''),
+  };
 }
 
 const server = http.createServer((req, res) => {
@@ -2518,6 +2619,33 @@ const server = http.createServer((req, res) => {
       .catch((err) => sendJson(res, 200, { ok: false, message: err.message || 'Não li os dados do registro.' }));
     return;
   }
+  if (url === '/registro/clientes' && req.method === 'GET') {
+    const session = readSession();
+    if (!session || !session.token) {
+      sendJson(res, 200, { ok: false, clients: [], message: 'Entre na empresa.' });
+      return;
+    }
+    const q = String(query.get('q') || '').trim();
+    const companyId = String(session.companyId || '').trim();
+    if (!q || !companyId) {
+      sendJson(res, 200, { ok: true, clients: [] });
+      return;
+    }
+    searchSiteClients(session, companyId, q, 20)
+      .then((clients) => sendJson(res, 200, {
+        ok: true,
+        clients: clients.map((c) => ({
+          id: String(c.id || ''),
+          name: c.name || '',
+          phone: c.phone || '',
+          normalizedPhone: String(c.normalizedPhone || c.phone || '').replace(/\D/g, ''),
+          pix: c.pix || '',
+          publicId: c.publicId || '',
+        })),
+      }))
+      .catch((err) => sendJson(res, 200, { ok: false, clients: [], message: (err && err.message) || 'Busca falhou.' }));
+    return;
+  }
   if (url === '/registro/empresa' && req.method === 'POST') {
     const session = readSession();
     if (!session || !session.token) {
@@ -2526,7 +2654,7 @@ const server = http.createServer((req, res) => {
     }
     readBody(req).then(async (body) => {
       const next = await setSessionCompany(session, body && body.companyId);
-      const data = await loadRegistroDados(next);
+      const data = await loadRegistroDados(next, true);
       return data;
     })
       .then((data) => sendJson(res, 200, data))

@@ -515,6 +515,9 @@ const state = {
   onlyQueue: localStorage.getItem('dfs_assign_only_queue') === '1',
   forceAssignFirst: localStorage.getItem('dfs_assign_only_queue') === '1',
   assignFollowFirst: true,
+  // Clientes achados na busca do site (a lista local só tem os 400 mais recentes).
+  remoteHits: { q: '', list: [] },
+  clientIndex: {},
   houseLinks: [''],
   blocks: defaultBlocksForType('contas'),
   blocksCache: { contas: null, media: null, montante: null },
@@ -2163,18 +2166,46 @@ function paintInner() {
   const phoneInput = document.getElementById('phone');
   const suggest = document.getElementById('suggest');
   const suggestPhone = document.getElementById('suggest-phone');
+  let clientSearchTimer = null;
+  function currentClientTerm(boxId) {
+    const input = document.getElementById(boxId === 'suggest-phone' ? 'phone' : 'cliente');
+    return input ? String(input.value || '').trim() : '';
+  }
+  function scheduleSiteClientSearch(boxId, q) {
+    const key = normalizeText(q);
+    if (key.length < 2 || (state.remoteHits && state.remoteHits.q === key)) return;
+    clearTimeout(clientSearchTimer);
+    clientSearchTimer = setTimeout(async () => {
+      try {
+        const res = await fetch('/registro/clientes?q=' + encodeURIComponent(q), { cache: 'no-store' });
+        const data = await res.json();
+        // Se o texto mudou enquanto buscava, descarta (a busca nova já está a caminho).
+        if (normalizeText(currentClientTerm(boxId)) !== key) return;
+        const list = (data && data.ok && Array.isArray(data.clients)) ? data.clients : [];
+        list.forEach((c) => { if (c && c.id) state.clientIndex[c.id] = c; });
+        state.remoteHits = { q: key, list };
+        renderClientHits(document.getElementById(boxId), currentClientTerm(boxId));
+      } catch (e) { /* offline: segue com a lista local */ }
+    }, 280);
+  }
   function renderClientHits(box, term) {
     if (!box) return;
     const q = String(term || '').trim();
     if (q.length < 1) { box.style.display = 'none'; return; }
-    const hits = ((dados.clients) || []).filter((c) => clientMatches(c, q)).slice(0, 8);
+    const seen = new Set();
+    const hits = [];
+    const add = (c) => { if (c && c.id && !seen.has(c.id)) { seen.add(c.id); hits.push(c); } };
+    ((dados.clients) || []).filter((c) => clientMatches(c, q)).forEach(add);
+    if (state.remoteHits && state.remoteHits.q === normalizeText(q)) state.remoteHits.list.forEach(add);
+    scheduleSiteClientSearch(box.id, q);
     if (!hits.length) { box.style.display = 'none'; return; }
+    const shown = hits.slice(0, 8);
     box.style.display = 'block';
-    box.innerHTML = '<div class="cap-list">Clientes encontrados (' + hits.length + ')</div>'
-      + hits.map((c) => '<button type="button" data-id="' + c.id + '"><strong>' + (c.name || 'Sem nome') + '</strong><div style="color:#a1a1aa;font-size:11px">' + (c.phone || 'Sem telefone') + '</div></button>').join('');
+    box.innerHTML = '<div class="cap-list">Clientes encontrados (' + shown.length + ')</div>'
+      + shown.map((c) => '<button type="button" data-id="' + c.id + '"><strong>' + (c.name || 'Sem nome') + '</strong><div style="color:#a1a1aa;font-size:11px">' + (c.phone || 'Sem telefone') + '</div></button>').join('');
   }
   function pickClient(id) {
-    const client = (dados.clients || []).find((c) => c.id === id);
+    const client = (dados.clients || []).find((c) => c.id === id) || state.clientIndex[id];
     if (!client) return;
     state.clientId = client.id;
     cliente.value = client.name || '';
@@ -2410,6 +2441,18 @@ async function submitForm(ev) {
     if (btn) btn.textContent = total > 1 ? ('Registrando ' + cur + '/' + total + '…') : 'Registrando…';
   };
   const yieldUi = () => new Promise((r) => setTimeout(r, 0));
+  // Cliente novo é cadastrado no site no 1º pedido; os próximos do lote reaproveitam o mesmo cadastro.
+  let batchClientId = '';
+  let clientCreated = false;
+  let clientWarn = '';
+  const withClient = (body) => { if (batchClientId && !body.clientId) body.clientId = batchClientId; return body; };
+  const noteClient = (data) => {
+    if (!data) return data;
+    if (data.clientId && !batchClientId) batchClientId = String(data.clientId);
+    if (data.clientCreated) clientCreated = true;
+    if (!data.clientId && data.clientWarn) clientWarn = String(data.clientWarn);
+    return data;
+  };
   try {
     if (state.type === 'contas' || state.type === 'media') {
       const parts = (state.blocks || []).map(blockContasMoney);
@@ -2420,10 +2463,10 @@ async function submitForm(ev) {
       for (let i = 0; i < n; i++) {
         setProgress(i + 1, n);
         await yieldUi();
-        const body = buildBodyFromContasBlock(state.blocks[i], parts[i], i, total);
+        const body = withClient(buildBodyFromContasBlock(state.blocks[i], parts[i], i, total));
         // Só o último do lote mexe na fila (evita N reescritas iguais).
         if (i < n - 1) body.skipQueuePass = true;
-        const data = assertCreated(await postJson('/registro/criar', body), label);
+        const data = noteClient(assertCreated(await postJson('/registro/criar', body), label));
         codes.push(data.orderCode);
       }
       toast(codes.length > 1
@@ -2437,9 +2480,9 @@ async function submitForm(ev) {
       for (let i = 0; i < n; i++) {
         setProgress(i + 1, n);
         await yieldUi();
-        const body = buildBodyFromMontanteBlock(state.blocks[i], parts[i], i, total);
+        const body = withClient(buildBodyFromMontanteBlock(state.blocks[i], parts[i], i, total));
         if (i < n - 1) body.skipQueuePass = true;
-        const data = assertCreated(await postJson('/registro/criar', body), 'Montante');
+        const data = noteClient(assertCreated(await postJson('/registro/criar', body), 'Montante'));
         codes.push(data.orderCode);
       }
       toast(codes.length > 1
@@ -2450,19 +2493,21 @@ async function submitForm(ev) {
       await yieldUi();
       const bodyContas = buildBody('contas');
       bodyContas.skipQueuePass = true;
-      const contasRes = assertCreated(await postJson('/registro/criar', bodyContas), 'Contas');
+      const contasRes = noteClient(assertCreated(await postJson('/registro/criar', bodyContas), 'Contas'));
       setProgress(2, 2);
       await yieldUi();
       try {
-        assertCreated(await postJson('/registro/criar', buildBody('montante')), 'Montante');
+        noteClient(assertCreated(await postJson('/registro/criar', withClient(buildBody('montante'))), 'Montante'));
       } catch (secondErr) {
         throw new Error('Contas ' + (contasRes.orderCode || '') + ' já gravou, mas Montante falhou: ' + (secondErr.message || 'erro') + '. Não envie Contas de novo.');
       }
       toast('Os dois serviços foram registrados. Os campos foram limpos para o próximo.');
     } else {
-      const data = assertCreated(await postJson('/registro/criar', buildBody()));
+      const data = noteClient(assertCreated(await postJson('/registro/criar', buildBody())));
       toast('Pedido ' + data.orderCode + ' registrado. Os campos foram limpos para o próximo.');
     }
+    if (clientCreated) setTimeout(() => toast('Cliente novo cadastrado no site.'), 2200);
+    else if (clientWarn) setTimeout(() => toast('Pedido gravado, mas o cliente não foi vinculado ao cadastro: ' + clientWarn, true), 2200);
     if (state.pendingId) {
       savePendingList(state.pendingDrafts.filter((d) => d.id !== state.pendingId));
       state.pendingId = null;
