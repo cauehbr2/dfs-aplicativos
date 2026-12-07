@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.1.37",
+                    "version":  "1.1.38",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -77,10 +77,10 @@
                                   "pedidos-link.ui",
                                   "pedidos-login.ui"
                               ],
-                    "note":  "editar-saque-concluido"
+                    "note":  "editar-saque-concluido-por-modulo"
                 },
     "registro":  {
-                     "version":  "1.1.56",
+                     "version":  "1.1.57",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",

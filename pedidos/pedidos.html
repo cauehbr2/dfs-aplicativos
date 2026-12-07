@@ -1064,6 +1064,15 @@ function modMark(order) {
   }
   return '<span class="mod contas' + contasOn + '">Contas</span><span class="mod montante' + montanteOn + '">Montante</span>';
 }
+// Saque de pedido concluído: quem tem o módulo do pedido (Contas/Montante) edita, igual ao Dashboard.
+function canEditSaque(order) {
+  if (state.me.role === 'ADM_MASTER' || oversight()) return true;
+  const perms = Array.isArray(state.me.permissions) ? state.me.permissions : [];
+  const contas = perms.indexOf('contas') >= 0;
+  const montante = perms.indexOf('montante') >= 0;
+  if (contas === montante) return true;
+  return contas ? order.type === 'contas' : order.type === 'montante';
+}
 function mine(order) {
   return state.me.id && order.responsibleOperatorId === state.me.id;
 }
@@ -1154,7 +1163,7 @@ function card(order) {
   if (claim) buttons.push('<button type="button" class="assumir" data-assumir="' + esc(order.id) + '" data-takeover="0">Assumir</button>');
   if (other) buttons.push('<button type="button" class="assumir other" data-assumir="' + esc(order.id) + '" data-takeover="1" title="Assumir porque ' + esc(order.assignedOperatorName || 'o operador') + ' está cheio ou ocupado">Outro assumir</button>');
   if (order.status === 'Finalizado' && (oversight() || mine(order))) buttons.push('<button type="button" class="concluir" data-concluir="' + esc(order.id) + '">✓ Concluído</button>');
-  if (order.status === 'Concluído' && oversight() && !editingSaque[order.id]) buttons.push('<button type="button" class="abrir" data-edit-saque="' + esc(order.id) + '" title="Corrigir o valor do saque deste pedido">✎ Editar saque</button>');
+  if (order.status === 'Concluído' && canEditSaque(order) && !editingSaque[order.id]) buttons.push('<button type="button" class="abrir" data-edit-saque="' + esc(order.id) + '" title="Corrigir o valor do saque deste pedido">✎ Editar saque</button>');
   if (canExcludeOrders() && !closed(order)) buttons.push('<button type="button" class="icon back" data-act="return" data-id="' + esc(order.id) + '" title="Retornar à fila">' + back + '</button>');
   if (canExcludeOrders() && !closed(order)) buttons.push('<button type="button" class="icon stop" data-act="cancel" data-id="' + esc(order.id) + '" title="Cancelar pedido">' + ban + '</button>');
   buttons.push('<button type="button" class="icon" data-act="history" data-id="' + esc(order.id) + '" title="Histórico de movimentações">' + clock + '</button>');
@@ -1217,7 +1226,7 @@ function saqueValues(order) {
 }
 function saqueBox(order) {
   const concluded = order.status === 'Concluído';
-  if (order.status !== 'Finalizado' && !(concluded && editingSaque[order.id] && oversight())) return '';
+  if (order.status !== 'Finalizado' && !(concluded && editingSaque[order.id] && canEditSaque(order))) return '';
   if (!concluded && !oversight() && !mine(order)) return '';
   const values = saqueValues(order);
   const total = values.reduce((sum, item) => sum + moneyInput(item), 0);

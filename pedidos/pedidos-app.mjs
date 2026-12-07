@@ -617,6 +617,16 @@ function canExcludeOrders(session) {
 function canOversee(session) {
   return canEditOrders(session);
 }
+/** Saque de pedido concluído: mesma regra de módulo do Dashboard (Contas/Montante liberados ao usuário). */
+function canEditConcludedSaque(session, order) {
+  if (!session) return false;
+  if (session.role === 'ADM_MASTER' || canOversee(session)) return true;
+  const perms = Array.isArray(session.permissions) ? session.permissions : [];
+  const contas = perms.includes('contas');
+  const montante = perms.includes('montante');
+  if (contas === montante) return true;
+  return contas ? order.type === 'contas' : order.type === 'montante';
+}
 function waitingStatus(status) {
   return status === 'Aguardando operador' || status === 'Registrado' || status === 'Retornado para fila';
 }
@@ -880,9 +890,9 @@ async function storeSaque(session, id, values) {
   const concluded = order.status === 'Concluído';
   if (order.status !== 'Finalizado' && !concluded) throw new Error('O saque entra no pedido finalizado.');
   if (concluded) {
-    // Pedido já concluído: só ADM Master ou quem tem a tag de editar pedidos corrige o saque.
-    if (!canOversee(session)) {
-      throw new Error('Só o ADM Master ou quem tem a tag de editar pedidos altera o saque de um pedido concluído.');
+    // Pedido já concluído: quem tem o módulo do pedido (Contas/Montante) edita o saque, como no Dashboard.
+    if (!canEditConcludedSaque(session, order)) {
+      throw new Error('Você não tem o módulo ' + (order.type === 'montante' ? 'Montante' : 'Contas') + ' liberado para editar o saque deste pedido.');
     }
     if (typedWithdrawal(values) == null) throw new Error('Informe o novo valor do saque (use 0 para zerar).');
   } else if (!canOversee(session) && order.responsibleOperatorId !== session.userId) {
