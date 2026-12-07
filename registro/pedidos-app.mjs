@@ -877,12 +877,27 @@ async function saveOrderSaque(session, order, values, markChecked) {
 async function storeSaque(session, id, values) {
   const order = await readOrder(session, id);
   if (!order) throw new Error('Pedido não encontrado.');
-  if (order.status !== 'Finalizado') throw new Error('O saque entra no pedido finalizado.');
-  if (!canOversee(session) && order.responsibleOperatorId !== session.userId) {
+  const concluded = order.status === 'Concluído';
+  if (order.status !== 'Finalizado' && !concluded) throw new Error('O saque entra no pedido finalizado.');
+  if (concluded) {
+    // Pedido já concluído: só ADM Master ou quem tem a tag de editar pedidos corrige o saque.
+    if (!canOversee(session)) {
+      throw new Error('Só o ADM Master ou quem tem a tag de editar pedidos altera o saque de um pedido concluído.');
+    }
+    if (typedWithdrawal(values) == null) throw new Error('Informe o novo valor do saque (use 0 para zerar).');
+  } else if (!canOversee(session) && order.responsibleOperatorId !== session.userId) {
     throw new Error('Só quem finalizou o pedido, o ADM Master ou quem tem a tag lança o saque.');
   }
-  const saved = await saveOrderSaque(session, order, values, false);
-  return { ok: true, withdrawal: saved.withdrawal };
+  const before = moneyOf(order.withdrawal);
+  // Concluído continua verificado: o histórico da operação não perde a marca.
+  const saved = await saveOrderSaque(session, order, values, concluded);
+  if (concluded) {
+    const fmt = (n) => 'R$ ' + (Number(n) || 0).toFixed(2).replace('.', ',');
+    try {
+      await addHistory(session, order, 'Saque editado', 'Saque do pedido concluído alterado de ' + fmt(before) + ' para ' + fmt(saved.withdrawal) + '.');
+    } catch (e) { /* o saque já gravou; histórico é só registro */ }
+  }
+  return { ok: true, withdrawal: saved.withdrawal, saques: saved.saques };
 }
 async function concludeOrder(session, id, values) {
   const order = await readOrder(session, id);
