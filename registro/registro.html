@@ -514,6 +514,7 @@ const state = {
   clientId: '',
   onlyQueue: localStorage.getItem('dfs_assign_only_queue') === '1',
   forceAssignFirst: localStorage.getItem('dfs_assign_only_queue') === '1',
+  assignFollowFirst: true,
   houseLinks: [''],
   blocks: defaultBlocksForType('contas'),
   blocksCache: { contas: null, media: null, montante: null },
@@ -590,6 +591,7 @@ function resetFormAfterRegister() {
   state.skipSnap = true;
   // Com “só quem está na fila”: próximo pedido já nasce no novo 1º (não em Livre).
   if (state.onlyQueue) state.forceAssignFirst = true;
+  state.assignFollowFirst = true;
   const imgs = document.getElementById('imgs');
   if (imgs) imgs.innerHTML = '';
 }
@@ -1548,9 +1550,11 @@ function applyAssignSelection(assign, preferred) {
   const ops = operatorsForType();
   const selected = preferred != null ? String(preferred) : String(assign.value || '');
   const stillValid = selected && ops.some((op) => String(op.id) === selected);
-  if (state.onlyQueue && ops.length && state.forceAssignFirst) {
+  if (state.onlyQueue && ops.length && (state.forceAssignFirst || state.assignFollowFirst)) {
+    // Segue o 1º da fila: quando a fila gira, o select acompanha (igual à calculadora).
     assign.value = ops[0].id;
     state.forceAssignFirst = false;
+    state.assignFollowFirst = true;
   } else if (stillValid) {
     assign.value = selected;
   } else if (state.onlyQueue && ops.length && selected) {
@@ -1568,6 +1572,8 @@ function paintAssignOnly() {
   const assign = document.getElementById('assign');
   const count = document.getElementById('qcount');
   if (!assign) return;
+  // Durante o envio (lote), o operador de todos os pedidos tem de ser o mesmo.
+  if (state.submitting) { if (count) count.textContent = queueLabel(); return; }
   const selected = assign.value;
   const ops = operatorsForType();
   assign.innerHTML = '<option value="">Sem operador designado (Livre na fila)</option>'
@@ -1726,7 +1732,11 @@ function applyDraft(d) {
   set('desconto-m', d.descontoMontante || '0');
   if (d.selectedRangeId) set('faixa', d.selectedRangeId);
   if (d.selectedMontanteRateId) set('taxa', d.selectedMontanteRateId);
-  if (d.assignedOperatorId) set('assign', d.assignedOperatorId);
+  if (d.assignedOperatorId) {
+    state.assignFollowFirst = false;
+    state.forceAssignFirst = false;
+    set('assign', d.assignedOperatorId);
+  }
   if (d.customRangeText) set('custom-faixa', d.customRangeText);
   paintHouseLinks();
   paintImages();
@@ -2130,13 +2140,23 @@ function paintInner() {
   softSelectAll(document.getElementById('app') || document);
   {
     const a = document.getElementById('assign');
-    if (a) softSelectSync(a);
+    if (a) {
+      softSelectSync(a);
+      a.onchange = () => {
+        if (!state.onlyQueue) return;
+        const ops = operatorsForType();
+        const v = String(a.value || '');
+        // Escolheu outra pessoa → trava nela. O 1º da fila → volta a seguir. Livre → fica Livre.
+        state.assignFollowFirst = !!(ops[0] && v === String(ops[0].id));
+        state.forceAssignFirst = false;
+      };
+    }
   }
   const only = document.getElementById('only-queue');
   if (only) only.onchange = () => {
     state.onlyQueue = only.checked;
     localStorage.setItem('dfs_assign_only_queue', only.checked ? '1' : '0');
-    if (only.checked) state.forceAssignFirst = true;
+    if (only.checked) { state.forceAssignFirst = true; state.assignFollowFirst = true; }
     paint();
   };
   const cliente = document.getElementById('cliente');

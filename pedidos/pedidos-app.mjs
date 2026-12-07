@@ -2320,7 +2320,10 @@ async function createRegisteredOrder(session, body) {
         dfs_token: session.token,
       });
     } catch (e) { /* aviso é opcional */ }
-    await skipDesignatedOperatorTurn(session, order);
+    // Lote de vários pedidos: o cliente manda skipQueuePass nos primeiros; só o último mexe na fila.
+    if (!body.skipQueuePass) {
+      await skipDesignatedOperatorTurn(session, order);
+    }
   }
   return { ok: true, id, orderCode: payload.orderCode, order: publicOrder(order) };
 }
