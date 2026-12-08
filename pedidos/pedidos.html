@@ -817,7 +817,7 @@ const tabs = [
   ['cancelados', 'Cancelados'],
 ];
 const state = {
-  period: 'hoje', tab: 'todos', orders: [], operations: [], me: {},
+  period: 'hoje', tab: 'todos', orders: [], operations: [], expenses: [], me: {},
   companyName: '', companies: [], showCompanySelect: false,
   images: {}, imageFresh: {}, imagesReady: false
 };
@@ -917,6 +917,7 @@ function applySiteOperationKpi(operation) {
     id,
     orderId,
     companyId: String(operation.companyId || ''),
+    operatorId: String(operation.operatorId || ''),
     module: operation.module || 'contas',
     date: operation.date || '',
     deposit: Number(operation.deposit) || 0,
@@ -937,16 +938,25 @@ function paintKpis() {
   if (!box) return;
   const type = (document.getElementById('type') && document.getElementById('type').dataset.value) || 'all';
   const operator = operatorFilterValue();
+  // Ops/despesas já vieram no recorte do período (igual Dashboard). Só aplica filtro da UI.
   const rows = (state.operations || []).filter((op) => {
-    if (!inPeriodOp(op)) return false;
     if (operator !== 'all' && String(op.operatorId || '') !== operator) return false;
     if (type === 'contas') return op.module === 'contas' || op.module === 'media';
     if (type === 'montante') return op.module === 'montante';
     return true;
   });
+  // Dashboard: com módulo Contas/Montante selecionado, despesa não entra no líquido.
+  let expenseTotal = 0;
+  if (type === 'all') {
+    expenseTotal = (state.expenses || []).reduce((sum, exp) => {
+      if (operator !== 'all' && String(exp.operatorId || '') !== operator) return sum;
+      return sum + (Number(exp.value) || 0);
+    }, 0);
+  }
   const totals = rows.reduce((acc, op) => {
     acc.invested += Number(op.deposit) || 0;
-    acc.returned += (Number(op.withdrawal) || 0) + (Number(op.blogger) || 0);
+    // Dashboard: Retornado = só saque (blogueira é card aparte).
+    acc.returned += Number(op.withdrawal) || 0;
     acc.blogger += Number(op.blogger) || 0;
     acc.doneAccounts += Number(op.requestedAccounts) || 0;
     acc.commission += Number(op.commission) || 0;
@@ -954,12 +964,14 @@ function paintKpis() {
     acc.net += Number(op.netProfit) || 0;
     return acc;
   }, { invested: 0, returned: 0, blogger: 0, doneAccounts: 0, commission: 0, gross: 0, net: 0 });
+  // Dashboard: líquido = soma netProfit das ops − despesas do período.
+  totals.net = Math.round((totals.net - expenseTotal) * 100) / 100;
   const middle = type === 'montante'
     ? kpiCard('V. Montante', money.format(totals.invested), 'amber', 'layers')
     : kpiCard('C. Feitas', String(Math.round(totals.doneAccounts)), 'amber', 'layers');
   const grossTone = totals.gross >= 0 ? 'blue' : 'red';
   const netTone = totals.net >= 0 ? 'emerald' : 'red';
-  const sig = [totals.invested, totals.returned, totals.blogger, totals.doneAccounts, totals.commission, totals.gross, totals.net, type, operator, state.period].join('|');
+  const sig = [totals.invested, totals.returned, totals.blogger, totals.doneAccounts, totals.commission, totals.gross, totals.net, expenseTotal, type, operator, state.period].join('|');
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   box.innerHTML = ''
@@ -1940,6 +1952,12 @@ function payloadSig(data) {
     const o = ops[i];
     sig += (o.id || '') + ':' + (o.deposit || 0) + ':' + (o.returned || o.withdrawal || 0) + ':' + (o.blogger || 0) + ':' + (o.commission || 0) + ':' + (o.netProfit || 0) + ';';
   }
+  const exps = (data && data.expenses) || [];
+  sig += 'e' + exps.length + '|';
+  for (let i = 0; i < exps.length; i++) {
+    const e = exps[i];
+    sig += (e.id || '') + ':' + (e.value || 0) + ';';
+  }
   return sig;
 }
 let loadBusy = false;
@@ -1963,6 +1981,7 @@ async function load() {
     state._payloadSig = sig;
     state.orders = data.orders || [];
     state.operations = Array.isArray(data.operations) ? data.operations : [];
+    state.expenses = Array.isArray(data.expenses) ? data.expenses : [];
     // Troca de período: zera cache do dia nos cards.
     state.orders.forEach((order) => { if (order) delete order._dayKey; });
     state.me = data.me || {};

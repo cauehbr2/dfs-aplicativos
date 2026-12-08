@@ -49,7 +49,7 @@
         ]
     },
     "pedidos": {
-        "version": "1.1.44",
+        "version": "1.1.45",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -77,7 +77,7 @@
             "pedidos-link.ui",
             "pedidos-login.ui"
         ],
-        "note": "periodo-topo-lucro-e-lista-pedidos-com-data"
+        "note": "kpi-topo-espelha-dashboard-ops-despesas"
     },
     "registro": {
         "version": "1.1.60",

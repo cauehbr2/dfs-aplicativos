@@ -1066,7 +1066,7 @@ function compactOperation(op) {
     id: op.id || '',
     orderId: op.orderId || '',
     companyId: String(op.companyId || ''),
-    operatorId: String(op.operatorId || ''),
+    operatorId: String(op.operatorId || op.userId || op.createdBy || ''),
     module: module === 'media' ? 'media' : (module === 'montante' ? 'montante' : 'contas'),
     date: dateRaw.slice(0, 10),
     deposit: moneyOf(op.deposit),
@@ -1077,6 +1077,84 @@ function compactOperation(op) {
     netProfit: moneyOf(op.netProfit),
     requestedAccounts: Number(op.requestedAccounts || op.qtdContas || 0) || 0,
   };
+}
+function compactExpense(row) {
+  return {
+    id: row.id || '',
+    companyId: String(row.companyId || ''),
+    operatorId: String(row.operatorId || ''),
+    date: String(row.date || '').slice(0, 10),
+    value: moneyOf(row.value),
+  };
+}
+function isOperatorSession(session) {
+  const role = String((session && session.role) || '');
+  return role === 'OPERADOR' || role === 'OPERATOR';
+}
+/** Espelho Dashboard: empresa + módulos liberados + (operador = só o dele). */
+function dashboardOpsForSession(session, rows) {
+  let list = operationsForSession(session, rows);
+  const role = String((session && session.role) || '');
+  if (role !== 'ADM_MASTER') {
+    const perms = Array.isArray(session.permissions) ? session.permissions : [];
+    if (perms.length) {
+      list = list.filter((op) => perms.indexOf(op.module) >= 0);
+    }
+  }
+  if (isOperatorSession(session)) {
+    const me = String(session.userId || '').toLowerCase();
+    const email = String(session.email || '').toLowerCase();
+    list = list.filter((op) => {
+      const id = String(op.operatorId || '').toLowerCase();
+      return id !== '' && (id === me || (email && id === email));
+    });
+  }
+  return list;
+}
+function dashboardExpensesForSession(session, rows) {
+  let list = Array.isArray(rows) ? rows.slice() : [];
+  const companyId = String((session && session.companyId) || '').trim();
+  if (String((session && session.role) || '') === 'ADM_MASTER') {
+    if (!companyId) return [];
+    list = list.filter((e) => String(e.companyId || '') === companyId);
+  } else if (companyId) {
+    list = list.filter((e) => String(e.companyId || '') === companyId);
+  }
+  const perms = Array.isArray(session && session.permissions) ? session.permissions : [];
+  if (String((session && session.role) || '') !== 'ADM_MASTER' && perms.length && perms.indexOf('expenses') < 0) {
+    return [];
+  }
+  if (isOperatorSession(session)) {
+    const me = String(session.userId || '').toLowerCase();
+    const email = String(session.email || '').toLowerCase();
+    list = list.filter((e) => {
+      const id = String(e.operatorId || '').toLowerCase();
+      return id !== '' && (id === me || (email && id === email));
+    });
+  }
+  return list;
+}
+async function loadExpensesForPeriod(session, bounds) {
+  const token = String(session && session.token || '');
+  if (!token) return [];
+  try {
+    const filters = [];
+    const companyId = String(session.companyId || '').trim();
+    if (companyId) filters.push({ field: 'companyId', op: '==', value: companyId });
+    if (bounds && bounds.from) {
+      filters.push({ field: 'date', op: '>=', value: bounds.from });
+      filters.push({ field: 'date', op: '<=', value: bounds.to + 'T23:59:59' });
+    }
+    const result = await panelRequest('query', {
+      collection: 'expenses',
+      filters,
+      limit: 0,
+      dfs_token: token,
+    });
+    return rowsOf(result).map(compactExpense);
+  } catch (err) {
+    return [];
+  }
 }
 function invalidateOpsCache() {
   opsCache.at = 0;
@@ -2924,6 +3002,7 @@ const server = http.createServer((req, res) => {
       const forceOps = financeSig !== opsOrdersSig;
       const opsRows = await loadOpsCache(session, forceOps, bounds).catch(() => []);
       opsOrdersSig = financeSig;
+      const expenseRows = await loadExpensesForPeriod(session, bounds).catch(() => []);
       await copySaquesFromOperations(session, orders);
       await promoteFinalizedWithSaque(session, orders, opsCache.raw).catch(() => 0);
       orders.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
@@ -2942,12 +3021,15 @@ const server = http.createServer((req, res) => {
           id: session.userId || '',
           name: session.name || '',
           role: session.role || '',
+          email: session.email || '',
           companyId: session.companyId || '',
           companyName,
           permissions: Array.isArray(session.permissions) ? session.permissions : [],
         },
         orders: orders.map(publicOrder),
-        operations: operationsForSession(session, opsRows),
+        // Topo = mesma base da Dashboard (ops do período + despesas).
+        operations: dashboardOpsForSession(session, opsRows),
+        expenses: dashboardExpensesForSession(session, expenseRows),
       });
     })().catch((err) => sendJson(res, 200, { ok: false, message: err.message || 'Não li os pedidos.' }));
     return;
