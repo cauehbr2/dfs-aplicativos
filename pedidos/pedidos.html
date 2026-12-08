@@ -1880,8 +1880,14 @@ document.getElementById('list').addEventListener('change', async (event) => {
   const order = orderById(id);
   try {
     const data = await postJson('/pedidos/finalizar', { id, done: box.checked });
-    if (order && data.status) order.status = data.status;
+    if (order && data.status) {
+      order.status = data.status;
+      if (data.withdrawal != null) order.withdrawal = data.withdrawal;
+      if (Array.isArray(data.saques)) order.saques = data.saques;
+    }
+    if (data && data.operation) applySiteOperationKpi(data.operation);
     paint();
+    if (data && data.status === 'Concluído') load().catch(() => {});
   } catch (err) {
     box.checked = !box.checked;
     toast(err.message || 'Não foi possível atualizar o pedido.');

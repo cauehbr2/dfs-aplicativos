@@ -694,6 +694,23 @@ async function finishOrder(session, id, done) {
   if (!allowed) throw new Error('Só quem assumiu o pedido marca como finalizado.');
   const name = session.name || 'operador';
   if (done) {
+    // Se a operação no site já tem saque (cash), vai direto pra Concluído — espelho do site.
+    const linked = order.operationId ? await readOperation(session, order.operationId) : null;
+    const pack = linked ? saqueLinesOf(linked) : { withdrawal: 0, saques: [] };
+    const hasSaque = pack.withdrawal > 0 || (linked && linked.verificado === true);
+    if (hasSaque) {
+      const saved = await saveOrderSaque(session, order, pack.saques.length ? pack.saques : [String(pack.withdrawal)], true);
+      await writeOrder(session, order, {
+        status: 'Concluído',
+        statusBeforeFinish: order.status,
+        finishedAt: new Date().toISOString(),
+        concludedAt: new Date().toISOString(),
+        withdrawal: saved.withdrawal,
+        saques: saved.saques,
+      });
+      await addHistory(session, order, 'Pedido concluído', 'Saque já estava na operação do site. Pedido foi direto para Concluído.');
+      return { ok: true, status: 'Concluído', withdrawal: saved.withdrawal, saques: saved.saques, operation: saved.operation || null };
+    }
     await writeOrder(session, order, { status: 'Finalizado', statusBeforeFinish: order.status, finishedAt: new Date().toISOString() });
     const op = order.operationId ? 'Pedido finalizado com a operação #' + String(order.operationId).slice(0, 6) + '.' : 'Pedido finalizado por ' + name + '.';
     await addHistory(session, order, 'Pedido finalizado', op);
@@ -938,14 +955,22 @@ async function concludeOrder(session, id, values) {
   await addHistory(session, order, 'Pedido concluído', note);
   return { ok: true, status: 'Concluído', withdrawal: saved.withdrawal, saques: saved.saques, operation: saved.operation || null };
 }
-let promoteStarted = false;
-async function promoteExisting(session, orders) {
+/** Finalizado + saque já no site → Concluído (espelho). Roda a cada carga, antes de responder. */
+async function promoteFinalizedWithSaque(session, orders, opsRaw) {
+  const pending = (orders || []).filter((order) => order && order.status === 'Finalizado');
+  if (!pending.length) return 0;
   const byPanel = new Map();
   const byOrder = new Map();
   function take(id, orderId, info) {
     rememberReady(byPanel, id, info);
     rememberReady(byOrder, orderId, info);
   }
+  const raw = Array.isArray(opsRaw) ? opsRaw : (opsCache.raw || []);
+  raw.forEach((op) => {
+    const info = readyFromOp(op);
+    if (!info) return;
+    take(op.id, op.orderId, info);
+  });
   localOpFiles().forEach((file) => {
     try {
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -956,43 +981,41 @@ async function promoteExisting(session, orders) {
       });
     } catch (err) { /* arquivo local ilegível não trava a fila */ }
   });
-  try {
-    const result = await panelRequest('query', { collection: 'operations', limit: 0, dfs_token: session.token });
-    rowsOf(result).forEach((op) => {
-      const info = readyFromOp(op);
-      if (!info) return;
-      take(op.id, op.orderId, info);
-    });
-  } catch (err) { /* o histórico local ainda promove o que já está no computador */ }
-  for (const [id, info] of byPanel) {
-    if (!id || info.verificado || !(info.withdrawal > 0)) continue;
-    try {
-      const saved = await panelRequest('write', {
-        op: 'update',
-        collection: 'operations',
-        id,
-        merge: true,
-        data: { verificado: true, updatedAt: new Date().toISOString() },
-        dfs_token: session.token,
-      });
-      if (!saved || saved.status >= 400) continue;
-      patchLocalOp(id, '', { verificado: true });
-      info.verificado = true;
-    } catch (err) { /* segue para a próxima operação */ }
-  }
-  for (const order of orders) {
-    if (order.status !== 'Finalizado') continue;
+  let moved = 0;
+  for (const order of pending) {
     const info = byPanel.get(String(order.operationId || '')) || byOrder.get(String(order.id || ''));
     if (!info) continue;
+    if (!(info.withdrawal > 0) && !info.verificado) continue;
     try {
+      if (order.operationId && !info.verificado && info.withdrawal > 0) {
+        const saved = await panelRequest('write', {
+          op: 'update',
+          collection: 'operations',
+          id: order.operationId,
+          merge: true,
+          data: { verificado: true, updatedAt: new Date().toISOString() },
+          dfs_token: session.token,
+        });
+        if (saved && saved.status < 400) {
+          patchLocalOp(order.operationId, order.id, { verificado: true });
+          info.verificado = true;
+        }
+      }
       await writeOrder(session, order, {
         status: 'Concluído',
         concludedAt: new Date().toISOString(),
         withdrawal: info.withdrawal,
         saques: Array.isArray(info.saques) ? info.saques : [],
       });
+      order.status = 'Concluído';
+      order.withdrawal = info.withdrawal;
+      order.saques = Array.isArray(info.saques) ? info.saques.slice() : [];
+      order.concludedAt = new Date().toISOString();
+      moved += 1;
     } catch (err) { /* tenta o próximo pedido */ }
   }
+  if (moved) invalidateOpsCache();
+  return moved;
 }
 async function actOnOrder(session, id, action, reason) {
   const order = await readOrder(session, id);
@@ -2826,12 +2849,9 @@ const server = http.createServer((req, res) => {
         const opsRows = await loadOpsCache(session, forceOps).catch(() => []);
         opsOrdersSig = financeSig;
         await copySaquesFromOperations(session, orders);
+        // Antes de responder: Finalizado com saque no site já aparece como Concluído.
+        await promoteFinalizedWithSaque(session, orders, opsCache.raw).catch(() => 0);
         orders.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-        if (!promoteStarted) {
-          promoteStarted = true;
-          const pending = orders.filter((order) => order.status === 'Finalizado');
-          promoteExisting(session, pending).catch(() => {});
-        }
         const companyName = session.companyName
           || (companies.find((item) => item.id === companyId) || {}).name
           || '';
