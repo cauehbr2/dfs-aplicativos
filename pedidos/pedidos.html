@@ -849,7 +849,8 @@ function localKey(iso) {
 function orderDayKey(order) {
   if (!order) return '';
   if (order._dayKey !== undefined) return order._dayKey;
-  order._dayKey = localKey(order.createdAt);
+  // Espelho do site (OrderQueueModal): prefixo YYYY-MM-DD do createdAt.
+  order._dayKey = String(order.createdAt || '').slice(0, 10);
   return order._dayKey;
 }
 let periodCache = { id: '', mode: 'all', from: '', to: '', month: '' };
@@ -958,7 +959,7 @@ function paintKpis() {
     : kpiCard('C. Feitas', String(Math.round(totals.doneAccounts)), 'amber', 'layers');
   const grossTone = totals.gross >= 0 ? 'blue' : 'red';
   const netTone = totals.net >= 0 ? 'emerald' : 'red';
-  const sig = [totals.invested, totals.returned, totals.blogger, totals.doneAccounts, totals.commission, totals.gross, totals.net, type, operator].join('|');
+  const sig = [totals.invested, totals.returned, totals.blogger, totals.doneAccounts, totals.commission, totals.gross, totals.net, type, operator, state.period].join('|');
   if (box.dataset.sig === sig) return;
   box.dataset.sig = sig;
   box.innerHTML = ''
@@ -1692,10 +1693,13 @@ document.body.addEventListener('click', async (event) => {
     if (state.period === next) return;
     state.period = next;
     periodCache.id = '';
+    state._payloadSig = '';
     document.querySelectorAll('#periods .pill').forEach((btn) => {
       btn.classList.toggle('on', btn.getAttribute('data-period') === next);
     });
-    // Topo espelha o site no período: pinta na hora com o que já tem e recarrega do site.
+    // Topo (lucro do site) + lista de pedidos do mesmo período.
+    const kpi = document.getElementById('kpi-strip');
+    if (kpi) kpi.dataset.sig = '';
     paint();
     load().catch(() => {});
     return;
@@ -1945,13 +1949,13 @@ async function load() {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const abortTimer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
   try {
-    const response = await fetch('/pedidos', { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+    const response = await fetch('/pedidos?period=' + encodeURIComponent(state.period || 'hoje'), { cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
     const data = await response.json();
     if (!data || !data.ok) {
       document.getElementById('list').innerHTML = '<div class="empty"><h4>Entre na empresa</h4><p>' + esc((data && data.message) || 'A sessão da calculadora não está neste PC.') + '</p></div>';
       return;
     }
-    const sig = payloadSig(data);
+    const sig = payloadSig(data) + '|' + (state.period || '');
     if (state.ready && state._payloadSig === sig) {
       syncAlert();
       return;
@@ -1959,6 +1963,8 @@ async function load() {
     state._payloadSig = sig;
     state.orders = data.orders || [];
     state.operations = Array.isArray(data.operations) ? data.operations : [];
+    // Troca de período: zera cache do dia nos cards.
+    state.orders.forEach((order) => { if (order) delete order._dayKey; });
     state.me = data.me || {};
     state.companies = Array.isArray(data.companies) ? data.companies : [];
     state.showCompanySelect = !!data.showCompanySelect;
