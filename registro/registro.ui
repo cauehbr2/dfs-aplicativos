@@ -1054,12 +1054,16 @@ function renderBlockNotesHtml(block) {
 }
 function blockContasMoney(block) {
   const qtd = Number(block.qtd) || 1;
-  const valor = Number(block.valor) || 0;
+  const ranged = (state.dados && state.dados.ranges || []).find((r) => r.id === block.faixaId);
+  // Espelho do site (Operations/Calculadora): blogueira = valor da faixa × qtd − desconto%.
+  // somaInicio/somaFim é só o depósito da operação — não entra no total/blogueira.
+  const faixaValor = ranged != null ? Number(ranged.valor) : NaN;
+  const valor = (Number.isFinite(faixaValor) && faixaValor >= 0)
+    ? faixaValor
+    : (Number(block.valor) || 0);
   const discountObj = parseDiscountInput(block.desconto);
   const percent = discountObj.error ? 0 : discountObj.num;
-  const ranged = (state.dados && state.dados.ranges || []).find((r) => r.id === block.faixaId);
-  const summed = ranged ? sumRangeDeposit(qtd, ranged.somaInicio, ranged.somaFim) : null;
-  const subtotal = summed != null ? summed : Math.round(qtd * valor * 100) / 100;
+  const subtotal = Math.round(qtd * valor * 100) / 100;
   const discountAmount = Math.round(((subtotal * percent) / 100) * 100) / 100;
   const finalAmount = Math.max(0, Math.round((subtotal - discountAmount) * 100) / 100);
   return { subtotal, discountPercent: percent, discountAmount, finalAmount, qtd, valor, discountError: discountObj.error };
