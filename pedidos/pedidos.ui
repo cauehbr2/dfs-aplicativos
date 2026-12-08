@@ -905,6 +905,32 @@ function kpiIcon(kind) {
 function kpiCard(label, value, tone, icon) {
   return '<article class="kpi tone-' + tone + '"><div class="kpi-top"><span class="kpi-ico">' + kpiIcon(icon) + '</span><span class="kpi-label">' + esc(label) + '</span></div><div class="kpi-value">' + value + '</div></article>';
 }
+/** Espelha no topo a operação que o site acabou de devolver (sem inventar lucro). */
+function applySiteOperationKpi(operation) {
+  if (!operation || typeof operation !== 'object') return;
+  if (!Array.isArray(state.operations)) state.operations = [];
+  const id = String(operation.id || '');
+  const orderId = String(operation.orderId || '');
+  if (!id && !orderId) return;
+  const next = {
+    id,
+    orderId,
+    companyId: String(operation.companyId || ''),
+    module: operation.module || 'contas',
+    date: operation.date || '',
+    deposit: Number(operation.deposit) || 0,
+    withdrawal: Number(operation.withdrawal) || 0,
+    blogger: Number(operation.blogger) || 0,
+    commission: Number(operation.commission) || 0,
+    grossProfit: Number(operation.grossProfit) || 0,
+    netProfit: Number(operation.netProfit) || 0,
+    requestedAccounts: Number(operation.requestedAccounts) || 0,
+  };
+  const idx = state.operations.findIndex((op) => (id && op.id === id) || (orderId && op.orderId === orderId));
+  if (idx >= 0) state.operations[idx] = next;
+  else state.operations.push(next);
+  paintKpis();
+}
 function paintKpis() {
   const box = document.getElementById('kpi-strip');
   if (!box) return;
@@ -1669,7 +1695,9 @@ document.body.addEventListener('click', async (event) => {
     document.querySelectorAll('#periods .pill').forEach((btn) => {
       btn.classList.toggle('on', btn.getAttribute('data-period') === next);
     });
-    schedulePaint();
+    // Topo espelha o site no período: pinta na hora com o que já tem e recarrega do site.
+    paint();
+    load().catch(() => {});
     return;
   }
   if (tab) {
@@ -1737,9 +1765,12 @@ document.body.addEventListener('click', async (event) => {
       if (order && data.status) {
         order.status = data.status;
         if (data.withdrawal != null) order.withdrawal = data.withdrawal;
+        if (Array.isArray(data.saques)) order.saques = data.saques;
       }
+      applySiteOperationKpi(data.operation);
       toast('Pedido concluído.');
       paint();
+      load().catch(() => {});
     } catch (err) {
       conclude.disabled = false;
       toast(err.message || 'Não foi possível concluir o pedido.');
@@ -1780,6 +1811,7 @@ document.body.addEventListener('click', async (event) => {
         order.withdrawal = data.withdrawal;
         order.saques = Array.isArray(data.saques) && data.saques.length ? data.saques : values;
       }
+      applySiteOperationKpi(data.operation);
       saqueDraft[id] = values;
       if (editingDone) {
         delete editingSaque[id];
@@ -1789,6 +1821,7 @@ document.body.addEventListener('click', async (event) => {
         toast(Number(data.withdrawal) > 0 ? 'Saque lançado.' : 'Saque zerado salvo.');
       }
       paint();
+      load().catch(() => {});
     } catch (err) {
       okSaque.disabled = false;
       toast(err.message || 'Não foi possível lançar o saque.');

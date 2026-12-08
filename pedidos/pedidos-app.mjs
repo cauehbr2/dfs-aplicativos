@@ -788,6 +788,7 @@ async function dropLinkedOperations(session, order) {
     dropLocalOp(id, order && order.id);
   }
   if (order && order.id) dropLocalOp('', order.id);
+  invalidateOpsCache();
 }
 function patchLocalOp(operationId, orderId, patch) {
   localOpFiles().forEach((file) => {
@@ -872,17 +873,29 @@ async function saveOrderSaque(session, order, values, markChecked) {
     const savedJson = (saved && saved.json) || {};
     if (saved.status >= 400 || savedJson.ok === false) throw new Error(savedJson.message || 'Não gravei o saque na operação.');
     const savedOp = savedJson.data && typeof savedJson.data === 'object' ? savedJson.data : {};
+    // O site já recalcula gross/net/commission no write; o topo da Fila espelha esse retorno.
+    const siteOp = Object.assign({}, op || {}, savedOp, {
+      id: order.operationId,
+      orderId: order.id || (op && op.orderId) || '',
+      withdrawal,
+      saques,
+    });
     patchLocalOp(order.operationId, order.id, {
       withdrawal,
       saques,
-      gross: savedOp.grossProfit,
-      commission: savedOp.commission,
-      net: savedOp.netProfit,
+      gross: siteOp.grossProfit,
+      commission: siteOp.commission,
+      net: siteOp.netProfit,
       verificado: markChecked === true,
     });
+    const kpi = syncOpsCacheFromSite(siteOp);
+    invalidateOpsCache();
+    await writeOrder(session, order, { withdrawal, saques });
+    return { withdrawal, saques, operation: kpi };
   }
+  invalidateOpsCache();
   await writeOrder(session, order, { withdrawal, saques });
-  return { withdrawal, saques };
+  return { withdrawal, saques, operation: null };
 }
 async function storeSaque(session, id, values) {
   const order = await readOrder(session, id);
@@ -907,7 +920,7 @@ async function storeSaque(session, id, values) {
       await addHistory(session, order, 'Saque editado', 'Saque do pedido concluído alterado de ' + fmt(before) + ' para ' + fmt(saved.withdrawal) + '.');
     } catch (e) { /* o saque já gravou; histórico é só registro */ }
   }
-  return { ok: true, withdrawal: saved.withdrawal, saques: saved.saques };
+  return { ok: true, withdrawal: saved.withdrawal, saques: saved.saques, operation: saved.operation || null };
 }
 async function concludeOrder(session, id, values) {
   const order = await readOrder(session, id);
@@ -923,7 +936,7 @@ async function concludeOrder(session, id, values) {
     ? 'Saque de R$ ' + saved.withdrawal.toFixed(2).replace('.', ',') + ' confirmado. Operação marcada no histórico.'
     : 'Pedido concluído com saque zerado. Operação marcada no histórico.';
   await addHistory(session, order, 'Pedido concluído', note);
-  return { ok: true, status: 'Concluído', withdrawal: saved.withdrawal };
+  return { ok: true, status: 'Concluído', withdrawal: saved.withdrawal, saques: saved.saques, operation: saved.operation || null };
 }
 let promoteStarted = false;
 async function promoteExisting(session, orders) {
@@ -1019,7 +1032,9 @@ async function actOnOrder(session, id, action, reason) {
 
 let saqueCache = null;
 let opsCache = { at: 0, token: '', rows: [], raw: [] };
-const OPS_CACHE_MS = 45e3;
+let opsOrdersSig = '';
+// Espelho do site: no máximo 1 ciclo do poll da Fila (5s). Não inventa lucro local.
+const OPS_CACHE_MS = 5e3;
 const saqueWritten = new Set();
 function compactOperation(op) {
   const module = String(op.module || op.type || '').toLowerCase();
@@ -1039,10 +1054,46 @@ function compactOperation(op) {
     requestedAccounts: Number(op.requestedAccounts || op.qtdContas || 0) || 0,
   };
 }
-async function loadOpsCache(session) {
+function invalidateOpsCache() {
+  opsCache.at = 0;
+}
+/** Só grava no cache o que o site devolveu (compact). Sem recalcular lucro aqui. */
+function syncOpsCacheFromSite(siteOp) {
+  if (!siteOp) {
+    invalidateOpsCache();
+    return null;
+  }
+  const next = compactOperation(siteOp);
+  if (!next.id && !next.orderId) {
+    invalidateOpsCache();
+    return null;
+  }
+  if (!Array.isArray(opsCache.rows)) opsCache.rows = [];
+  const idx = opsCache.rows.findIndex((row) =>
+    (next.id && row.id === next.id) || (next.orderId && row.orderId === next.orderId));
+  if (idx >= 0) opsCache.rows[idx] = next;
+  else opsCache.rows.push(next);
+  if (!saqueCache) saqueCache = new Map();
+  const pack = {
+    withdrawal: next.withdrawal,
+    saques: Array.isArray(siteOp.saques) ? siteOp.saques.map(String) : [],
+  };
+  if (next.id) saqueCache.set('op:' + next.id, pack);
+  if (next.orderId) saqueCache.set('order:' + next.orderId, pack);
+  return next;
+}
+function ordersFinanceSig(orders) {
+  let sig = '';
+  for (let i = 0; i < orders.length; i++) {
+    const o = orders[i];
+    sig += o.id + ':' + o.status + ':' + (o.operationId || '') + ':' + moneyOf(o.withdrawal) + ';';
+  }
+  return sig;
+}
+async function loadOpsCache(session, force) {
   const token = String(session && session.token || '');
   if (!token) return [];
-  if (opsCache.rows.length && opsCache.token === token && (Date.now() - opsCache.at) < OPS_CACHE_MS) {
+  if (!force && opsCache.rows.length && opsCache.token === token && (Date.now() - opsCache.at) < OPS_CACHE_MS) {
     return opsCache.rows;
   }
   try {
@@ -2769,7 +2820,11 @@ const server = http.createServer((req, res) => {
           }
         }
         orders = orders.filter((order) => canSeeOrder(session, order));
-        const opsRows = await loadOpsCache(session).catch(() => []);
+        // Se pedido/saque mudou, renova o cache de operações já; senão mantém o de 45s (sem bater na hospedagem à toa).
+        const financeSig = ordersFinanceSig(orders);
+        const forceOps = financeSig !== opsOrdersSig;
+        const opsRows = await loadOpsCache(session, forceOps).catch(() => []);
+        opsOrdersSig = financeSig;
         await copySaquesFromOperations(session, orders);
         orders.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
         if (!promoteStarted) {
