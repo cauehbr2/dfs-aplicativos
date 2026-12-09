@@ -49,7 +49,7 @@
         ]
     },
     "pedidos": {
-        "version": "1.1.46",
+        "version": "1.1.47",
         "remover": false,
         "files": [
             "app-versao.txt",
@@ -75,9 +75,12 @@
             "WebView2Loader.dll",
             "runtimes/win-x64/native/WebView2Loader.dll",
             "pedidos-link.ui",
-            "pedidos-login.ui"
+            "pedidos-login.ui",
+            "Microsoft.Toolkit.Uwp.Notifications.dll",
+            "Microsoft.Windows.SDK.NET.dll",
+            "WinRT.Runtime.dll"
         ],
-        "note": "aceite-nao-some-dia-local-hoje"
+        "note": "toast-windows-moderno-parar-alarme"
     },
     "registro": {
         "version": "1.1.60",
