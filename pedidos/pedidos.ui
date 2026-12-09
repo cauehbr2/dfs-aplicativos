@@ -849,8 +849,9 @@ function localKey(iso) {
 function orderDayKey(order) {
   if (!order) return '';
   if (order._dayKey !== undefined) return order._dayKey;
-  // Espelho do site (OrderQueueModal): prefixo YYYY-MM-DD do createdAt.
-  order._dayKey = String(order.createdAt || '').slice(0, 10);
+  // Dia local do createdAt (Brasil). O prefixo UTC do ISO faz pedido da noite
+  // sumir de "Hoje" depois do aceite — no site a fila default é "Tudo".
+  order._dayKey = localKey(order.createdAt);
   return order._dayKey;
 }
 let periodCache = { id: '', mode: 'all', from: '', to: '', month: '' };
@@ -2152,6 +2153,7 @@ document.getElementById('alert').addEventListener('click', async (event) => {
   tellHost('pedido-off'); // host: AcceptSilence (pedido + áudio da fila)
   const orderNow = state.orders.find((item) => item.id === id);
   if (orderNow) {
+    delete orderNow._dayKey;
     orderNow.assignmentAccepted = true;
     orderNow.status = 'Assumido';
     orderNow.responsibleOperatorId = state.me && state.me.id;
@@ -2172,7 +2174,14 @@ document.getElementById('alert').addEventListener('click', async (event) => {
     if (!data || !data.ok) throw new Error((data && data.message) || 'Não foi possível aceitar o pedido.');
     acceptingId = '';
     state._payloadSig = '';
-    load().catch(() => {});
+    const kept = orderNow ? Object.assign({}, orderNow) : null;
+    await load().catch(() => {});
+    // Se o sync voltar sem o pedido (filtro/recorte), mantém o card Assumido na tela.
+    if (kept && id && !(state.orders || []).some((item) => item && item.id === id)) {
+      state.orders = [kept].concat(state.orders || []);
+      paint._listSig = '';
+      paint();
+    }
   } catch (err) {
     delete acceptedLocal[id];
     acceptingId = '';
