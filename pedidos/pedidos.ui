@@ -1198,7 +1198,7 @@ function card(order) {
       + '</div>'
     : '';
   const doneNote = order.status === 'Finalizado'
-    ? '<div class="done-note"><b>Pedido finalizado.</b> Completo. Aguardando o valor do saque.</div>'
+    ? '<div class="done-note"><b>Pedido finalizado.</b> Informe o saque abaixo e clique em <b>Concluído</b> para lançar.</div>'
     : order.status === 'Concluído'
       ? '<div class="done-note"><b>Pedido concluído.</b><span class="saque-kind">' + (contas ? 'Saque Contas' : 'Saque Montante') + '</span> <b>' + money.format(pack.total) + '</b>'
         + (pack.lines.length > 1 ? ' <span>' + pack.lines.map((value) => money.format(value)).join(' + ') + '</span>' : '')
@@ -1283,10 +1283,15 @@ function saqueBox(order) {
   const values = saqueValues(order);
   const total = values.reduce((sum, item) => sum + moneyInput(item), 0);
   const rows = values.map((value, index) => '<div class="saque-row"><input data-saque="' + index + '" inputmode="decimal" placeholder="0,00" value="' + esc(value) + '">' + (values.length > 1 ? '<button type="button" data-remove-saque="' + index + '" title="Remover">×</button>' : '') + '</div>').join('');
+  // Finalizado: só preenche o saque (sem OK). O lançamento no site é no botão Concluído.
+  // Concluído (edição): mantém Cancelar + Salvar.
   return '<div class="saque-box" data-saque-box="' + esc(order.id) + '"><h4>' + (concluded ? 'Editar saque' : 'Calculadora de saque') + '</h4>' + rows
     + '<div class="saque-actions"><button type="button" class="saque-add" data-add-saque="' + esc(order.id) + '">+ Adicionar valor</button><span class="saque-total">Total <b data-saque-total>' + money.format(total) + '</b></span>'
-    + (concluded ? '<button type="button" class="saque-add" style="color:#a1a1aa" data-cancel-saque="' + esc(order.id) + '">Cancelar</button>' : '')
-    + '<button type="button" class="saque-ok" data-ok-saque="' + esc(order.id) + '">' + (concluded ? 'Salvar' : 'OK') + '</button></div></div>';
+    + (concluded
+      ? '<button type="button" class="saque-add" style="color:#a1a1aa" data-cancel-saque="' + esc(order.id) + '">Cancelar</button>'
+        + '<button type="button" class="saque-ok" data-ok-saque="' + esc(order.id) + '">Salvar</button>'
+      : '')
+    + '</div></div>';
 }
 function snapshotSaques() {
   document.querySelectorAll('[data-saque-box]').forEach((box) => {
@@ -1813,35 +1818,29 @@ document.body.addEventListener('click', async (event) => {
   }
   const okSaque = event.target.closest('[data-ok-saque]');
   if (okSaque) {
+    // Só na edição de pedido já concluído. No Finalizado não tem OK — o saque sobe no Concluído.
     const id = okSaque.getAttribute('data-ok-saque');
     const order = orderById(id);
+    if (!order || order.status !== 'Concluído') return;
     const values = saqueList(id);
-    const editingDone = !!(order && order.status === 'Concluído');
-    if (editingDone && !values.some((v) => String(v || '').trim())) {
+    if (!values.some((v) => String(v || '').trim())) {
       toast('Informe o valor do saque (use 0 para zerar).');
       return;
     }
     okSaque.disabled = true;
     try {
       const data = await postJson('/pedidos/saque', { id, values });
-      if (order) {
-        order.withdrawal = data.withdrawal;
-        order.saques = Array.isArray(data.saques) && data.saques.length ? data.saques : values;
-      }
+      order.withdrawal = data.withdrawal;
+      order.saques = Array.isArray(data.saques) && data.saques.length ? data.saques : values;
       applySiteOperationKpi(data.operation);
-      saqueDraft[id] = values;
-      if (editingDone) {
-        delete editingSaque[id];
-        delete saqueDraft[id];
-        toast('Saque atualizado.');
-      } else {
-        toast(Number(data.withdrawal) > 0 ? 'Saque lançado.' : 'Saque zerado salvo.');
-      }
+      delete editingSaque[id];
+      delete saqueDraft[id];
+      toast('Saque atualizado.');
       paint();
       load().catch(() => {});
     } catch (err) {
       okSaque.disabled = false;
-      toast(err.message || 'Não foi possível lançar o saque.');
+      toast(err.message || 'Não foi possível atualizar o saque.');
     }
     return;
   }
