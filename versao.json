@@ -49,7 +49,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.1.49",
+                    "version":  "1.1.50",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -78,9 +78,11 @@
                                   "pedidos-login.ui",
                                   "Microsoft.Toolkit.Uwp.Notifications.dll",
                                   "Microsoft.Windows.SDK.NET.dll",
-                                  "WinRT.Runtime.dll"
+                                  "WinRT.Runtime.dll",
+                                  "toast-logo.png",
+                                  "toast-stop.png"
                               ],
-                    "note":  "toast-1o-lugar-so-parar-alarme"
+                    "note":  "toast-logo-e-parar-alerta-vermelho"
                 },
     "registro":  {
                      "version":  "1.1.60",
