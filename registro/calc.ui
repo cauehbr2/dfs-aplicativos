@@ -154,6 +154,11 @@
   .soft-opt:hover { background:rgba(59,130,246,.16); color:#fff; }
   .soft-opt.on { background:rgba(59,130,246,.24); color:#93c5fd; }
   .soft-opt.muted { color:#71717a; font-weight:600; }
+  .soft-opt-group {
+    padding:8px 11px 4px; color:#93c5fd; font-size:10px; font-weight:800;
+    letter-spacing:.06em; text-transform:uppercase; border-top:1px solid rgba(63,63,70,.85);
+  }
+  .soft-opt-group:first-child { border-top:0; padding-top:4px; }
   .soft-select-menu::-webkit-scrollbar { width:8px; }
   .soft-select-menu::-webkit-scrollbar-thumb {
     background:linear-gradient(180deg, rgba(96,165,250,.55), rgba(37,99,235,.35));
@@ -1152,6 +1157,12 @@ function softSelectCloseAll(except){
     if(menu){ menu.classList.remove('open'); menu.hidden=true; }
   });
 }
+function softSelectOptBtn(o, i, selectedIndex){
+  const on=i===selectedIndex?' on':'';
+  const muted=!String(o.value||'').trim()?' muted':'';
+  return '<button type="button" class="soft-opt'+on+muted+'" data-i="'+i+'">'
+    +String(o.textContent||'').replace(/</g,'&lt;')+'</button>';
+}
 function softSelectSync(sel){
   const wrap=sel && sel.closest && sel.closest('.soft-select');
   if(!wrap) return;
@@ -1161,12 +1172,32 @@ function softSelectSync(sel){
   const opts=Array.from(sel.options||[]);
   const cur=opts[sel.selectedIndex]||opts.find((o)=>o.selected)||opts[0];
   label.textContent=cur?String(cur.textContent||'').trim():'—';
-  menu.innerHTML=opts.map((o,i)=>{
-    const on=i===sel.selectedIndex?' on':'';
-    const muted=!String(o.value||'').trim()?' muted':'';
-    return '<button type="button" class="soft-opt'+on+muted+'" data-i="'+i+'">'
-      +String(o.textContent||'').replace(/</g,'&lt;')+'</button>';
-  }).join('');
+  const kids=Array.from(sel.children||[]);
+  const hasGroup=kids.some((n)=>String(n.tagName||'').toUpperCase()==='OPTGROUP');
+  if(!hasGroup){
+    menu.innerHTML=opts.map((o,i)=>softSelectOptBtn(o,i,sel.selectedIndex)).join('');
+    return;
+  }
+  let html='';
+  kids.forEach((node)=>{
+    const tag=String(node.tagName||'').toUpperCase();
+    if(tag==='OPTGROUP'){
+      const gLabel=String(node.label||node.getAttribute('label')||'').trim();
+      if(gLabel) html+='<div class="soft-opt-group">'+gLabel.replace(/</g,'&lt;')+'</div>';
+      Array.from(node.children||[]).forEach((o)=>{
+        if(String(o.tagName||'').toUpperCase()!=='OPTION') return;
+        const i=opts.indexOf(o);
+        if(i<0) return;
+        html+=softSelectOptBtn(o,i,sel.selectedIndex);
+      });
+      return;
+    }
+    if(tag!=='OPTION') return;
+    const i=opts.indexOf(node);
+    if(i<0) return;
+    html+=softSelectOptBtn(node,i,sel.selectedIndex);
+  });
+  menu.innerHTML=html;
 }
 function softSelectMount(sel){
   if(!sel || sel.tagName!=='SELECT') return;
