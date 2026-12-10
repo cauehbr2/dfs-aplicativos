@@ -272,8 +272,11 @@
   .groups { display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
   .groups button { flex:1; min-width:84px; border:0; border-radius:999px; padding:8px; background:rgba(39,39,42,.9); color:#d4d4d8; font-size:10px; font-weight:900; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; transition:transform .15s ease, background .2s ease, color .2s ease, box-shadow .2s ease; }
   .groups button.on { background:linear-gradient(180deg,#34d399,#059669); color:#052e16; box-shadow:0 4px 12px rgba(16,185,129,.25); transform:translateY(-1px); }
+  .contas-box { padding:14px; background:rgba(16,185,129,.07); border:1px solid rgba(16,185,129,.22); border-radius:18px; display:grid; gap:12px; }
+  .contas-box .title { font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#34d399; }
   .mont-box { padding:14px; background:rgba(59,130,246,.07); border:1px solid rgba(59,130,246,.22); border-radius:18px; display:grid; gap:12px; }
   .mont-box .title { font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#60a5fa; }
+  .multi-servico { display:grid; gap:14px; }
   .opbox .row { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
   .opbox .row label { display:inline-flex; align-items:center; gap:6px; font-size:11px; color:#a1a1aa; cursor:pointer; text-transform:none; letter-spacing:0; font-weight:700; margin:0; }
   .opbox .row input[type=checkbox] { width:14px; height:14px; accent-color:#10b981; }
@@ -515,6 +518,9 @@ const state = {
   day: 'hoje',
   grupo: 'Grupo 01',
   montanteGrupo: 'Grupo 01',
+  // Mult Serviço: várias Contas + vários Montante (igual calculadora), cada um com link/nota.
+  multiContasBlocks: [emptyContasBlock()],
+  multiMontanteBlocks: [emptyMontanteBlock()],
   dados: null,
   clientId: '',
   onlyQueue: localStorage.getItem('dfs_assign_only_queue') === '1',
@@ -587,8 +593,11 @@ function resetFormAfterRegister() {
   state.pendingId = null;
   state.houseLinks = [''];
   state.blocks = defaultBlocksForType(state.type === 'montante' ? 'montante' : (state.type === 'media' ? 'media' : 'contas'));
+  state.multiContasBlocks = [emptyContasBlock()];
+  state.multiMontanteBlocks = [emptyMontanteBlock()];
   state.blocksCache = { contas: null, media: null, montante: null };
   state.noteImages = [];
+  state.activeNoteBlockId = '';
   state.customRange = false;
   state.promocao = false;
   state.blogueiraOverride = null;
@@ -1061,47 +1070,74 @@ function parseDiscountInput(raw) {
 function attrEsc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
+function readContasCardFromDom(card, prevList) {
+  const id = card.getAttribute('data-block');
+  const prev = (prevList || []).find((b) => b.id === id) || {};
+  const faixa = card.querySelector('[data-f="faixa"]');
+  const gBtn = card.querySelector('[data-f="grupo"].on');
+  return {
+    id,
+    grupo: (gBtn && gBtn.getAttribute('data-g')) || prev.grupo || 'Grupo 01',
+    faixaId: faixa ? faixa.value : '',
+    customRange: faixa ? faixa.value === '__custom__' : !!prev.customRange,
+    customFaixa: card.querySelector('[data-f="custom-faixa"]')?.value || '',
+    qtd: card.querySelector('[data-f="qtd"]')?.value || '1',
+    valor: card.querySelector('[data-f="valor"]')?.value || '0',
+    desconto: card.querySelector('[data-f="desconto"]')?.value || '0',
+    descontoManual: !!prev.descontoManual,
+    link: card.querySelector('[data-f="link"]')?.value || '',
+    notes: card.querySelector('[data-f="notes"]')?.value || '',
+    noteImages: Array.isArray(prev.noteImages) ? prev.noteImages.slice(0, 4) : [],
+  };
+}
+function readMontanteCardFromDom(card, prevList) {
+  const id = card.getAttribute('data-block');
+  const prev = (prevList || []).find((b) => b.id === id) || {};
+  const gBtn = card.querySelector('[data-f="grupo"].on');
+  return {
+    id,
+    grupo: (gBtn && gBtn.getAttribute('data-g')) || prev.grupo || 'Grupo 01',
+    montante: card.querySelector('[data-f="montante"]')?.value || '0',
+    qtdm: card.querySelector('[data-f="qtdm"]')?.value || '0',
+    taxaId: card.querySelector('[data-f="taxa"]')?.value || '',
+    desconto: card.querySelector('[data-f="desconto"]')?.value || '0',
+    descontoManual: !!prev.descontoManual,
+    link: card.querySelector('[data-f="link"]')?.value || '',
+    notes: card.querySelector('[data-f="notes"]')?.value || '',
+    noteImages: Array.isArray(prev.noteImages) ? prev.noteImages.slice(0, 4) : [],
+  };
+}
+function syncMultiBlocksFromDom() {
+  const contasCards = Array.from(document.querySelectorAll('#multi-contas-blocks .pedido-card[data-block]'));
+  const montCards = Array.from(document.querySelectorAll('#multi-montante-blocks .pedido-card[data-block]'));
+  if (contasCards.length) {
+    const fromDom = contasCards.map((card) => readContasCardFromDom(card, state.multiContasBlocks));
+    const ids = new Set(fromDom.map((b) => b.id));
+    const extras = (state.multiContasBlocks || []).filter((b) => b && b.id && !ids.has(b.id));
+    state.multiContasBlocks = fromDom.concat(extras);
+  }
+  if (montCards.length) {
+    const fromDom = montCards.map((card) => readMontanteCardFromDom(card, state.multiMontanteBlocks));
+    const ids = new Set(fromDom.map((b) => b.id));
+    const extras = (state.multiMontanteBlocks || []).filter((b) => b && b.id && !ids.has(b.id));
+    state.multiMontanteBlocks = fromDom.concat(extras);
+  }
+}
 function syncBlocksFromDom() {
   // Durante o paint o DOM ainda é o antigo — não pode sobrescrever state.blocks (apaga Pedido 02+).
   if (state.painting) return;
+  if (state.type === 'multi') {
+    syncMultiBlocksFromDom();
+    return;
+  }
   if (state.type !== 'contas' && state.type !== 'media' && state.type !== 'montante') return;
-  const cards = Array.from(document.querySelectorAll('.pedido-card[data-block]'));
+  const cards = Array.from(document.querySelectorAll('#pedido-blocks .pedido-card[data-block], .pedido-card[data-block]'));
   if (!cards.length) return;
-  const fromDom = cards.map((card) => {
-    const id = card.getAttribute('data-block');
-    const prev = (state.blocks || []).find((b) => b.id === id) || {};
-    if (state.type === 'montante') {
-      const gBtn = card.querySelector('[data-f="grupo"].on');
-      return {
-        id,
-        grupo: (gBtn && gBtn.getAttribute('data-g')) || prev.grupo || 'Grupo 01',
-        montante: card.querySelector('[data-f="montante"]')?.value || '0',
-        qtdm: card.querySelector('[data-f="qtdm"]')?.value || '0',
-        taxaId: card.querySelector('[data-f="taxa"]')?.value || '',
-        desconto: card.querySelector('[data-f="desconto"]')?.value || '0',
-        descontoManual: !!prev.descontoManual,
-        link: card.querySelector('[data-f="link"]')?.value || '',
-        notes: card.querySelector('[data-f="notes"]')?.value || '',
-        noteImages: Array.isArray(prev.noteImages) ? prev.noteImages.slice(0, 4) : [],
-      };
-    }
-    const faixa = card.querySelector('[data-f="faixa"]');
-    const gBtn = card.querySelector('[data-f="grupo"].on');
-    return {
-      id,
-      grupo: (gBtn && gBtn.getAttribute('data-g')) || prev.grupo || 'Grupo 01',
-      faixaId: faixa ? faixa.value : '',
-      customRange: faixa ? faixa.value === '__custom__' : !!prev.customRange,
-      customFaixa: card.querySelector('[data-f="custom-faixa"]')?.value || '',
-      qtd: card.querySelector('[data-f="qtd"]')?.value || '1',
-      valor: card.querySelector('[data-f="valor"]')?.value || '0',
-      desconto: card.querySelector('[data-f="desconto"]')?.value || '0',
-      descontoManual: !!prev.descontoManual,
-      link: card.querySelector('[data-f="link"]')?.value || '',
-      notes: card.querySelector('[data-f="notes"]')?.value || '',
-      noteImages: Array.isArray(prev.noteImages) ? prev.noteImages.slice(0, 4) : [],
-    };
-  });
+  const fromDom = cards.map((card) => (
+    state.type === 'montante'
+      ? readMontanteCardFromDom(card, state.blocks)
+      : readContasCardFromDom(card, state.blocks)
+  ));
   // Mantém blocos que já estão na memória e ainda não estão no DOM (ex.: acabou de adicionar).
   const ids = new Set(fromDom.map((b) => b.id));
   const extras = (state.blocks || []).filter((b) => b && b.id && !ids.has(b.id));
@@ -1266,7 +1302,31 @@ function blockLooksLikeMontante(b) {
 function blockLooksLikeContas(b) {
   return !!(b && b.qtd != null && b.montante == null && b.taxaId == null && b.qtdm == null);
 }
+function ensureMultiBlocks() {
+  if (!Array.isArray(state.multiContasBlocks) || !state.multiContasBlocks.length || blockLooksLikeMontante(state.multiContasBlocks[0])) {
+    state.multiContasBlocks = [emptyContasBlock()];
+  }
+  if (!Array.isArray(state.multiMontanteBlocks) || !state.multiMontanteBlocks.length || blockLooksLikeContas(state.multiMontanteBlocks[0])) {
+    state.multiMontanteBlocks = [emptyMontanteBlock()];
+  }
+}
+function renderMultiServicoHtml() {
+  ensureMultiBlocks();
+  return '<div class="multi-servico" id="multi-servico">'
+    + '<div class="contas-box"><div class="title">Op. Contas</div>'
+    + '<div class="pedido-blocks" id="multi-contas-blocks">'
+    + state.multiContasBlocks.map((b, i) => renderContasCard(b, i)).join('')
+    + '<button type="button" class="add-pedido" data-add-multi="contas">+ Adicionar outro pedido</button>'
+    + '</div></div>'
+    + '<div class="mont-box"><div class="title">Op. Montantes</div>'
+    + '<div class="pedido-blocks" id="multi-montante-blocks">'
+    + state.multiMontanteBlocks.map((b, i) => renderMontanteCard(b, i)).join('')
+    + '<button type="button" class="add-pedido mont" data-add-multi="montante">+ Adicionar outro pedido</button>'
+    + '</div></div>'
+    + '</div>';
+}
 function renderPedidoBlocksHtml() {
+  if (state.type === 'multi') return renderMultiServicoHtml();
   if (state.type === 'contas' || state.type === 'media') {
     if (!state.blocks || !state.blocks.length || blockLooksLikeMontante(state.blocks[0])) {
       state.blocks = defaultBlocksForType(state.type === 'media' ? 'media' : 'contas');
@@ -1309,17 +1369,49 @@ function addPedidoBlock() {
   state.blocks = (state.blocks || []).concat([base]);
   paint();
 }
-function bindPedidoBlocks() {
-  const root = document.getElementById('pedido-blocks');
-  if (!root) return;
+function addMultiBlock(kind) {
+  syncMultiBlocksFromDom();
+  if (kind === 'montante') {
+    const base = emptyMontanteBlock();
+    const last = (state.multiMontanteBlocks || [])[(state.multiMontanteBlocks || []).length - 1];
+    if (last) {
+      base.grupo = last.grupo || base.grupo;
+      base.taxaId = last.taxaId || '';
+      base.desconto = last.desconto || base.desconto;
+    }
+    applyCampDiscountToBlock(base, 'montante');
+    state.multiMontanteBlocks = (state.multiMontanteBlocks || []).concat([base]);
+  } else {
+    const base = emptyContasBlock();
+    const last = (state.multiContasBlocks || [])[(state.multiContasBlocks || []).length - 1];
+    if (last) {
+      base.grupo = last.grupo || base.grupo;
+      base.faixaId = last.faixaId || '';
+      base.valor = last.valor || base.valor;
+      base.desconto = last.desconto || base.desconto;
+    }
+    applyCampDiscountToBlock(base, 'contas');
+    state.multiContasBlocks = (state.multiContasBlocks || []).concat([base]);
+  }
+  paint();
+}
+function bindPedidoBlocksRoot(root, mode) {
+  if (!root || root._dfsBound) return;
+  root._dfsBound = true;
   root.addEventListener('focusin', (ev) => {
     const card = ev.target && ev.target.closest ? ev.target.closest('.pedido-card[data-block]') : null;
     if (card) state.activeNoteBlockId = card.getAttribute('data-block') || '';
   });
-  // Um handler no root (delegation) — evita clique morto no + Adicionar.
   root.onclick = (ev) => {
+    const addMulti = ev.target && ev.target.closest && ev.target.closest('[data-add-multi]');
+    if (addMulti && root.contains(addMulti)) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      addMultiBlock(addMulti.getAttribute('data-add-multi') === 'montante' ? 'montante' : 'contas');
+      return;
+    }
     const addBtn = ev.target && ev.target.closest && ev.target.closest('[data-add-pedido="1"], #add-pedido, button.add-pedido');
-    if (addBtn && root.contains(addBtn)) {
+    if (addBtn && root.contains(addBtn) && !addBtn.getAttribute('data-add-multi')) {
       ev.preventDefault();
       ev.stopPropagation();
       addPedidoBlock();
@@ -1331,8 +1423,16 @@ function bindPedidoBlocks() {
       ev.stopPropagation();
       syncBlocksFromDom();
       const id = rmBtn.getAttribute('data-rm');
-      if ((state.blocks || []).length <= 1) return;
-      state.blocks = state.blocks.filter((b) => b.id !== id);
+      if (mode === 'multi-contas') {
+        if ((state.multiContasBlocks || []).length <= 1) return;
+        state.multiContasBlocks = state.multiContasBlocks.filter((b) => b.id !== id);
+      } else if (mode === 'multi-montante') {
+        if ((state.multiMontanteBlocks || []).length <= 1) return;
+        state.multiMontanteBlocks = state.multiMontanteBlocks.filter((b) => b.id !== id);
+      } else {
+        if ((state.blocks || []).length <= 1) return;
+        state.blocks = state.blocks.filter((b) => b.id !== id);
+      }
       paint();
       return;
     }
@@ -1350,14 +1450,20 @@ function bindPedidoBlocks() {
       });
     }
     syncBlocksFromDom();
-    let block = (state.blocks || []).find((b) => b.id === id);
+    const list = mode === 'multi-contas'
+      ? state.multiContasBlocks
+      : (mode === 'multi-montante' ? state.multiMontanteBlocks : state.blocks);
+    let block = (list || []).find((b) => b.id === id);
+    const asMontante = mode === 'multi-montante' || state.type === 'montante';
     if (!block) {
-      block = state.type === 'montante' ? emptyMontanteBlock() : emptyContasBlock();
+      block = asMontante ? emptyMontanteBlock() : emptyContasBlock();
       block.id = id;
-      state.blocks = (state.blocks || []).concat([block]);
+      if (mode === 'multi-contas') state.multiContasBlocks = (state.multiContasBlocks || []).concat([block]);
+      else if (mode === 'multi-montante') state.multiMontanteBlocks = (state.multiMontanteBlocks || []).concat([block]);
+      else state.blocks = (state.blocks || []).concat([block]);
     }
     block.grupo = g;
-    if (state.type === 'contas' || state.type === 'media') {
+    if (!asMontante) {
       state.grupo = g;
       block.customRange = false;
       block.descontoManual = false;
@@ -1374,12 +1480,17 @@ function bindPedidoBlocks() {
     }
     paint();
   };
+  function findBlockInRoot(id) {
+    if (mode === 'multi-contas') return (state.multiContasBlocks || []).find((b) => b.id === id);
+    if (mode === 'multi-montante') return (state.multiMontanteBlocks || []).find((b) => b.id === id);
+    return (state.blocks || []).find((b) => b.id === id);
+  }
   root.querySelectorAll('[data-f="faixa"]').forEach((sel) => {
     sel.onchange = () => {
       syncBlocksFromDom();
       const card = sel.closest('.pedido-card');
       const id = card && card.getAttribute('data-block');
-      const block = (state.blocks || []).find((b) => b.id === id);
+      const block = findBlockInRoot(id);
       if (!block) return;
       block.customRange = false;
       block.customFaixa = '';
@@ -1394,19 +1505,19 @@ function bindPedidoBlocks() {
       syncBlocksFromDom();
       const card = sel.closest('.pedido-card');
       const id = card && card.getAttribute('data-block');
-      const block = (state.blocks || []).find((b) => b.id === id);
+      const block = findBlockInRoot(id);
       if (block) block.taxaId = sel.value;
       paintSummary();
       paint();
     };
   });
-  root.querySelectorAll('[data-f="qtd"],[data-f="valor"],[data-f="desconto"],[data-f="montante"],[data-f="qtdm"],[data-f="link"]').forEach((el) => {
+  root.querySelectorAll('[data-f="qtd"],[data-f="valor"],[data-f="desconto"],[data-f="montante"],[data-f="qtdm"],[data-f="link"],[data-f="notes"]').forEach((el) => {
     el.oninput = () => {
       const card = el.closest('.pedido-card');
       const id = card && card.getAttribute('data-block');
       const field = el.getAttribute('data-f');
       if (field === 'desconto') {
-        const block = (state.blocks || []).find((b) => b.id === id);
+        const block = findBlockInRoot(id);
         if (block) block.descontoManual = true;
       }
       if (field === 'montante') {
@@ -1420,9 +1531,12 @@ function bindPedidoBlocks() {
       }
       syncBlocksFromDom();
       if (field === 'qtd' || field === 'montante') {
-        const block = (state.blocks || []).find((b) => b.id === id);
+        const block = findBlockInRoot(id);
         if (block && !block.descontoManual) {
-          applyCampDiscountToBlock(block, state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
+          const kind = (mode === 'multi-montante' || state.type === 'montante')
+            ? 'montante'
+            : (state.type === 'media' ? 'media' : 'contas');
+          applyCampDiscountToBlock(block, kind);
           const desc = card && card.querySelector('[data-f="desconto"]');
           if (desc) desc.value = block.desconto || '0';
         }
@@ -1430,6 +1544,11 @@ function bindPedidoBlocks() {
       paintSummary();
     };
   });
+}
+function bindPedidoBlocks() {
+  bindPedidoBlocksRoot(document.getElementById('pedido-blocks'), 'normal');
+  bindPedidoBlocksRoot(document.getElementById('multi-contas-blocks'), 'multi-contas');
+  bindPedidoBlocksRoot(document.getElementById('multi-montante-blocks'), 'multi-montante');
 }
 
 function readTaxaPercent() {
@@ -1526,18 +1645,48 @@ function summary() {
   if (state.type === 'media') return { ...contasSummaryOf(), module: 'media' };
   if (state.type === 'montante') return { ...montante, qtd: montante.qtdm, valor: 0, contas: null, montantePart: montante };
   if (state.type === 'multi') {
+    syncBlocksFromDom();
+    const cParts = (state.multiContasBlocks || []).map(blockContasMoney);
+    const mParts = (state.multiMontanteBlocks || []).map(blockMontanteMoney);
+    const cSub = Math.round(cParts.reduce((s, p) => s + p.subtotal, 0) * 100) / 100;
+    const mSub = Math.round(mParts.reduce((s, p) => s + p.subtotal, 0) * 100) / 100;
+    const cDisc = Math.round(cParts.reduce((s, p) => s + p.discountAmount, 0) * 100) / 100;
+    const mDisc = Math.round(mParts.reduce((s, p) => s + p.discountAmount, 0) * 100) / 100;
+    const cFin = Math.round(cParts.reduce((s, p) => s + p.finalAmount, 0) * 100) / 100;
+    const mFin = Math.round(mParts.reduce((s, p) => s + p.finalAmount, 0) * 100) / 100;
+    const cFirst = cParts[0] || blockContasMoney(emptyContasBlock());
+    const mFirst = mParts[0] || blockMontanteMoney(emptyMontanteBlock());
+    const contasAgg = {
+      subtotal: cSub,
+      discountPercent: cFirst.discountPercent,
+      discountAmount: cDisc,
+      finalAmount: cFin,
+      qtd: cParts.reduce((s, p) => s + (p.qtd || 0), 0),
+      valor: cFirst.valor,
+      discountError: cParts.map((p) => p.discountError).find(Boolean) || null,
+    };
+    const montAgg = {
+      subtotal: mSub,
+      discountPercent: mFirst.discountPercent,
+      discountAmount: mDisc,
+      finalAmount: mFin,
+      montante: mParts.reduce((s, p) => s + (p.montante || 0), 0),
+      taxa: mFirst.taxa,
+      qtdm: mParts.reduce((s, p) => s + (p.qtdm || 0), 0),
+      discountError: mParts.map((p) => p.discountError).find(Boolean) || null,
+    };
     return {
-      subtotal: Math.round((contas.subtotal + montante.subtotal) * 100) / 100,
-      discountPercent: contas.discountPercent,
-      discountAmount: Math.round((contas.discountAmount + montante.discountAmount) * 100) / 100,
-      finalAmount: Math.round((contas.finalAmount + montante.finalAmount) * 100) / 100,
-      qtd: contas.qtd,
-      valor: contas.valor,
-      montante: montante.montante,
-      taxa: montante.taxa,
-      discountError: contas.discountError || montante.discountError,
-      contas,
-      montantePart: montante,
+      subtotal: Math.round((cSub + mSub) * 100) / 100,
+      discountPercent: cFirst.discountPercent,
+      discountAmount: Math.round((cDisc + mDisc) * 100) / 100,
+      finalAmount: Math.round((cFin + mFin) * 100) / 100,
+      qtd: contasAgg.qtd,
+      valor: contasAgg.valor,
+      montante: montAgg.montante,
+      taxa: montAgg.taxa,
+      discountError: contasAgg.discountError || montAgg.discountError,
+      contas: contasAgg,
+      montantePart: montAgg,
     };
   }
   return { ...contas, montante: 0, taxa: 0, contas, montantePart: null };
@@ -1665,8 +1814,8 @@ function paintSummary() {
   const s = summary();
   const box = document.getElementById('summary');
   if (!box) return;
-  const contasPart = s.contas || (state.type === 'multi' ? contasSummaryOf() : null);
-  const montPart = s.montantePart || (state.type === 'multi' ? montanteSummaryOf() : null);
+  const contasPart = s.contas || null;
+  const montPart = s.montantePart || null;
   const descLabel = state.type === 'multi' && contasPart && montPart
     ? (contasPart.discountPercent + '% · ' + montPart.discountPercent + '%')
     : (s.discountPercent + '%');
@@ -1792,6 +1941,14 @@ function applyDraft(d) {
   } else if (state.type === 'contas' || state.type === 'media' || state.type === 'montante') {
     state.blocks = defaultBlocksForType(state.type);
   }
+  if (state.type === 'multi') {
+    state.multiContasBlocks = (Array.isArray(d.multiContasBlocks) && d.multiContasBlocks.length)
+      ? d.multiContasBlocks.map((b) => Object.assign({}, b, { id: b.id || newBlockId() }))
+      : [emptyContasBlock()];
+    state.multiMontanteBlocks = (Array.isArray(d.multiMontanteBlocks) && d.multiMontanteBlocks.length)
+      ? d.multiMontanteBlocks.map((b) => Object.assign({}, b, { id: b.id || newBlockId() }))
+      : [emptyMontanteBlock()];
+  }
   paint();
   const set = (id, val) => { const el = document.getElementById(id); if (el && val != null) el.value = val; };
   set('cliente', d.clientName || '');
@@ -1861,8 +2018,14 @@ function paintHouseLinks() {
     };
   });
 }
+function findAnyPedidoBlock(blockId) {
+  return (state.blocks || []).find((b) => b.id === blockId)
+    || (state.multiContasBlocks || []).find((b) => b.id === blockId)
+    || (state.multiMontanteBlocks || []).find((b) => b.id === blockId)
+    || null;
+}
 function paintBlockImages(blockId) {
-  const block = (state.blocks || []).find((b) => b.id === blockId);
+  const block = findAnyPedidoBlock(blockId);
   let box = null;
   document.querySelectorAll('.imgs[data-imgs]').forEach((el) => {
     if (el.getAttribute('data-imgs') === blockId) box = el;
@@ -1876,7 +2039,7 @@ function paintBlockImages(blockId) {
     btn.onclick = () => {
       const id = btn.getAttribute('data-block-img');
       const idx = Number(btn.getAttribute('data-rm-img'));
-      const b = (state.blocks || []).find((x) => x.id === id);
+      const b = findAnyPedidoBlock(id);
       if (!b || !Array.isArray(b.noteImages)) return;
       b.noteImages.splice(idx, 1);
       paintBlockImages(id);
@@ -1899,9 +2062,9 @@ function paintImages() {
       });
     }
   }
-  (state.blocks || []).forEach((b) => {
-    if (b && b.id) paintBlockImages(b.id);
-  });
+  (state.blocks || []).forEach((b) => { if (b && b.id) paintBlockImages(b.id); });
+  (state.multiContasBlocks || []).forEach((b) => { if (b && b.id) paintBlockImages(b.id); });
+  (state.multiMontanteBlocks || []).forEach((b) => { if (b && b.id) paintBlockImages(b.id); });
 }
 function paint() {
   state.painting = true;
@@ -2027,49 +2190,12 @@ function paintInner() {
     + '</div>'
     + '<div class="form-scroll-wrap" id="form-scroll-wrap">'
     + '<div class="form-scroll" id="form-scroll">'
-    + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante')
+    + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante' || state.type === 'multi')
       ? renderPedidoBlocksHtml()
-      : '')
-    + (state.type === 'multi' && showContas
-      ? ('<div><label class="cap">Faixa de Depósito</label><div class="groups" id="groups">'
-        + groupsOfKind('contas').map((g) => '<button type="button" data-g="' + g + '" class="' + (state.grupo === g ? 'on' : '') + '">' + g + '</button>').join('')
-        + '</div><select id="faixa">'
-        + (ranges.length
-          ? ranges.map((r) => '<option value="' + r.id + '" data-valor="' + r.valor + '" data-nome="' + String(r.nome || '').replace(/"/g, '&quot;') + '"' + (selectedRange && selectedRange.id === r.id ? ' selected' : '') + '>' + r.nome + ' (R$ ' + Number(r.valor).toFixed(2).replace('.', ',') + '/un)</option>').join('')
-          : '<option value="">Nenhuma faixa neste grupo</option>')
-        + '</select>'
-        + '<div class="grid3" style="margin-top:12px"><div><label class="cap">Qtd Contas</label><input id="qtd" type="number" min="1" value="' + (snap.qtd || '1') + '"></div>'
-        + '<div><label class="cap">Valor por Conta (R$)</label><input id="valor" type="number" min="0" step="0.01" value="' + (snap.valor != null && snap.valor !== '' ? snap.valor : (selectedRange ? selectedRange.valor : 0)) + '"></div>'
-        + '<div><label class="cap">Desconto (%)' + (campContas != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + '</label><div class="rel"><input id="desconto" value="' + discContas + '" title="' + (campContas != null ? ('Campanha: ' + campContas + '% pelo grupo da faixa') : '') + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
-        + '</div></div>')
-      : '')
-    + (state.type === 'multi' && showMontante
-      ? ('<div class="mont-box"><div class="title">Parâmetros de Op. Montantes</div><div class="groups" id="mgroups">'
-        + groupsOfKind('montante').map((g) => '<button type="button" data-mg="' + g + '" class="' + (state.montanteGrupo === g ? 'on' : '') + '">' + g + '</button>').join('') + '</div>'
-        + '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">'
-        + '<div><label class="cap">Valor Montante (R$)</label><input id="montante" type="number" min="0" step="0.01" value="' + (snap.montante || '0') + '"></div>'
-        + '<div><label class="cap">Quantidade</label><input id="qtdm" type="number" min="0" value="' + (snap.qtdm || '0') + '" title="Preenchida pelo valor do montante, como na calculadora"></div>'
-        + '<div><label class="cap">Taxa</label><select id="taxa">' + rates.map((r) => {
-          const lab = taxaOptionLabel(r);
-          return '<option value="' + r.id + '" data-taxa="' + r.taxa + '" data-mult="' + (r.multiplicador || 0) + '" data-label="' + attrEsc(lab) + '"' + (snap.taxa === r.id ? ' selected' : '') + '>' + attrEsc(lab) + '</option>';
-        }).join('') + '</select><div class="hint" id="aposta-hint" style="color:#fcd34d;font-weight:700;margin-top:4px"></div></div>'
-        + '<div><label class="cap">Desconto (%)' + (campMontante != null && !state.semDesconto ? ' <span style="color:#34d399">campanha</span>' : '') + ' <button type="button" id="sem-desc" style="border:0;background:transparent;color:#a1a1aa;font-size:9px;font-weight:900;cursor:pointer">Sem desconto</button></label><div class="rel"><input id="desconto-m" value="' + discMontante + '" title="' + (campMontante != null ? ('Campanha: ' + campMontante + '% pelo grupo/valor do montante') : '') + '" style="padding-right:28px"><span style="position:absolute;right:10px;top:11px;font-size:12px;font-weight:800;color:#71717a;pointer-events:none">%</span></div></div>'
-        + '</div></div>')
-      : '')
-    + (state.type === 'multi'
-      ? ('<div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><label class="cap" style="margin:0">Link da Casa</label><div class="link-actions" id="link-actions"></div></div>'
-        + '<div class="link-row" style="margin-top:6px"><input id="link0" placeholder="https://..."><button type="button" class="plus" id="add-link" title="Adicionar outro link">+</button></div>'
-        + '<div class="extra-links" id="extra-links" style="display:none"></div></div>')
-      : '')
-    + (state.type === 'multi'
-      ? ('<div class="notes-wrap"><label class="cap">Anotações / Observações</label>'
-        + '<textarea id="notes" rows="2" placeholder="Instruções específicas para a operação... Ctrl+V cola uma imagem"></textarea>'
-        + '<div class="imgs" id="imgs"></div><div class="hint">Ctrl+V cola um print. Até 4 imagens.</div></div>')
       : '')
     + '</div></div>'
     + '<div class="assign-dock">'
-    + (state.type === 'multi' ? operadorFieldMulti : '')
-    + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante') ? operadorERepasseBlock : '')
+    + ((state.type === 'contas' || state.type === 'media' || state.type === 'montante' || state.type === 'multi') ? operadorERepasseBlock : '')
     + '</div>'
     + '<div class="summary" id="summary"></div>'
     + '<div class="foot">'
@@ -2310,6 +2436,8 @@ function paintInner() {
     syncBlocksFromDom();
     const draft = Object.assign({ id: state.pendingId || ('pend-' + Date.now()), savedAt: Date.now() }, readFormDraft(), {
       blocks: (state.blocks || []).map((b) => Object.assign({}, b)),
+      multiContasBlocks: (state.multiContasBlocks || []).map((b) => Object.assign({}, b)),
+      multiMontanteBlocks: (state.multiMontanteBlocks || []).map((b) => Object.assign({}, b)),
     });
     const without = state.pendingDrafts.filter((d) => d.id !== draft.id);
     savePendingList([draft, ...without]);
@@ -2321,7 +2449,6 @@ function paintInner() {
   document.getElementById('form').onsubmit = submitForm;
   bindPedidoBlocks();
   softSelectAll(document.getElementById('app') || document);
-  if (state.type === 'multi') paintHouseLinks();
   paintImages();
   paintSummary();
   updateApostaHint();
@@ -2482,8 +2609,8 @@ async function submitForm(ev) {
   syncBlocksFromDom();
   const contas = contasSummaryOf();
   const montante = montanteSummaryOf();
-  if (state.type !== 'montante' && contas.discountError) { toast(contas.discountError, true); return; }
-  if (state.type !== 'contas' && state.type !== 'media' && montante.discountError) { toast(montante.discountError, true); return; }
+  if (state.type !== 'montante' && state.type !== 'multi' && contas.discountError) { toast(contas.discountError, true); return; }
+  if (state.type !== 'contas' && state.type !== 'media' && state.type !== 'multi' && montante.discountError) { toast(montante.discountError, true); return; }
   if (state.type === 'contas' || state.type === 'media') {
     for (let i = 0; i < (state.blocks || []).length; i++) {
       const m = blockContasMoney(state.blocks[i]);
@@ -2498,9 +2625,21 @@ async function submitForm(ev) {
     }
   }
   if (state.type === 'multi') {
-    if (!(contas.qtd > 0)) { toast('Informe a quantidade de contas.', true); return; }
-    if (!(montante.montante > 0)) { toast('Informe o valor do montante.', true); return; }
-    if (!(montante.taxa > 0)) { toast('Selecione a taxa do montante.', true); return; }
+    const cBlocks = state.multiContasBlocks || [];
+    const mBlocks = state.multiMontanteBlocks || [];
+    if (!cBlocks.length) { toast('Adicione ao menos um pedido de Contas.', true); return; }
+    if (!mBlocks.length) { toast('Adicione ao menos um pedido de Montante.', true); return; }
+    for (let i = 0; i < cBlocks.length; i++) {
+      const m = blockContasMoney(cBlocks[i]);
+      if (m.discountError) { toast(m.discountError, true); return; }
+      if (!(m.qtd > 0)) { toast('Informe a quantidade no Contas ' + String(i + 1).padStart(2, '0') + '.', true); return; }
+    }
+    for (let i = 0; i < mBlocks.length; i++) {
+      const m = blockMontanteMoney(mBlocks[i]);
+      if (m.discountError) { toast(m.discountError, true); return; }
+      if (!(m.montante > 0)) { toast('Informe o valor no Montante ' + String(i + 1).padStart(2, '0') + '.', true); return; }
+      if (!(m.taxa > 0)) { toast('Selecione a taxa no Montante ' + String(i + 1).padStart(2, '0') + '.', true); return; }
+    }
   }
   const btn = document.getElementById('save');
   const btnLabel = btn ? (btn.textContent || 'Registrar Pedido') : 'Registrar Pedido';
@@ -2561,22 +2700,50 @@ async function submitForm(ev) {
         ? (codes.length + ' pedidos registrados: ' + codes.join(', ') + '.')
         : ('Pedido ' + codes[0] + ' registrado. Os campos foram limpos para o próximo.'));
     } else if (state.type === 'multi') {
-      // Mult Serviço: no 1º pedido já manda o designado ao fim das duas filas (Contas + Montante).
-      setProgress(1, 2);
-      await yieldUi();
-      const bodyContas = buildBody('contas');
-      bodyContas.passBothQueues = true;
-      const contasRes = noteClient(assertCreated(await postJson('/registro/criar', bodyContas), 'Contas'));
-      setProgress(2, 2);
-      await yieldUi();
-      try {
-        const bodyMont = withClient(buildBody('montante'));
-        bodyMont.skipQueuePass = true;
-        noteClient(assertCreated(await postJson('/registro/criar', bodyMont), 'Montante'));
-      } catch (secondErr) {
-        throw new Error('Contas ' + (contasRes.orderCode || '') + ' já gravou, mas Montante falhou: ' + (secondErr.message || 'erro') + '. Não envie Contas de novo.');
+      // Mult Serviço: N Contas + M Montante. No 1º pedido já manda ao fim das duas filas.
+      const cBlocks = state.multiContasBlocks || [];
+      const mBlocks = state.multiMontanteBlocks || [];
+      const cParts = cBlocks.map(blockContasMoney);
+      const mParts = mBlocks.map(blockMontanteMoney);
+      const totalMoney = (cParts.reduce((s, p) => s + p.finalAmount, 0) + mParts.reduce((s, p) => s + p.finalAmount, 0)) || 1;
+      const totalN = cBlocks.length + mBlocks.length;
+      const codes = [];
+      let step = 0;
+      let firstOk = null;
+      for (let i = 0; i < cBlocks.length; i++) {
+        step += 1;
+        setProgress(step, totalN);
+        await yieldUi();
+        const body = withClient(buildBodyFromContasBlock(cBlocks[i], cParts[i], step - 1, totalMoney));
+        body.type = 'contas';
+        if (step === 1) body.passBothQueues = true;
+        else body.skipQueuePass = true;
+        try {
+          const data = noteClient(assertCreated(await postJson('/registro/criar', body), 'Contas'));
+          if (!firstOk) firstOk = data;
+          codes.push(data.orderCode);
+        } catch (err) {
+          if (firstOk) throw new Error('Já gravou ' + codes.join(', ') + ', mas Contas falhou: ' + (err.message || 'erro') + '. Não envie de novo os que já saíram.');
+          throw err;
+        }
       }
-      toast('Os dois serviços foram registrados. Os campos foram limpos para o próximo.');
+      for (let i = 0; i < mBlocks.length; i++) {
+        step += 1;
+        setProgress(step, totalN);
+        await yieldUi();
+        const body = withClient(buildBodyFromMontanteBlock(mBlocks[i], mParts[i], step - 1, totalMoney));
+        body.skipQueuePass = true;
+        try {
+          const data = noteClient(assertCreated(await postJson('/registro/criar', body), 'Montante'));
+          if (!firstOk) firstOk = data;
+          codes.push(data.orderCode);
+        } catch (err) {
+          throw new Error('Já gravou ' + codes.join(', ') + ', mas Montante falhou: ' + (err.message || 'erro') + '. Não envie de novo os que já saíram.');
+        }
+      }
+      toast(codes.length > 1
+        ? (codes.length + ' pedidos Mult Serviço: ' + codes.join(', ') + '.')
+        : ('Pedido ' + codes[0] + ' registrado. Os campos foram limpos para o próximo.'));
     } else {
       const data = noteClient(assertCreated(await postJson('/registro/criar', buildBody())));
       toast('Pedido ' + data.orderCode + ' registrado. Os campos foram limpos para o próximo.');
@@ -2728,16 +2895,19 @@ document.addEventListener('paste', async (event) => {
     try {
       const raw = await fileToDataUrl(imageFile);
       const url = await compressImageDataUrl(raw, 1200, 0.72);
-      // Contas / Média / Montante: print vai só no pedido focado (cards).
-      if (state.type === 'contas' || state.type === 'media' || state.type === 'montante') {
+      // Contas / Média / Montante / Mult: print vai só no pedido focado (cards).
+      if (state.type === 'contas' || state.type === 'media' || state.type === 'montante' || state.type === 'multi') {
         syncBlocksFromDom();
-        let block = (state.blocks || []).find((b) => b.id === state.activeNoteBlockId);
+        let block = findAnyPedidoBlock(state.activeNoteBlockId);
         if (!block) {
           const card = document.activeElement && document.activeElement.closest
             ? document.activeElement.closest('.pedido-card[data-block]')
             : null;
           const id = card ? card.getAttribute('data-block') : '';
-          block = (state.blocks || []).find((b) => b.id === id) || (state.blocks || [])[0];
+          block = findAnyPedidoBlock(id)
+            || (state.type === 'multi'
+              ? ((state.multiContasBlocks || [])[0] || (state.multiMontanteBlocks || [])[0])
+              : (state.blocks || [])[0]);
         }
         if (!block) { toast('Abra um pedido para colar o print.', true); return; }
         if (!Array.isArray(block.noteImages)) block.noteImages = [];
