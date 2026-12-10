@@ -2148,42 +2148,48 @@ function qtdFromMontante(value, rules, grupo) {
   const qStep = deltaQ === 0 ? 1 : deltaQ;
   return Math.max(0, Math.floor((Number(last.qtdContas) || 0) + extraSteps * qStep));
 }
-/** Igual ao site: designar qualquer ativo da fila manda essa pessoa para o fim dos ativos. */
-async function skipDesignatedOperatorTurn(session, order) {
+/** Igual ao site: designar qualquer ativo da fila manda essa pessoa para o fim dos ativos.
+ * Mult Serviço: passBothQueues manda para o fim de Contas e Montante. */
+async function skipDesignatedOperatorTurn(session, order, body = {}) {
   const operatorId = String((order && order.assignedOperatorId) || '').trim();
   if (!operatorId) return;
-  const sectorId = order.type === 'montante' ? 'montante' : order.type === 'media' ? 'media' : 'contas';
-  try {
-    const state = await loadQueueState(session);
-    let ops = (sectorId === 'montante'
-      ? state.montante
-      : sectorId === 'media'
-        ? (state.media || state.contas)
-        : state.contas) || [];
-    ops = ops.slice();
-    const positioned = assignQueuePositions(ops);
-    const mine = positioned.find((op) => String(op.userId) === operatorId);
-    if (!mine || mine.active === false) return;
-    const activeCount = positioned.filter((op) => op.active !== false).length;
-    if (activeCount < 2) return;
-    const nowIso = new Date().toISOString();
-    const next = sendOperatorToActiveEnd(positioned, operatorId, {
-      lastMovedAt: nowIso,
-      queueDate: localDateString(),
-    });
-    await writeQueueSector(session, sectorId, next, order.assignedOperatorName || session.name || 'Sistema');
+  const sectors = body.passBothQueues
+    ? ['contas', 'montante']
+    : [order.type === 'montante' ? 'montante' : order.type === 'media' ? 'media' : 'contas'];
+  for (const sectorId of sectors) {
     try {
-      await appendQueueLog(session, {
-        sector: sectorId,
-        action: 'pass',
-        operatorId,
-        operatorName: order.assignedOperatorName || 'Operador',
-        actorId: session.userId || '',
-        actorName: session.name || '',
-        note: 'Vez passada ao designar pedido ' + (order.orderCode || ''),
+      const state = await loadQueueState(session);
+      let ops = (sectorId === 'montante'
+        ? state.montante
+        : sectorId === 'media'
+          ? (state.media || state.contas)
+          : state.contas) || [];
+      ops = ops.slice();
+      const positioned = assignQueuePositions(ops);
+      const mine = positioned.find((op) => String(op.userId) === operatorId);
+      if (!mine || mine.active === false) continue;
+      const activeCount = positioned.filter((op) => op.active !== false).length;
+      if (activeCount < 2) continue;
+      const nowIso = new Date().toISOString();
+      const next = sendOperatorToActiveEnd(positioned, operatorId, {
+        lastMovedAt: nowIso,
+        queueDate: localDateString(),
       });
-    } catch (e) { /* log opcional */ }
-  } catch (e) { /* fila ocupada / offline — pedido já gravou */ }
+      await writeQueueSector(session, sectorId, next, order.assignedOperatorName || session.name || 'Sistema');
+      try {
+        await appendQueueLog(session, {
+          sector: sectorId,
+          action: 'pass',
+          operatorId,
+          operatorName: order.assignedOperatorName || 'Operador',
+          actorId: session.userId || '',
+          actorName: session.name || '',
+          note: (body.passBothQueues ? 'Mult Serviço: vez passada nas duas filas · ' : 'Vez passada ao designar pedido ')
+            + (order.orderCode || ''),
+        });
+      } catch (e) { /* log opcional */ }
+    } catch (e) { /* fila ocupada / offline — pedido já gravou */ }
+  }
 }
 
 function normClientText(text) {
@@ -2439,8 +2445,9 @@ async function createRegisteredOrder(session, body) {
       });
     } catch (e) { /* aviso é opcional */ }
     // Lote de vários pedidos: o cliente manda skipQueuePass nos primeiros; só o último mexe na fila.
+    // Mult Serviço: passBothQueues no 1º pedido manda o designado ao fim de Contas e Montante.
     if (!body.skipQueuePass) {
-      await skipDesignatedOperatorTurn(session, order);
+      await skipDesignatedOperatorTurn(session, order, body);
     }
   }
   return {

@@ -50,7 +50,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.1.54",
+                    "version":  "1.1.55",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -83,10 +83,10 @@
                                   "toast-logo.png",
                                   "toast-stop.png"
                               ],
-                    "note":  "saque-so-no-concluido-sem-ok"
+                    "note":  "passBothQueues-mult-servico"
                 },
     "registro":  {
-                     "version":  "1.1.64",
+                     "version":  "1.1.65",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -114,6 +114,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "multi-espelha-fila-contas-e-montante-sem-dedup"
+                     "note":  "multi-passa-fim-das-duas-filas-e-espelha"
                  }
 }
