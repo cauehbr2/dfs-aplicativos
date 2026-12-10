@@ -694,6 +694,23 @@ async function finishOrder(session, id, done) {
   if (!allowed) throw new Error('Só quem assumiu o pedido marca como finalizado.');
   const name = session.name || 'operador';
   if (done) {
+    // Se a operação no site já tem saque (cash), vai direto pra Concluído — espelho do site.
+    const linked = order.operationId ? await readOperation(session, order.operationId) : null;
+    const pack = linked ? saqueLinesOf(linked) : { withdrawal: 0, saques: [] };
+    const hasSaque = pack.withdrawal > 0 || (linked && linked.verificado === true);
+    if (hasSaque) {
+      const saved = await saveOrderSaque(session, order, pack.saques.length ? pack.saques : [String(pack.withdrawal)], true);
+      await writeOrder(session, order, {
+        status: 'Concluído',
+        statusBeforeFinish: order.status,
+        finishedAt: new Date().toISOString(),
+        concludedAt: new Date().toISOString(),
+        withdrawal: saved.withdrawal,
+        saques: saved.saques,
+      });
+      await addHistory(session, order, 'Pedido concluído', 'Saque já estava na operação do site. Pedido foi direto para Concluído.');
+      return { ok: true, status: 'Concluído', withdrawal: saved.withdrawal, saques: saved.saques, operation: saved.operation || null };
+    }
     await writeOrder(session, order, { status: 'Finalizado', statusBeforeFinish: order.status, finishedAt: new Date().toISOString() });
     const op = order.operationId ? 'Pedido finalizado com a operação #' + String(order.operationId).slice(0, 6) + '.' : 'Pedido finalizado por ' + name + '.';
     await addHistory(session, order, 'Pedido finalizado', op);
@@ -788,6 +805,7 @@ async function dropLinkedOperations(session, order) {
     dropLocalOp(id, order && order.id);
   }
   if (order && order.id) dropLocalOp('', order.id);
+  invalidateOpsCache();
 }
 function patchLocalOp(operationId, orderId, patch) {
   localOpFiles().forEach((file) => {
@@ -872,42 +890,50 @@ async function saveOrderSaque(session, order, values, markChecked) {
     const savedJson = (saved && saved.json) || {};
     if (saved.status >= 400 || savedJson.ok === false) throw new Error(savedJson.message || 'Não gravei o saque na operação.');
     const savedOp = savedJson.data && typeof savedJson.data === 'object' ? savedJson.data : {};
+    // O site já recalcula gross/net/commission no write; o topo da Fila espelha esse retorno.
+    const siteOp = Object.assign({}, op || {}, savedOp, {
+      id: order.operationId,
+      orderId: order.id || (op && op.orderId) || '',
+      withdrawal,
+      saques,
+    });
     patchLocalOp(order.operationId, order.id, {
       withdrawal,
       saques,
-      gross: savedOp.grossProfit,
-      commission: savedOp.commission,
-      net: savedOp.netProfit,
+      gross: siteOp.grossProfit,
+      commission: siteOp.commission,
+      net: siteOp.netProfit,
       verificado: markChecked === true,
     });
+    const kpi = syncOpsCacheFromSite(siteOp);
+    invalidateOpsCache();
+    await writeOrder(session, order, { withdrawal, saques });
+    return { withdrawal, saques, operation: kpi };
   }
+  invalidateOpsCache();
   await writeOrder(session, order, { withdrawal, saques });
-  return { withdrawal, saques };
+  return { withdrawal, saques, operation: null };
 }
 async function storeSaque(session, id, values) {
   const order = await readOrder(session, id);
   if (!order) throw new Error('Pedido não encontrado.');
   const concluded = order.status === 'Concluído';
-  if (order.status !== 'Finalizado' && !concluded) throw new Error('O saque entra no pedido finalizado.');
-  if (concluded) {
-    // Pedido já concluído: quem tem o módulo do pedido (Contas/Montante) edita o saque, como no Dashboard.
-    if (!canEditConcludedSaque(session, order)) {
-      throw new Error('Você não tem o módulo ' + (order.type === 'montante' ? 'Montante' : 'Contas') + ' liberado para editar o saque deste pedido.');
-    }
-    if (typedWithdrawal(values) == null) throw new Error('Informe o novo valor do saque (use 0 para zerar).');
-  } else if (!canOversee(session) && order.responsibleOperatorId !== session.userId) {
-    throw new Error('Só quem finalizou o pedido, o ADM Master ou quem tem a tag lança o saque.');
+  // Saque só é lançado na operação ao concluir (ou ao editar um já concluído).
+  // No Finalizado não grava na operação — evita promover sozinho para Concluído.
+  if (!concluded) {
+    throw new Error('Informe o saque e clique em Concluído para lançar. Não usa mais o botão OK.');
   }
+  if (!canEditConcludedSaque(session, order)) {
+    throw new Error('Você não tem o módulo ' + (order.type === 'montante' ? 'Montante' : 'Contas') + ' liberado para editar o saque deste pedido.');
+  }
+  if (typedWithdrawal(values) == null) throw new Error('Informe o novo valor do saque (use 0 para zerar).');
   const before = moneyOf(order.withdrawal);
-  // Concluído continua verificado: o histórico da operação não perde a marca.
-  const saved = await saveOrderSaque(session, order, values, concluded);
-  if (concluded) {
-    const fmt = (n) => 'R$ ' + (Number(n) || 0).toFixed(2).replace('.', ',');
-    try {
-      await addHistory(session, order, 'Saque editado', 'Saque do pedido concluído alterado de ' + fmt(before) + ' para ' + fmt(saved.withdrawal) + '.');
-    } catch (e) { /* o saque já gravou; histórico é só registro */ }
-  }
-  return { ok: true, withdrawal: saved.withdrawal, saques: saved.saques };
+  const saved = await saveOrderSaque(session, order, values, true);
+  const fmt = (n) => 'R$ ' + (Number(n) || 0).toFixed(2).replace('.', ',');
+  try {
+    await addHistory(session, order, 'Saque editado', 'Saque do pedido concluído alterado de ' + fmt(before) + ' para ' + fmt(saved.withdrawal) + '.');
+  } catch (e) { /* o saque já gravou; histórico é só registro */ }
+  return { ok: true, withdrawal: saved.withdrawal, saques: saved.saques, operation: saved.operation || null };
 }
 async function concludeOrder(session, id, values) {
   const order = await readOrder(session, id);
@@ -923,16 +949,24 @@ async function concludeOrder(session, id, values) {
     ? 'Saque de R$ ' + saved.withdrawal.toFixed(2).replace('.', ',') + ' confirmado. Operação marcada no histórico.'
     : 'Pedido concluído com saque zerado. Operação marcada no histórico.';
   await addHistory(session, order, 'Pedido concluído', note);
-  return { ok: true, status: 'Concluído', withdrawal: saved.withdrawal };
+  return { ok: true, status: 'Concluído', withdrawal: saved.withdrawal, saques: saved.saques, operation: saved.operation || null };
 }
-let promoteStarted = false;
-async function promoteExisting(session, orders) {
+/** Finalizado + saque já no site → Concluído (espelho). Roda a cada carga, antes de responder. */
+async function promoteFinalizedWithSaque(session, orders, opsRaw) {
+  const pending = (orders || []).filter((order) => order && order.status === 'Finalizado');
+  if (!pending.length) return 0;
   const byPanel = new Map();
   const byOrder = new Map();
   function take(id, orderId, info) {
     rememberReady(byPanel, id, info);
     rememberReady(byOrder, orderId, info);
   }
+  const raw = Array.isArray(opsRaw) ? opsRaw : (opsCache.raw || []);
+  raw.forEach((op) => {
+    const info = readyFromOp(op);
+    if (!info) return;
+    take(op.id, op.orderId, info);
+  });
   localOpFiles().forEach((file) => {
     try {
       const data = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -943,43 +977,41 @@ async function promoteExisting(session, orders) {
       });
     } catch (err) { /* arquivo local ilegível não trava a fila */ }
   });
-  try {
-    const result = await panelRequest('query', { collection: 'operations', limit: 0, dfs_token: session.token });
-    rowsOf(result).forEach((op) => {
-      const info = readyFromOp(op);
-      if (!info) return;
-      take(op.id, op.orderId, info);
-    });
-  } catch (err) { /* o histórico local ainda promove o que já está no computador */ }
-  for (const [id, info] of byPanel) {
-    if (!id || info.verificado || !(info.withdrawal > 0)) continue;
-    try {
-      const saved = await panelRequest('write', {
-        op: 'update',
-        collection: 'operations',
-        id,
-        merge: true,
-        data: { verificado: true, updatedAt: new Date().toISOString() },
-        dfs_token: session.token,
-      });
-      if (!saved || saved.status >= 400) continue;
-      patchLocalOp(id, '', { verificado: true });
-      info.verificado = true;
-    } catch (err) { /* segue para a próxima operação */ }
-  }
-  for (const order of orders) {
-    if (order.status !== 'Finalizado') continue;
+  let moved = 0;
+  for (const order of pending) {
     const info = byPanel.get(String(order.operationId || '')) || byOrder.get(String(order.id || ''));
     if (!info) continue;
+    if (!(info.withdrawal > 0) && !info.verificado) continue;
     try {
+      if (order.operationId && !info.verificado && info.withdrawal > 0) {
+        const saved = await panelRequest('write', {
+          op: 'update',
+          collection: 'operations',
+          id: order.operationId,
+          merge: true,
+          data: { verificado: true, updatedAt: new Date().toISOString() },
+          dfs_token: session.token,
+        });
+        if (saved && saved.status < 400) {
+          patchLocalOp(order.operationId, order.id, { verificado: true });
+          info.verificado = true;
+        }
+      }
       await writeOrder(session, order, {
         status: 'Concluído',
         concludedAt: new Date().toISOString(),
         withdrawal: info.withdrawal,
         saques: Array.isArray(info.saques) ? info.saques : [],
       });
+      order.status = 'Concluído';
+      order.withdrawal = info.withdrawal;
+      order.saques = Array.isArray(info.saques) ? info.saques.slice() : [];
+      order.concludedAt = new Date().toISOString();
+      moved += 1;
     } catch (err) { /* tenta o próximo pedido */ }
   }
+  if (moved) invalidateOpsCache();
+  return moved;
 }
 async function actOnOrder(session, id, action, reason) {
   const order = await readOrder(session, id);
@@ -1018,8 +1050,10 @@ async function actOnOrder(session, id, action, reason) {
 }
 
 let saqueCache = null;
-let opsCache = { at: 0, token: '', rows: [], raw: [] };
-const OPS_CACHE_MS = 45e3;
+let opsCache = { at: 0, token: '', rows: [], raw: [], periodKey: '' };
+let opsOrdersSig = '';
+// Espelho do site: no máximo 1 ciclo do poll da Fila (5s). Não inventa lucro local.
+const OPS_CACHE_MS = 5e3;
 const saqueWritten = new Set();
 function compactOperation(op) {
   const module = String(op.module || op.type || '').toLowerCase();
@@ -1028,6 +1062,7 @@ function compactOperation(op) {
     id: op.id || '',
     orderId: op.orderId || '',
     companyId: String(op.companyId || ''),
+    operatorId: String(op.operatorId || op.userId || op.createdBy || ''),
     module: module === 'media' ? 'media' : (module === 'montante' ? 'montante' : 'contas'),
     date: dateRaw.slice(0, 10),
     deposit: moneyOf(op.deposit),
@@ -1039,14 +1074,192 @@ function compactOperation(op) {
     requestedAccounts: Number(op.requestedAccounts || op.qtdContas || 0) || 0,
   };
 }
-async function loadOpsCache(session) {
+function compactExpense(row) {
+  return {
+    id: row.id || '',
+    companyId: String(row.companyId || ''),
+    operatorId: String(row.operatorId || ''),
+    date: String(row.date || '').slice(0, 10),
+    value: moneyOf(row.value),
+  };
+}
+function isOperatorSession(session) {
+  const role = String((session && session.role) || '');
+  return role === 'OPERADOR' || role === 'OPERATOR';
+}
+/** Espelho Dashboard: empresa + módulos liberados + (operador = só o dele). */
+function dashboardOpsForSession(session, rows) {
+  let list = operationsForSession(session, rows);
+  const role = String((session && session.role) || '');
+  if (role !== 'ADM_MASTER') {
+    const perms = Array.isArray(session.permissions) ? session.permissions : [];
+    if (perms.length) {
+      list = list.filter((op) => perms.indexOf(op.module) >= 0);
+    }
+  }
+  if (isOperatorSession(session)) {
+    const me = String(session.userId || '').toLowerCase();
+    const email = String(session.email || '').toLowerCase();
+    list = list.filter((op) => {
+      const id = String(op.operatorId || '').toLowerCase();
+      return id !== '' && (id === me || (email && id === email));
+    });
+  }
+  return list;
+}
+function dashboardExpensesForSession(session, rows) {
+  let list = Array.isArray(rows) ? rows.slice() : [];
+  const companyId = String((session && session.companyId) || '').trim();
+  if (String((session && session.role) || '') === 'ADM_MASTER') {
+    if (!companyId) return [];
+    list = list.filter((e) => String(e.companyId || '') === companyId);
+  } else if (companyId) {
+    list = list.filter((e) => String(e.companyId || '') === companyId);
+  }
+  const perms = Array.isArray(session && session.permissions) ? session.permissions : [];
+  if (String((session && session.role) || '') !== 'ADM_MASTER' && perms.length && perms.indexOf('expenses') < 0) {
+    return [];
+  }
+  if (isOperatorSession(session)) {
+    const me = String(session.userId || '').toLowerCase();
+    const email = String(session.email || '').toLowerCase();
+    list = list.filter((e) => {
+      const id = String(e.operatorId || '').toLowerCase();
+      return id !== '' && (id === me || (email && id === email));
+    });
+  }
+  return list;
+}
+async function loadExpensesForPeriod(session, bounds) {
   const token = String(session && session.token || '');
   if (!token) return [];
-  if (opsCache.rows.length && opsCache.token === token && (Date.now() - opsCache.at) < OPS_CACHE_MS) {
+  try {
+    const filters = [];
+    const companyId = String(session.companyId || '').trim();
+    if (companyId) filters.push({ field: 'companyId', op: '==', value: companyId });
+    if (bounds && bounds.from) {
+      filters.push({ field: 'date', op: '>=', value: bounds.from });
+      filters.push({ field: 'date', op: '<=', value: bounds.to + 'T23:59:59' });
+    }
+    const result = await panelRequest('query', {
+      collection: 'expenses',
+      filters,
+      limit: 0,
+      dfs_token: token,
+    });
+    return rowsOf(result).map(compactExpense);
+  } catch (err) {
+    return [];
+  }
+}
+function invalidateOpsCache() {
+  opsCache.at = 0;
+  opsCache.periodKey = '';
+}
+/** Recorte do período (espelho Dashboard/Fila do site): from/to em YYYY-MM-DD local. */
+function periodDateBounds(periodId) {
+  const today = new Date();
+  const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const weekStart = (d) => {
+    const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    copy.setDate(copy.getDate() - copy.getDay());
+    return copy;
+  };
+  const id = String(periodId || 'hoje');
+  if (id === 'hoje') {
+    const k = ymd(today);
+    return { from: k, to: k };
+  }
+  if (id === 'ontem') {
+    const y = new Date(today);
+    y.setDate(y.getDate() - 1);
+    const k = ymd(y);
+    return { from: k, to: k };
+  }
+  if (id === 'semana') {
+    const start = weekStart(today);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    return { from: ymd(start), to: ymd(end) };
+  }
+  if (id === 'semanaPassada') {
+    const start = weekStart(today);
+    start.setDate(start.getDate() - 7);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    return { from: ymd(start), to: ymd(end) };
+  }
+  if (id === 'mes') {
+    return { from: ymd(new Date(today.getFullYear(), today.getMonth(), 1)), to: ymd(today) };
+  }
+  if (id === 'mesPassado') {
+    const start = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const end = new Date(today.getFullYear(), today.getMonth(), 0);
+    return { from: ymd(start), to: ymd(end) };
+  }
+  // "tudo": 90 dias — sem data o site só devolve ~180 ops recentes e o Ontem/semana zera.
+  const start = new Date(today);
+  start.setDate(start.getDate() - 90);
+  return { from: ymd(start), to: ymd(today) };
+}
+/** Só grava no cache o que o site devolveu (compact). Sem recalcular lucro aqui. */
+function syncOpsCacheFromSite(siteOp) {
+  if (!siteOp) {
+    invalidateOpsCache();
+    return null;
+  }
+  const next = compactOperation(siteOp);
+  if (!next.id && !next.orderId) {
+    invalidateOpsCache();
+    return null;
+  }
+  if (!Array.isArray(opsCache.rows)) opsCache.rows = [];
+  const idx = opsCache.rows.findIndex((row) =>
+    (next.id && row.id === next.id) || (next.orderId && row.orderId === next.orderId));
+  if (idx >= 0) opsCache.rows[idx] = next;
+  else opsCache.rows.push(next);
+  if (!saqueCache) saqueCache = new Map();
+  const pack = {
+    withdrawal: next.withdrawal,
+    saques: Array.isArray(siteOp.saques) ? siteOp.saques.map(String) : [],
+  };
+  if (next.id) saqueCache.set('op:' + next.id, pack);
+  if (next.orderId) saqueCache.set('order:' + next.orderId, pack);
+  return next;
+}
+function ordersFinanceSig(orders) {
+  let sig = '';
+  for (let i = 0; i < orders.length; i++) {
+    const o = orders[i];
+    sig += o.id + ':' + o.status + ':' + (o.operationId || '') + ':' + moneyOf(o.withdrawal) + ';';
+  }
+  return sig;
+}
+async function loadOpsCache(session, force, bounds) {
+  const token = String(session && session.token || '');
+  if (!token) return [];
+  const b = bounds && bounds.from
+    ? bounds
+    : periodDateBounds('tudo');
+  const periodKey = String(b.from || '') + '_' + String(b.to || '');
+  if (!force && opsCache.rows.length && opsCache.token === token && opsCache.periodKey === periodKey && (Date.now() - opsCache.at) < OPS_CACHE_MS) {
     return opsCache.rows;
   }
   try {
-    const result = await panelRequest('query', { collection: 'operations', limit: 0, dfs_token: token });
+    const filters = [];
+    const companyId = String(session && session.companyId || '').trim();
+    if (companyId) filters.push({ field: 'companyId', op: '==', value: companyId });
+    // Com data o índice do site devolve o período (Dashboard). Sem data só vinham ~180 recentes.
+    if (b.from) {
+      filters.push({ field: 'date', op: '>=', value: b.from });
+      filters.push({ field: 'date', op: '<=', value: b.to + 'T23:59:59' });
+    }
+    const result = await panelRequest('query', {
+      collection: 'operations',
+      filters,
+      limit: 0,
+      dfs_token: token,
+    });
     const raw = rowsOf(result);
     const rows = raw.map(compactOperation);
     const nextSaque = new Map();
@@ -1058,10 +1271,10 @@ async function loadOpsCache(session) {
       if (op.orderId) nextSaque.set('order:' + op.orderId, pack);
     });
     saqueCache = nextSaque;
-    opsCache = { at: Date.now(), token, rows, raw };
+    opsCache = { at: Date.now(), token, rows, raw, periodKey };
     return rows;
   } catch (err) {
-    if (opsCache.token === token && opsCache.rows.length) return opsCache.rows;
+    if (opsCache.token === token && opsCache.rows.length && opsCache.periodKey === periodKey) return opsCache.rows;
     return [];
   }
 }
@@ -1081,8 +1294,9 @@ async function copySaquesFromOperations(session, orders) {
   const missing = (order) => (order.status === 'Concluído' || order.status === 'Finalizado')
     && !(moneyOf(order.withdrawal) > 0)
     && !(Array.isArray(order.saques) && order.saques.some((item) => moneyOf(item) > 0));
-  if (!orders.some(missing) && saqueCache) return;
-  await loadOpsCache(session);
+  if (!orders.some(missing)) return;
+  // Não recarrega o período do topo: usa o cache que o /pedidos já pediu (Ontem/Hoje/…).
+  if (!saqueCache) await loadOpsCache(session, false);
   if (!saqueCache) return;
   for (const order of orders) {
     if (!missing(order)) continue;
@@ -2734,77 +2948,93 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (url === '/pedidos' && req.method === 'GET') {
-    const session = readSession();
+    let session = readSession();
     if (!session) {
       sendJson(res, 200, { ok: false, message: 'Entre na empresa para ver os pedidos.' });
       return;
     }
-    panelRequest('query', { collection: 'orders', limit: 0, dfs_token: session.token })
-      .then(async (result) => {
-        let orders = rowsOf(result);
-        let companyId = String(session.companyId || '').trim();
-        const lockedToCompany = !!companySlug(String(session.companySlug || readSite().companySlug || readSite().link || ''));
-        const showCompanySelect = String(session.role || '') === 'ADM_MASTER' && !lockedToCompany;
-        const companies = await listSessionCompanies(session).catch(() => []);
-        // ADM sem empresa na sessão: escolhe a 1ª (como o Registro), pra fila/números não ficarem vazios.
-        if (!companyId && showCompanySelect && companies.length >= 1) {
-          const preferred = companies.find((item) => /principal/i.test(String(item.name || ''))) || companies[0];
-          companyId = String(preferred.id || '').trim();
-          if (companyId) {
-            writeSession({
-              ...session,
-              companyId,
-              companyName: preferred.name || companyId,
-            });
-            queueMembersCache = { companyId: '', at: 0, ids: null };
-            try { fs.unlinkSync(queueStateFile); } catch (e) {}
-            session = readSession() || session;
-            companyId = String(session.companyId || companyId).trim();
-          }
+    const period = String(query.get('period') || 'hoje');
+    const bounds = periodDateBounds(period);
+    (async () => {
+      let companyId = String(session.companyId || '').trim();
+      const lockedToCompany = !!companySlug(String(session.companySlug || readSite().companySlug || readSite().link || ''));
+      const showCompanySelect = String(session.role || '') === 'ADM_MASTER' && !lockedToCompany;
+      const companies = await listSessionCompanies(session).catch(() => []);
+      // ADM sem empresa na sessão: escolhe a 1ª (como o Registro), pra fila/números não ficarem vazios.
+      if (!companyId && showCompanySelect && companies.length >= 1) {
+        const preferred = companies.find((item) => /principal/i.test(String(item.name || ''))) || companies[0];
+        companyId = String(preferred.id || '').trim();
+        if (companyId) {
+          writeSession({
+            ...session,
+            companyId,
+            companyName: preferred.name || companyId,
+          });
+          queueMembersCache = { companyId: '', at: 0, ids: null };
+          try { fs.unlinkSync(queueStateFile); } catch (e) {}
+          session = readSession() || session;
+          companyId = String(session.companyId || companyId).trim();
         }
-        if (String(session.role || '') === 'ADM_MASTER') {
-          if (companyId) {
-            orders = orders.filter((order) => String(order.companyId || '') === companyId);
-          } else {
-            orders = [];
-          }
+      }
+      const orderFilters = [];
+      if (companyId) orderFilters.push({ field: 'companyId', op: '==', value: companyId });
+      // Sem filtro o site corta em ~220 ids recentes; limit 800 cobre o período da Fila.
+      const ordersResult = await panelRequest('query', {
+        collection: 'orders',
+        filters: orderFilters,
+        limit: 800,
+        dfs_token: session.token,
+      });
+      let orders = rowsOf(ordersResult);
+      if (String(session.role || '') === 'ADM_MASTER') {
+        if (companyId) {
+          orders = orders.filter((order) => String(order.companyId || '') === companyId);
         } else {
-          const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
-          const allowed = new Set([companyId, ...linkIds].filter(Boolean));
-          if (allowed.size) {
-            orders = orders.filter((order) => allowed.has(String(order.companyId || '')));
-          }
+          orders = [];
         }
-        orders = orders.filter((order) => canSeeOrder(session, order));
-        const opsRows = await loadOpsCache(session).catch(() => []);
-        await copySaquesFromOperations(session, orders);
-        orders.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-        if (!promoteStarted) {
-          promoteStarted = true;
-          const pending = orders.filter((order) => order.status === 'Finalizado');
-          promoteExisting(session, pending).catch(() => {});
+      } else {
+        const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
+        const allowed = new Set([companyId, ...linkIds].filter(Boolean));
+        if (allowed.size) {
+          orders = orders.filter((order) => allowed.has(String(order.companyId || '')));
         }
-        const companyName = session.companyName
-          || (companies.find((item) => item.id === companyId) || {}).name
-          || '';
-        sendJson(res, 200, {
-          ok: true,
+      }
+      orders = orders.filter((order) => canSeeOrder(session, order));
+      // Topo (lucro) = operações do período no site; lista = pedidos do mesmo recorte.
+      const financeSig = ordersFinanceSig(orders) + '|' + bounds.from + '|' + bounds.to;
+      const forceOps = financeSig !== opsOrdersSig;
+      const opsRows = await loadOpsCache(session, forceOps, bounds).catch(() => []);
+      opsOrdersSig = financeSig;
+      const expenseRows = await loadExpensesForPeriod(session, bounds).catch(() => []);
+      await copySaquesFromOperations(session, orders);
+      await promoteFinalizedWithSaque(session, orders, opsCache.raw).catch(() => 0);
+      orders.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      const companyName = session.companyName
+        || (companies.find((item) => item.id === companyId) || {}).name
+        || '';
+      sendJson(res, 200, {
+        ok: true,
+        period,
+        from: bounds.from,
+        to: bounds.to,
+        companyName,
+        showCompanySelect,
+        companies,
+        me: {
+          id: session.userId || '',
+          name: session.name || '',
+          role: session.role || '',
+          email: session.email || '',
+          companyId: session.companyId || '',
           companyName,
-          showCompanySelect,
-          companies,
-          me: {
-            id: session.userId || '',
-            name: session.name || '',
-            role: session.role || '',
-            companyId: session.companyId || '',
-            companyName,
-            permissions: Array.isArray(session.permissions) ? session.permissions : [],
-          },
-          orders: orders.map(publicOrder),
-          operations: operationsForSession(session, opsRows),
-        });
-      })
-      .catch((err) => sendJson(res, 200, { ok: false, message: err.message || 'Não li os pedidos.' }));
+          permissions: Array.isArray(session.permissions) ? session.permissions : [],
+        },
+        orders: orders.map(publicOrder),
+        // Topo = mesma base da Dashboard (ops do período + despesas).
+        operations: dashboardOpsForSession(session, opsRows),
+        expenses: dashboardExpensesForSession(session, expenseRows),
+      });
+    })().catch((err) => sendJson(res, 200, { ok: false, message: err.message || 'Não li os pedidos.' }));
     return;
   }
   if (url === '/pedidos/aceitar' && req.method === 'POST') {
