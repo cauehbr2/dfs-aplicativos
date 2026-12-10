@@ -968,7 +968,7 @@ function operatorsForType() {
       return String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR', { sensitivity: 'base' });
     });
 }
-/** Mult Serviço: Contas em cima, Montante embaixo (sem repetir operador). */
+/** Mult Serviço: espelha cada fila — quem está nos dois aparece nos dois. */
 function operatorsGroupedForMulti() {
   const queue = (state.dados && state.dados.queue) || { contas: [], montante: [] };
   const posOf = (sector) => {
@@ -993,17 +993,15 @@ function operatorsGroupedForMulti() {
   let contasOps;
   let montOps;
   if (state.onlyQueue) {
+    // Espelho da fila: Contas = fila Contas; Montante = fila Montante (pode repetir pessoa).
     contasOps = all.filter((op) => posContas.has(String(op.id))).sort(sortBy(posContas));
-    const used = new Set(contasOps.map((op) => String(op.id)));
-    montOps = all.filter((op) => posMont.has(String(op.id)) && !used.has(String(op.id))).sort(sortBy(posMont));
+    montOps = all.filter((op) => posMont.has(String(op.id))).sort(sortBy(posMont));
   } else {
     contasOps = all.filter((op) => {
       const perms = op.permissions || [];
       return perms.includes('contas') || perms.includes('dashboard') || op.role === 'ATENDENTE' || posContas.has(String(op.id));
     }).sort(sortBy(posContas));
-    const used = new Set(contasOps.map((op) => String(op.id)));
     montOps = all.filter((op) => {
-      if (used.has(String(op.id))) return false;
       const perms = op.permissions || [];
       return perms.includes('montante') || perms.includes('dashboard') || op.role === 'ATENDENTE' || posMont.has(String(op.id));
     }).sort(sortBy(posMont));

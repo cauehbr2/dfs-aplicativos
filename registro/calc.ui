@@ -505,26 +505,28 @@ function sortPixKeys(list, tab){
     return String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR',{sensitivity:'base'});
   });
 }
-/** Múltiplo: Contas em cima, Montante embaixo (sem repetir a mesma chave). */
+/** Múltiplo: espelha cada fila — quem está nos dois aparece nos dois. */
 function pixGroupedMultiplo(){
-  const sortC=(list)=>state.onlyQueue?sortPixKeys(list,'contas'):sortPixKeys(list,'contas');
-  const sortM=(list)=>state.onlyQueue?sortPixKeys(list,'montante'):sortPixKeys(list,'montante');
   let contasKeys=pixAll('contas');
   let montKeys=pixAll('montante');
   if(state.onlyQueue){
     contasKeys=contasKeys.filter(k=>queuePos(k,'contas')!=null);
     montKeys=montKeys.filter(k=>queuePos(k,'montante')!=null);
   }
-  contasKeys=sortC(contasKeys);
-  const used={};
-  contasKeys.forEach(k=>{ used[String(k.id)]=1; });
-  montKeys=sortM(montKeys.filter(k=>!used[String(k.id)]));
-  return { contas: contasKeys, montante: montKeys };
+  return { contas: sortPixKeys(contasKeys,'contas'), montante: sortPixKeys(montKeys,'montante') };
 }
 function pix(tab){
   if(tab==='multiplo'){
     const g=pixGroupedMultiplo();
-    return g.contas.concat(g.montante);
+    const seen={};
+    const out=[];
+    g.contas.concat(g.montante).forEach((k)=>{
+      const id=String(k.id);
+      if(seen[id]) return;
+      seen[id]=1;
+      out.push(k);
+    });
+    return out;
   }
   const all=pixAll(tab);
   if(!state.onlyQueue) return all;

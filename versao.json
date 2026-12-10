@@ -1,6 +1,6 @@
 {
     "calculadora":  {
-                        "version":  "1.1.51",
+                        "version":  "1.1.52",
                         "remover":  false,
                         "files":  [
                                       "app-versao.txt",
@@ -23,7 +23,7 @@
                                       "Calculadora.deps.json",
                                       "Calculadora.runtimeconfig.json"
                                   ],
-                        "note":  "multiplo-pix-contas-montante-grupos"
+                        "note":  "multiplo-pix-espelha-duas-filas"
                     },
     "operacoes":  {
                       "version":  "1.0.87",
@@ -86,7 +86,7 @@
                     "note":  "saque-so-no-concluido-sem-ok"
                 },
     "registro":  {
-                     "version":  "1.1.63",
+                     "version":  "1.1.64",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -114,6 +114,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "soft-select-mostra-grupos-contas-montante"
+                     "note":  "multi-espelha-fila-contas-e-montante-sem-dedup"
                  }
 }
