@@ -947,6 +947,10 @@ function allEligibleOperators() {
   });
 }
 function operatorsForType() {
+  if (state.type === 'multi') {
+    const g = operatorsGroupedForMulti();
+    return g.contas.concat(g.montante);
+  }
   const list = allEligibleOperators().slice();
   if (!state.onlyQueue) return list;
   const posMap = queueOperatorPosMap();
@@ -958,6 +962,67 @@ function operatorsForType() {
       if (pa !== pb) return pa - pb;
       return String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR', { sensitivity: 'base' });
     });
+}
+/** Mult Serviço: Contas em cima, Montante embaixo (sem repetir operador). */
+function operatorsGroupedForMulti() {
+  const queue = (state.dados && state.dados.queue) || { contas: [], montante: [] };
+  const posOf = (sector) => {
+    const map = new Map();
+    (sector || []).forEach((op) => {
+      if (!op || !op.userId || op.active === false) return;
+      const pos = Number(op.position);
+      if (!(pos > 0)) return;
+      map.set(String(op.userId), pos);
+    });
+    return map;
+  };
+  const posContas = posOf(queue.contas);
+  const posMont = posOf(queue.montante);
+  const all = allEligibleOperators();
+  const sortBy = (map) => (a, b) => {
+    const pa = map.get(String(a.id)) ?? 9999;
+    const pb = map.get(String(b.id)) ?? 9999;
+    if (pa !== pb) return pa - pb;
+    return String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR', { sensitivity: 'base' });
+  };
+  let contasOps;
+  let montOps;
+  if (state.onlyQueue) {
+    contasOps = all.filter((op) => posContas.has(String(op.id))).sort(sortBy(posContas));
+    const used = new Set(contasOps.map((op) => String(op.id)));
+    montOps = all.filter((op) => posMont.has(String(op.id)) && !used.has(String(op.id))).sort(sortBy(posMont));
+  } else {
+    contasOps = all.filter((op) => {
+      const perms = op.permissions || [];
+      return perms.includes('contas') || perms.includes('dashboard') || op.role === 'ATENDENTE' || posContas.has(String(op.id));
+    }).sort(sortBy(posContas));
+    const used = new Set(contasOps.map((op) => String(op.id)));
+    montOps = all.filter((op) => {
+      if (used.has(String(op.id))) return false;
+      const perms = op.permissions || [];
+      return perms.includes('montante') || perms.includes('dashboard') || op.role === 'ATENDENTE' || posMont.has(String(op.id));
+    }).sort(sortBy(posMont));
+  }
+  return { contas: contasOps, montante: montOps };
+}
+function operatorOptionsHtml() {
+  const roleLab = (op) => (op.role === 'OPERADOR' ? 'Operador' : (op.role || ''));
+  if (state.type !== 'multi') {
+    return operatorsForType().map((op) => '<option value="' + op.id + '">' + attrEsc(op.name) + ' · ' + attrEsc(roleLab(op)) + '</option>').join('');
+  }
+  const g = operatorsGroupedForMulti();
+  let html = '';
+  if (g.contas.length) {
+    html += '<optgroup label="—— Contas ——">'
+      + g.contas.map((op) => '<option value="' + op.id + '">' + attrEsc(op.name) + ' · ' + attrEsc(roleLab(op)) + '</option>').join('')
+      + '</optgroup>';
+  }
+  if (g.montante.length) {
+    html += '<optgroup label="—— Montante ——">'
+      + g.montante.map((op) => '<option value="' + op.id + '">' + attrEsc(op.name) + ' · ' + attrEsc(roleLab(op)) + '</option>').join('')
+      + '</optgroup>';
+  }
+  return html;
 }
 function queueLabel() {
   const sectorName = state.type === 'montante' ? 'Montante' : state.type === 'multi' ? 'Contas+Montante' : state.type === 'media' ? 'Média' : 'Contas';
@@ -1584,7 +1649,7 @@ function paintAssignOnly() {
   const selected = assign.value;
   const ops = operatorsForType();
   assign.innerHTML = '<option value="">Sem operador designado (Livre na fila)</option>'
-    + ops.map((op) => '<option value="' + op.id + '">' + op.name + ' (' + op.role + ')</option>').join('');
+    + operatorOptionsHtml();
   applyAssignSelection(assign, selected);
   if (count) count.textContent = queueLabel();
 }
@@ -1911,7 +1976,7 @@ function paintInner() {
   // Site (contas/montante): Operador + Repasse ficam DEPOIS de Anotações, ANTES do Resumo.
   const operadorSelect =
     '<select id="assign"><option value="">Sem operador designado (Livre na fila)</option>'
-    + ops.map((op) => '<option value="' + op.id + '">' + op.name + ' · ' + (op.role === 'OPERADOR' ? 'Operador' : op.role) + '</option>').join('')
+    + operatorOptionsHtml()
     + '</select>';
   const operadorFieldMulti =
     '<div class="opbox" style="margin-top:4px">'
@@ -2493,10 +2558,10 @@ async function submitForm(ev) {
         ? (codes.length + ' pedidos registrados: ' + codes.join(', ') + '.')
         : ('Pedido ' + codes[0] + ' registrado. Os campos foram limpos para o próximo.'));
     } else if (state.type === 'multi') {
+      // Contas e Montante passam a vez cada um na própria fila (qualquer posição ativa).
       setProgress(1, 2);
       await yieldUi();
       const bodyContas = buildBody('contas');
-      bodyContas.skipQueuePass = true;
       const contasRes = noteClient(assertCreated(await postJson('/registro/criar', bodyContas), 'Contas'));
       setProgress(2, 2);
       await yieldUi();

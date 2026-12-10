@@ -2493,10 +2493,10 @@ async function submitForm(ev) {
         ? (codes.length + ' pedidos registrados: ' + codes.join(', ') + '.')
         : ('Pedido ' + codes[0] + ' registrado. Os campos foram limpos para o próximo.'));
     } else if (state.type === 'multi') {
+      // Contas e Montante passam a vez cada um na própria fila (qualquer posição ativa).
       setProgress(1, 2);
       await yieldUi();
       const bodyContas = buildBody('contas');
-      bodyContas.skipQueuePass = true;
       const contasRes = noteClient(assertCreated(await postJson('/registro/criar', bodyContas), 'Contas'));
       setProgress(2, 2);
       await yieldUi();

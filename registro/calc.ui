@@ -370,21 +370,54 @@ function money(n){ return Number(n||0).toLocaleString('pt-BR',{style:'currency',
 function plain(n){ return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function toast(msg){ const el=document.getElementById('toast'); el.textContent=msg; el.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>el.style.display='none',2200); }
 function normName(value){ return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
-function queueSector(tab){
+function queueSectorsList(tab){
   const q=(state.dados&&state.dados.queue)||{contas:[],montante:[],media:[]};
-  if(tab==='montante') return q.montante||[];
+  if(tab==='montante') return [q.montante||[]];
   // Site: Pix da Média segue a fila de Contas (ou media se existir).
-  if(tab==='media') return (q.media&&q.media.length)?q.media:(q.contas||[]);
-  return q.contas||[];
+  if(tab==='media') return [(q.media&&q.media.length)?q.media:(q.contas||[])];
+  // Múltiplo: Contas + Montante (igual Mult Serviço no Registro).
+  if(tab==='multiplo') return [q.contas||[], q.montante||[]];
+  return [q.contas||[]];
+}
+function queueSector(tab){
+  const list=queueSectorsList(tab);
+  if(list.length===1) return list[0];
+  const seen={}; const out=[];
+  list.forEach((sector)=>{
+    (sector||[]).forEach((op)=>{
+      const id=String(op&&op.userId||'');
+      if(!id||seen[id]) return;
+      seen[id]=1;
+      out.push(op);
+    });
+  });
+  return out;
 }
 function queuePos(key, tab){
-  const sector=queueSector(tab);
   const uid=String(key.userId||'');
-  if(uid){ const hit=sector.find(op=>String(op.userId)===uid && Number(op.position)>0 && op.active!==false); if(hit) return Number(hit.position)||9999; }
   const nome=normName(key.nome||'');
-  if(!nome) return null;
-  for(const op of sector){ if(Number(op.position)>0 && op.active!==false && normName(op.name||op.userName||'')===nome) return Number(op.position)||9999; }
-  return null;
+  let best=null;
+  queueSectorsList(tab).forEach((sector)=>{
+    if(uid){
+      const hit=(sector||[]).find(op=>String(op.userId)===uid && Number(op.position)>0 && op.active!==false);
+      if(hit){ const p=Number(hit.position)||9999; if(best==null||p<best) best=p; }
+    }
+    if(!nome) return;
+    for(const op of (sector||[])){
+      if(Number(op.position)>0 && op.active!==false && normName(op.name||op.userName||'')===nome){
+        const p=Number(op.position)||9999;
+        if(best==null||p<best) best=p;
+      }
+    }
+  });
+  return best;
+}
+function pixTabOf(tab){
+  tab=tab||state.tab;
+  if(tab==='montante') return 'montante';
+  if(tab==='media') return 'media';
+  if(tab==='multiplo') return 'multiplo';
+  return 'contas';
 }
 function normalizeMontanteGrupo(value){
   const raw=String(value||'').trim();
@@ -453,18 +486,53 @@ function rates(){
   state.mgrupo=target;
   return all.filter(r=>normalizeMontanteGrupo(r.grupo)===target);
 }
-function pixAll(tab){ return ((state.dados&&state.dados.pix)||[]).filter(p=>tab==='montante'?p.montante!==false:p.contas!==false); }
-function pix(tab){
-  const all=pixAll(tab);
-  if(!state.onlyQueue) return all;
-  return all.filter(k=>queuePos(k,tab)!=null).sort((a,b)=>{
+function pixAll(tab){
+  const all=((state.dados&&state.dados.pix)||[]);
+  if(tab==='montante') return all.filter(p=>p.montante!==false);
+  // Múltiplo: chaves de Contas ou Montante (quem está em qualquer uma das filas).
+  if(tab==='multiplo') return all.filter(p=>p.contas!==false||p.montante!==false);
+  return all.filter(p=>p.contas!==false);
+}
+function sortPixKeys(list, tab){
+  return (list||[]).slice().sort((a,b)=>{
     const pa=queuePos(a,tab)??9999, pb=queuePos(b,tab)??9999;
     if(pa!==pb) return pa-pb;
     return String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR',{sensitivity:'base'});
   });
 }
+/** Múltiplo: Contas em cima, Montante embaixo (sem repetir a mesma chave). */
+function pixGroupedMultiplo(){
+  const sortC=(list)=>state.onlyQueue?sortPixKeys(list,'contas'):sortPixKeys(list,'contas');
+  const sortM=(list)=>state.onlyQueue?sortPixKeys(list,'montante'):sortPixKeys(list,'montante');
+  let contasKeys=pixAll('contas');
+  let montKeys=pixAll('montante');
+  if(state.onlyQueue){
+    contasKeys=contasKeys.filter(k=>queuePos(k,'contas')!=null);
+    montKeys=montKeys.filter(k=>queuePos(k,'montante')!=null);
+  }
+  contasKeys=sortC(contasKeys);
+  const used={};
+  contasKeys.forEach(k=>{ used[String(k.id)]=1; });
+  montKeys=sortM(montKeys.filter(k=>!used[String(k.id)]));
+  return { contas: contasKeys, montante: montKeys };
+}
+function pix(tab){
+  if(tab==='multiplo'){
+    const g=pixGroupedMultiplo();
+    return g.contas.concat(g.montante);
+  }
+  const all=pixAll(tab);
+  if(!state.onlyQueue) return all;
+  return sortPixKeys(all.filter(k=>queuePos(k,tab)!=null), tab);
+}
 function pixCountLabel(tab){
-  const name=tab==='montante'?'Montante':(tab==='media'?'Média':'Contas');
+  const name=tab==='montante'?'Montante':(tab==='media'?'Média':(tab==='multiplo'?'Contas+Montante':'Contas'));
+  if(tab==='multiplo'){
+    const g=pixGroupedMultiplo();
+    const n=g.contas.length+g.montante.length;
+    if(state.onlyQueue) return n+' na fila · Contas '+g.contas.length+' · Montante '+g.montante.length;
+    return n+' no painel · Contas '+g.contas.length+' · Montante '+g.montante.length;
+  }
   const all=pixAll(tab).length;
   const inQ=pixAll(tab).filter(k=>queuePos(k,tab)!=null).length;
   return state.onlyQueue ? (pix(tab).length+' na fila '+name) : (all+' no painel · '+inQ+' na fila '+name);
@@ -474,6 +542,17 @@ function formatPixLabel(k){
   const tipo=String(k.tipo||'Pix').trim();
   const banco=String(k.banco||'').trim();
   return nome+' - '+tipo+(banco?(' ('+banco+')'):'');
+}
+function pixOptionHtml(k){
+  return '<option value="'+k.id+'" data-chave="'+String(k.chave||'').replace(/"/g,'&quot;')+'" data-nome="'+String(k.nome||'').replace(/"/g,'&quot;')+'" data-banco="'+String(k.banco||'').replace(/"/g,'&quot;')+'" data-tipo="'+String(k.tipo||'Pix').replace(/"/g,'&quot;')+'">'+formatPixLabel(k)+'</option>';
+}
+function pixSelectOptionsHtml(tab){
+  if(tab!=='multiplo') return pix(tab).map(pixOptionHtml).join('');
+  const g=pixGroupedMultiplo();
+  let html='';
+  if(g.contas.length) html+='<optgroup label="—— Contas ——">'+g.contas.map(pixOptionHtml).join('')+'</optgroup>';
+  if(g.montante.length) html+='<optgroup label="—— Montante ——">'+g.montante.map(pixOptionHtml).join('')+'</optgroup>';
+  return html;
 }
 function normalizeCategoryLabel(raw){
   const text=String(raw||'').replace(/\s+/g,' ').trim();
@@ -613,6 +692,7 @@ function emptyFormSnap(){
     pixContas:'',
     pixMedia:'',
     pixMontante:'',
+    pixMultiplo:'',
     faixaContas:'',
     faixaMedia:'',
     taxa:'',
@@ -651,7 +731,7 @@ function snapCalc(){
     take('pix','pixMedia');
     take('faixa','faixaMedia');
   } else if(state.tab==='multiplo'){
-    take('pix','pixContas');
+    take('pix','pixMultiplo');
   }
   state.formSnap=next;
 }
@@ -875,7 +955,7 @@ function pixBlock(tab){
     +'<div class="qbar" id="pix-queue-bar"><label><input type="checkbox" id="only-queue"'+(state.onlyQueue?' checked':'')+'> Só quem está na fila</label>'
     +'<span class="count" id="qcount">'+pixCountLabel(tab)+'</span></div>'
     +'<select id="pix"><option value="">-- Selecione uma Pix --</option>'
-    +keys.map(k=>'<option value="'+k.id+'" data-chave="'+String(k.chave||'').replace(/"/g,'&quot;')+'" data-nome="'+String(k.nome||'').replace(/"/g,'&quot;')+'" data-banco="'+String(k.banco||'').replace(/"/g,'&quot;')+'" data-tipo="'+String(k.tipo||'Pix').replace(/"/g,'&quot;')+'">'+formatPixLabel(k)+'</option>').join('')
+    +pixSelectOptionsHtml(tab)
     +'</select>'+emptyHint+'</div>';
 }
 function wireOnlyQueue(){
@@ -890,7 +970,7 @@ function wireOnlyQueue(){
 }
 function markPixChoice(select){
   if(!select || !state.onlyQueue) return;
-  const tab=state.tab==='montante'?'montante':(state.tab==='media'?'media':'contas');
+  const tab=pixTabOf();
   const keys=pix(tab);
   const firstId=keys[0]?String(keys[0].id):'';
   const v=String(select.value||'');
@@ -1008,7 +1088,7 @@ function paintInner(box){
     box.innerHTML=
       '<div class="edit-lab"><span>Itens no orçamento: <strong style="color:#fff">'+(state.multi.length||0)+'</strong></span>'
       +'<button type="button" id="clear-multi">Limpar</button></div>'
-      + pixBlock('contas')
+      + pixBlock('multiplo')
       +'<div id="multi-list"></div>'
       +'<div class="add-row"><button type="button" class="ghost" id="add-contas">+ Contas</button><button type="button" class="ghost" id="add-montante">+ Montante</button></div>'
       +'<div class="calc-foot"><div class="card"><div class="total"><span>TOTAL GERAL:</span><strong id="multi-total">R$ 0,00</strong></div></div>'
@@ -1023,9 +1103,9 @@ function paintInner(box){
   {
     const p=document.getElementById('pix');
     if(p){
-      const pixKey=state.tab==='montante'?'pixMontante':(state.tab==='media'?'pixMedia':'pixContas');
+      const pixKey=state.tab==='montante'?'pixMontante':(state.tab==='media'?'pixMedia':(state.tab==='multiplo'?'pixMultiplo':'pixContas'));
       const savedPix=snap[pixKey]||'';
-      const keys=pix(state.tab==='montante'?'montante':(state.tab==='media'?'media':'contas'));
+      const keys=pix(pixTabOf());
       if(state.onlyQueue){
         if(!state.pixFollowFirst && savedPix && keys.some(k=>String(k.id)===String(savedPix))) p.value=String(savedPix);
         else if(keys[0]){ p.value=String(keys[0].id); state.pixFollowFirst=true; }
@@ -1369,8 +1449,8 @@ async function refreshQueueSoft(){
     state.dados.queue={ contas:Array.isArray(data.contas)?data.contas:[], montante:Array.isArray(data.montante)?data.montante:[], media:Array.isArray(data.media)?data.media:[] };
     const select=document.getElementById('pix'); const count=document.getElementById('qcount');
     if(!select) return;
-    const selected=select.value; const tab=state.tab==='montante'?'montante':(state.tab==='media'?'media':'contas'); const keys=pix(tab);
-    select.innerHTML='<option value="">-- Selecione uma Pix --</option>'+keys.map(k=>'<option value="'+k.id+'" data-chave="'+k.chave+'" data-nome="'+k.nome+'" data-banco="'+k.banco+'" data-tipo="'+k.tipo+'">'+formatPixLabel(k)+'</option>').join('');
+    const selected=select.value; const tab=pixTabOf(); const keys=pix(tab);
+    select.innerHTML='<option value="">-- Selecione uma Pix --</option>'+pixSelectOptionsHtml(tab);
     pickPixAfterQueue(select, keys, selected);
     softSelectSync(select);
     if(count) count.textContent=pixCountLabel(tab);
@@ -1410,9 +1490,9 @@ async function refreshCatalogSoft(forceCompany){
         softSelectSync(taxa);
       }
       if(pixEl){
-        const pixTab=tab==='montante'?'montante':(tab==='media'?'media':'contas');
+        const pixTab=pixTabOf(tab);
         const keys=pix(pixTab);
-        pixEl.innerHTML='<option value="">-- Selecione uma Pix --</option>'+keys.map(k=>'<option value="'+k.id+'" data-chave="'+k.chave+'" data-nome="'+k.nome+'" data-banco="'+k.banco+'" data-tipo="'+k.tipo+'">'+formatPixLabel(k)+'</option>').join('');
+        pixEl.innerHTML='<option value="">-- Selecione uma Pix --</option>'+pixSelectOptionsHtml(pixTab);
         pickPixAfterQueue(pixEl, keys, snapPix);
         softSelectSync(pixEl);
         const count=document.getElementById('qcount');
