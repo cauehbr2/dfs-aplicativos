@@ -1814,28 +1814,24 @@ function paintSummary() {
 const s = summary();
 const box = document.getElementById('summary');
 if (!box) return;
-const contasPart = s.contas || null;
-const montPart = s.montantePart || null;
-const descLabel = state.type === 'multi' && contasPart && montPart
-? (contasPart.discountPercent + '% · ' + montPart.discountPercent + '%')
-: (s.discountPercent + '%');
+// Mult Serviço: sem o resumo grande (cobria link/nota). Fica só Contas + Montante, como nas abas.
+if (state.type === 'multi') {
+box.style.display = 'none';
+box.innerHTML = '';
+bindPromoControls();
+return;
+}
+box.style.display = '';
 const blog = blogueiraValor();
 const totalShow = state.promocao ? blog : s.finalAmount;
 box.innerHTML =
-'<div class="top"><span>Resumo Financeiro do Pedido</span><em>' + (state.type === 'montante' ? 'montante × taxa − desconto' : state.type === 'multi' ? 'contas + montante' : state.type === 'media' ? 'média × faixa − desconto' : 'contas × faixa − desconto') + '</em></div>'
+'<div class="top"><span>Resumo Financeiro do Pedido</span><em>' + (state.type === 'montante' ? 'montante × taxa − desconto' : state.type === 'media' ? 'média × faixa − desconto' : 'contas × faixa − desconto') + '</em></div>'
 + '<div class="sum-grid">'
 + '<div class="sum-card"><span>Subtotal</span><strong>' + money(s.subtotal) + '</strong></div>'
-+ '<div class="sum-card"><span>Desconto</span><strong class="amber">' + descLabel + '</strong></div>'
++ '<div class="sum-card"><span>Desconto</span><strong class="amber">' + (s.discountPercent + '%') + '</strong></div>'
 + '<div class="sum-card"><span>Valor Desconto</span><strong class="' + (s.discountAmount ? 'red' : '') + '">' + (s.discountAmount ? ('- ' + money(s.discountAmount)) : 'R$ 0,00') + '</strong></div>'
 + '<div class="sum-card total"><span>Total Final</span><strong class="green">' + money(totalShow) + '</strong></div>'
 + '</div>'
-+ (state.type === 'multi' && contasPart && montPart
-? ('<div class="blog-line"><span>Subtotal Contas (' + contasPart.qtd + ' × ' + money(contasPart.valor) + '):</span><strong style="color:#34d399">' + money(contasPart.subtotal) + '</strong></div>'
-+ '<div class="blog-line"><span>Subtotal Montante (' + money(montPart.montante) + ' × ' + montPart.taxa + '%):</span><strong style="color:#60a5fa">' + money(montPart.subtotal) + '</strong></div>'
-+ '<div class="blog-line"><span>Blogueira Contas:</span><strong style="color:#34d399">' + money(contasPart.finalAmount) + '</strong></div>'
-+ '<div class="blog-line"><span>Blogueira Montante:</span><strong style="color:#60a5fa">' + money(montPart.finalAmount) + '</strong></div>'
-+ '<div class="blog-line"><span>Total Blogueira:</span><strong style="color:#f472b6">' + money(s.finalAmount) + '</strong></div>')
-: '')
 + (s.discountError ? '<div class="hint" style="color:#f87171">' + s.discountError + '</div>' : '');
 bindPromoControls();
 }
