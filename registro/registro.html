@@ -1398,11 +1398,15 @@ function addMultiBlock(kind) {
 function bindPedidoBlocksRoot(root, mode) {
   if (!root || root._dfsBound) return;
   root._dfsBound = true;
-  root.addEventListener('focusin', (ev) => {
+  // Clique ou foco no card marca o pedido que recebe Ctrl+V (imagem/nota).
+  const markActiveCard = (ev) => {
     const card = ev.target && ev.target.closest ? ev.target.closest('.pedido-card[data-block]') : null;
-    if (card) state.activeNoteBlockId = card.getAttribute('data-block') || '';
-  });
+    if (card && root.contains(card)) state.activeNoteBlockId = card.getAttribute('data-block') || '';
+  };
+  root.addEventListener('focusin', markActiveCard);
+  root.addEventListener('pointerdown', markActiveCard);
   root.onclick = (ev) => {
+    markActiveCard(ev);
     const addMulti = ev.target && ev.target.closest && ev.target.closest('[data-add-multi]');
     if (addMulti && root.contains(addMulti)) {
       ev.preventDefault();
