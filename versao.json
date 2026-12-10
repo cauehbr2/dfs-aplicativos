@@ -86,7 +86,7 @@
                     "note":  "passBothQueues-mult-servico"
                 },
     "registro":  {
-                     "version":  "1.1.71",
+                     "version":  "1.1.72",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -114,6 +114,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "mult-resumo-igual-contas-montante"
+                     "note":  "mult-resumo-soma-descontos-igual-orcamento"
                  }
 }

@@ -1658,9 +1658,20 @@ const cFin = Math.round(cParts.reduce((s, p) => s + p.finalAmount, 0) * 100) / 1
 const mFin = Math.round(mParts.reduce((s, p) => s + p.finalAmount, 0) * 100) / 100;
 const cFirst = cParts[0] || blockContasMoney(emptyContasBlock());
 const mFirst = mParts[0] || blockMontanteMoney(emptyMontanteBlock());
+const subtotal = Math.round((cSub + mSub) * 100) / 100;
+const discountAmount = Math.round((cDisc + mDisc) * 100) / 100;
+const finalAmount = Math.round((cFin + mFin) * 100) / 100;
+// Igual orçamento: cada pedido traz o próprio %; no resumo lista todos + valor total abatido.
+const discountParts = []
+.concat(cParts.map((p) => (Number(p.discountPercent) || 0) + '%'))
+.concat(mParts.map((p) => (Number(p.discountPercent) || 0) + '%'));
+const discountLabel = discountParts.length ? discountParts.join(' · ') : '0%';
+const discountPercent = subtotal > 0
+? Math.round((discountAmount / subtotal) * 10000) / 100
+: 0;
 const contasAgg = {
 subtotal: cSub,
-discountPercent: cFirst.discountPercent,
+discountPercent: cSub > 0 ? Math.round((cDisc / cSub) * 10000) / 100 : (cFirst.discountPercent || 0),
 discountAmount: cDisc,
 finalAmount: cFin,
 qtd: cParts.reduce((s, p) => s + (p.qtd || 0), 0),
@@ -1669,7 +1680,7 @@ discountError: cParts.map((p) => p.discountError).find(Boolean) || null,
 };
 const montAgg = {
 subtotal: mSub,
-discountPercent: mFirst.discountPercent,
+discountPercent: mSub > 0 ? Math.round((mDisc / mSub) * 10000) / 100 : (mFirst.discountPercent || 0),
 discountAmount: mDisc,
 finalAmount: mFin,
 montante: mParts.reduce((s, p) => s + (p.montante || 0), 0),
@@ -1678,10 +1689,11 @@ qtdm: mParts.reduce((s, p) => s + (p.qtdm || 0), 0),
 discountError: mParts.map((p) => p.discountError).find(Boolean) || null,
 };
 return {
-subtotal: Math.round((cSub + mSub) * 100) / 100,
-discountPercent: cFirst.discountPercent,
-discountAmount: Math.round((cDisc + mDisc) * 100) / 100,
-finalAmount: Math.round((cFin + mFin) * 100) / 100,
+subtotal,
+discountPercent,
+discountLabel,
+discountAmount,
+finalAmount,
 qtd: contasAgg.qtd,
 valor: contasAgg.valor,
 montante: montAgg.montante,
@@ -1815,14 +1827,17 @@ const s = summary();
 const box = document.getElementById('summary');
 if (!box) return;
 box.style.display = '';
-// Mult Serviço: mesmo resumo de Contas/Montante (4 cards). Sem as linhas extras de blogueira.
+// Mult Serviço: mesmos 4 cards; Desconto lista o % de cada pedido (soma no Valor/Total = orçamento).
 const blog = blogueiraValor();
 const totalShow = state.promocao ? blog : s.finalAmount;
+const descLabel = (state.type === 'multi' && s.discountLabel)
+? s.discountLabel
+: ((s.discountPercent != null ? s.discountPercent : 0) + '%');
 box.innerHTML =
 '<div class="top"><span>Resumo Financeiro do Pedido</span><em>' + (state.type === 'montante' ? 'montante × taxa − desconto' : state.type === 'multi' ? 'contas + montante' : state.type === 'media' ? 'média × faixa − desconto' : 'contas × faixa − desconto') + '</em></div>'
 + '<div class="sum-grid">'
 + '<div class="sum-card"><span>Subtotal</span><strong>' + money(s.subtotal) + '</strong></div>'
-+ '<div class="sum-card"><span>Desconto</span><strong class="amber">' + (s.discountPercent + '%') + '</strong></div>'
++ '<div class="sum-card"><span>Desconto</span><strong class="amber">' + descLabel + '</strong></div>'
 + '<div class="sum-card"><span>Valor Desconto</span><strong class="' + (s.discountAmount ? 'red' : '') + '">' + (s.discountAmount ? ('- ' + money(s.discountAmount)) : 'R$ 0,00') + '</strong></div>'
 + '<div class="sum-card total"><span>Total Final</span><strong class="green">' + money(totalShow) + '</strong></div>'
 + '</div>'
