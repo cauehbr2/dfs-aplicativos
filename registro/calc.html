@@ -1092,10 +1092,22 @@ function paintInner(box){
       refresh();
     };
   } else {
+    const hasMont=state.multi.some((it)=>it&&it.kind==='MONTANTE');
+    const hasContas=state.multi.some((it)=>it&&it.kind==='CONTAS');
     box.innerHTML=
       '<div class="edit-lab"><span>Itens no orçamento: <strong style="color:#fff">'+(state.multi.length||0)+'</strong></span>'
       +'<button type="button" id="clear-multi">Limpar</button></div>'
       + pixBlock('multiplo')
+      +(hasMont
+        ? ('<div><label class="cap">Grupo Montante</label><div class="groups" id="multi-mgroups">'
+          +montanteGroups().map((g)=>'<button type="button" data-mg="'+g+'" class="'+(normalizeMontanteGrupo(state.mgrupo)===normalizeMontanteGrupo(g)?'on':'')+'">'+g+'</button>').join('')
+          +'</div></div>')
+        : '')
+      +(hasContas
+        ? ('<div><label class="cap">Grupo Contas</label><div class="groups" id="multi-cgroups">'
+          +contasGroups().map((g)=>'<button type="button" data-cg="'+g+'" class="'+(sameDepositGroup(state.grupo,g)?'on':'')+'">'+g+'</button>').join('')
+          +'</div></div>')
+        : '')
       +'<div id="multi-list"></div>'
       +'<div class="add-row"><button type="button" class="ghost" id="add-contas">+ Contas</button><button type="button" class="ghost" id="add-montante">+ Montante</button></div>'
       +'<div class="calc-foot"><div class="card"><div class="total"><span>TOTAL GERAL:</span><strong id="multi-total">R$ 0,00</strong></div></div>'
@@ -1104,6 +1116,32 @@ function paintInner(box){
     document.getElementById('clear-multi').onclick=()=>{ state.multi=[]; state.edited.multiplo=false; paint(); };
     document.getElementById('add-contas').onclick=()=>{ state.multi.push({kind:'CONTAS', faixaId:(ranges()[0]&&ranges()[0].id)||'', qtd:1, desc:camp('contas', state.grupo, null, 1)||0, descontoManual:false}); state.edited.multiplo=false; paint(); };
     document.getElementById('add-montante').onclick=()=>{ state.multi.push({kind:'MONTANTE', montante:0, taxaId:(rates()[0]&&rates()[0].id)||'', qtd:0, desc:camp('montante', state.mgrupo, 0, null)||0, descontoManual:false}); state.edited.multiplo=false; paint(); };
+    const mgroups=document.getElementById('multi-mgroups');
+    if(mgroups) mgroups.onclick=(ev)=>{
+      const b=ev.target.closest('button[data-mg]'); if(!b) return;
+      state.mgrupo=normalizeMontanteGrupo(b.dataset.mg);
+      state.multi=state.multi.map((it)=>{
+        if(!it||it.kind!=='MONTANTE'||it.descontoManual) return it;
+        const pct=camp('montante', state.mgrupo, Number(it.montante)||0, null);
+        return Object.assign({}, it, { desc: pct==null?0:pct });
+      });
+      state.edited.multiplo=false;
+      paint();
+    };
+    const cgroups=document.getElementById('multi-cgroups');
+    if(cgroups) cgroups.onclick=(ev)=>{
+      const b=ev.target.closest('button[data-cg]'); if(!b) return;
+      state.grupo=b.dataset.cg;
+      state.multi=state.multi.map((it)=>{
+        if(!it||it.kind!=='CONTAS'||it.descontoManual) return it;
+        const r=((state.dados&&state.dados.ranges)||[]).find((x)=>x.id===it.faixaId);
+        const g=r?rangeCategoryOf(r):state.grupo;
+        const pct=camp('contas', g, null, Number(it.qtd)||1);
+        return Object.assign({}, it, { desc: pct==null?0:pct });
+      });
+      state.edited.multiplo=false;
+      paint();
+    };
     renderMulti();
   }
   wireOnlyQueue();
@@ -1261,36 +1299,71 @@ function softSelectMount(sel){
 function softSelectAll(root){
   (root||document).querySelectorAll('select').forEach((sel)=>softSelectMount(sel));
 }
+function syncMultiCardFields(card, i){
+  if(!card||!state.multi[i]) return;
+  const item=state.multi[i];
+  const qEl=card.querySelector('[data-q="'+i+'"]');
+  const dEl=card.querySelector('[data-d="'+i+'"]');
+  const campLab=card.querySelector('[data-camp-lab="'+i+'"]');
+  if(qEl) qEl.value=String(item.qtd!=null?item.qtd:0);
+  if(dEl&&!item.descontoManual) dEl.value=String(item.desc!=null?item.desc:0);
+  if(campLab){
+    const pct=item.kind==='MONTANTE'
+      ? camp('montante', state.mgrupo, Number(item.montante)||0, null)
+      : (()=>{
+          const r=((state.dados&&state.dados.ranges)||[]).find((x)=>x.id===item.faixaId);
+          return camp('contas', r?rangeCategoryOf(r):state.grupo, null, Number(item.qtd)||1);
+        })();
+    campLab.innerHTML=(!item.descontoManual&&pct!=null)?' <span class="camp">campanha</span>':'';
+    if(dEl&&!item.descontoManual&&pct!=null) dEl.title='Campanha: '+pct+'%';
+  }
+}
 function renderMulti(){
   const list=document.getElementById('multi-list');
   if(!list) return;
   list.innerHTML=state.multi.map((item,i)=>{
     if(item.kind==='CONTAS'){
       const rs=ranges();
+      const r=((state.dados&&state.dados.ranges)||[]).find((x)=>x.id===item.faixaId)||rs[0];
+      const campPct=(!item.descontoManual)?camp('contas', r?rangeCategoryOf(r):state.grupo, null, Number(item.qtd)||1):null;
+      if(!item.descontoManual&&campPct!=null) item.desc=campPct;
       return '<div class="multi-item"><div class="top"><strong>Contas '+(i+1)+'</strong><button type="button" data-rm="'+i+'">×</button></div>'
         +'<div><label class="cap">Faixa de Depósito</label><select data-f="'+i+'">'+rs.map(r=>'<option value="'+r.id+'"'+(item.faixaId===r.id?' selected':'')+' data-valor="'+r.valor+'" data-nome="'+r.nome+'">'+r.nome+'</option>').join('')+'</select></div>'
         +'<div class="row2"><div><label class="cap">Quantidade de contas</label><input data-q="'+i+'" type="number" min="1" value="'+(item.qtd||1)+'"></div>'
-        +'<div><label class="cap">Desconto (%)</label><input data-d="'+i+'" type="number" value="'+(item.desc||0)+'"></div></div></div>';
+        +'<div><label class="cap">Desconto (%)<span data-camp-lab="'+i+'">'+(campPct!=null?' <span class="camp">campanha</span>':'')+'</span></label>'
+        +'<input data-d="'+i+'" type="number" value="'+(item.desc||0)+'" title="'+(campPct!=null?('Campanha: '+campPct+'%'):'')+'"></div></div></div>';
     }
     const rt=rates();
-    const qtdShown=item.qtd!=null&&item.qtd!==''?item.qtd:(qtdRule(item.montante||0)||0);
+    const mont=Number(item.montante)||0;
+    // Igual aba Montante: qtd e desconto saem das regras/campanha do valor.
+    if(!(item.descontoManual)&&mont>0){
+      const pct=camp('montante', state.mgrupo, mont, null);
+      if(pct!=null) item.desc=pct;
+    }
+    if(mont>0&&!(Number(item.qtd)>0)) item.qtd=qtdRule(mont);
+    const qtdShown=mont>0?(Number(item.qtd)||qtdRule(mont)||0):(Number(item.qtd)||0);
+    const campPct=(!item.descontoManual&&mont>0)?camp('montante', state.mgrupo, mont, null):null;
     return '<div class="multi-item"><div class="top"><strong>Montante '+(i+1)+'</strong><button type="button" data-rm="'+i+'">×</button></div>'
       +'<div><label class="cap">Valor Montante (R$)</label><input data-m="'+i+'" type="number" min="0" step="0.01" value="'+(item.montante||0)+'"></div>'
       +'<div class="row3"><div><label class="cap">Taxa</label><select data-t="'+i+'">'+rt.map(r=>'<option value="'+r.id+'"'+(item.taxaId===r.id?' selected':'')+' data-taxa="'+r.taxa+'">'+(r.label||r.taxa+'%')+'</option>').join('')+'</select></div>'
-      +'<div><label class="cap">Desconto (%)</label><input data-d="'+i+'" type="number" value="'+(item.desc||0)+'"></div>'
+      +'<div><label class="cap">Desconto (%)<span data-camp-lab="'+i+'">'+(campPct!=null?' <span class="camp">campanha</span>':'')+'</span></label>'
+      +'<input data-d="'+i+'" type="number" value="'+(item.desc||0)+'" title="'+(campPct!=null?('Campanha: '+campPct+'%'):'')+'"></div>'
       +'<div><label class="cap">Quantidade de contas</label><input data-q="'+i+'" type="number" min="0" value="'+qtdShown+'"></div></div></div>';
   }).join('');
   list.querySelectorAll('[data-rm]').forEach(btn=>btn.onclick=()=>{ state.multi.splice(Number(btn.dataset.rm),1); paint(); });
   list.querySelectorAll('select,input').forEach(el=>el.oninput=()=>{
     const i=Number(el.dataset.f||el.dataset.q||el.dataset.d||el.dataset.m||el.dataset.t);
     if(!state.multi[i]) return;
+    const card=el.closest('.multi-item');
     if(el.dataset.f!=null){
       state.multi[i].faixaId=el.value;
       if(!state.multi[i].descontoManual){
         const r=((state.dados&&state.dados.ranges)||[]).find(x=>x.id===el.value);
         const g=r?rangeCategoryOf(r):state.grupo;
-        state.multi[i].desc=camp('contas', g, null, Number(state.multi[i].qtd)||1)||0;
+        const pct=camp('contas', g, null, Number(state.multi[i].qtd)||1);
+        state.multi[i].desc=pct==null?0:pct;
       }
+      syncMultiCardFields(card, i);
     }
     if(el.dataset.q!=null){
       state.multi[i].qtd=Number(el.value)||0;
@@ -1299,17 +1372,26 @@ function renderMulti(){
         if(!state.multi[i].descontoManual){
           const r=((state.dados&&state.dados.ranges)||[]).find(x=>x.id===state.multi[i].faixaId);
           const g=r?rangeCategoryOf(r):state.grupo;
-          state.multi[i].desc=camp('contas', g, null, state.multi[i].qtd)||0;
+          const pct=camp('contas', g, null, state.multi[i].qtd);
+          state.multi[i].desc=pct==null?0:pct;
+          syncMultiCardFields(card, i);
         }
       }
     }
-    if(el.dataset.d!=null){ state.multi[i].desc=Number(el.value)||0; state.multi[i].descontoManual=true; }
+    if(el.dataset.d!=null){
+      state.multi[i].desc=Number(el.value)||0;
+      state.multi[i].descontoManual=true;
+      syncMultiCardFields(card, i);
+    }
     if(el.dataset.m!=null){
+      // Espelho da aba Montante: valor → qtdRule + desconto da campanha na hora.
       state.multi[i].montante=Number(el.value)||0;
       state.multi[i].qtd=qtdRule(el.value);
       if(!state.multi[i].descontoManual){
-        state.multi[i].desc=camp('montante', state.mgrupo, state.multi[i].montante, null)||0;
+        const pct=camp('montante', state.mgrupo, state.multi[i].montante, null);
+        state.multi[i].desc=pct==null?0:pct;
       }
+      syncMultiCardFields(card, i);
     }
     if(el.dataset.t!=null) state.multi[i].taxaId=el.value;
     state.edited.multiplo=false; refresh();
