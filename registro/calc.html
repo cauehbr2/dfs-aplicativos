@@ -1019,8 +1019,8 @@ function paintInner(box){
       '<div><label class="cap">Valor Montante (R$)</label><input id="montante" type="number" min="0" step="0.01" placeholder="Ex: 1000" value="'+(snap.montante||'')+'"></div>'
       +'<div class="groups" id="groups">'+montanteGroups().map(g=>'<button type="button" data-g="'+g+'" class="'+(normalizeMontanteGrupo(state.mgrupo)===normalizeMontanteGrupo(g)?'on':'')+'">'+g+'</button>').join('')+'</div>'
       +'<div class="row3"><div><label class="cap">Taxa</label><select id="taxa">'+list.map(r=>'<option value="'+r.id+'" data-taxa="'+r.taxa+'" data-mult="'+(r.multiplicador||0)+'" data-label="'+String(r.label||r.taxa).replace(/"/g,'&quot;')+'"'+(snap.taxa===r.id?' selected':'')+'>'+(r.label||(r.taxa+'%'))+'</option>').join('')+'</select><div class="aposta" id="aposta"></div></div>'
-      +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'%'):'')+'"></div>'
-      +'<div><label class="cap">Qtd. Contas</label><input id="qtdm" type="number" min="0" value="'+(snap.qtdm||'0')+'"></div></div>'
+      +'<div><label class="cap">Desconto (%)'+(c!=null?' <span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'%'):'')+'"></div>'
+      +'<div><label class="cap">Quantidade de contas</label><input id="qtdm" type="number" min="0" value="'+(snap.qtdm||'0')+'"></div></div>'
       + pixBlock('montante')
       +'<div class="calc-foot"><div class="card" id="result"></div>'
       +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
@@ -1268,14 +1268,17 @@ function renderMulti(){
     if(item.kind==='CONTAS'){
       const rs=ranges();
       return '<div class="multi-item"><div class="top"><strong>Contas '+(i+1)+'</strong><button type="button" data-rm="'+i+'">×</button></div>'
-        +'<select data-f="'+i+'">'+rs.map(r=>'<option value="'+r.id+'"'+(item.faixaId===r.id?' selected':'')+' data-valor="'+r.valor+'" data-nome="'+r.nome+'">'+r.nome+'</option>').join('')+'</select>'
-        +'<div class="row2"><input data-q="'+i+'" type="number" min="1" value="'+(item.qtd||1)+'" placeholder="Qtd"><input data-d="'+i+'" type="number" value="'+(item.desc||0)+'" placeholder="Desc %"></div></div>';
+        +'<div><label class="cap">Faixa de Depósito</label><select data-f="'+i+'">'+rs.map(r=>'<option value="'+r.id+'"'+(item.faixaId===r.id?' selected':'')+' data-valor="'+r.valor+'" data-nome="'+r.nome+'">'+r.nome+'</option>').join('')+'</select></div>'
+        +'<div class="row2"><div><label class="cap">Quantidade de contas</label><input data-q="'+i+'" type="number" min="1" value="'+(item.qtd||1)+'"></div>'
+        +'<div><label class="cap">Desconto (%)</label><input data-d="'+i+'" type="number" value="'+(item.desc||0)+'"></div></div></div>';
     }
     const rt=rates();
+    const qtdShown=item.qtd!=null&&item.qtd!==''?item.qtd:(qtdRule(item.montante||0)||0);
     return '<div class="multi-item"><div class="top"><strong>Montante '+(i+1)+'</strong><button type="button" data-rm="'+i+'">×</button></div>'
-      +'<input data-m="'+i+'" type="number" min="0" step="0.01" value="'+(item.montante||0)+'" placeholder="Montante">'
-      +'<div class="row2"><select data-t="'+i+'">'+rt.map(r=>'<option value="'+r.id+'"'+(item.taxaId===r.id?' selected':'')+' data-taxa="'+r.taxa+'">'+(r.label||r.taxa+'%')+'</option>').join('')+'</select>'
-      +'<input data-d="'+i+'" type="number" value="'+(item.desc||0)+'" placeholder="Desc %"></div></div>';
+      +'<div><label class="cap">Valor Montante (R$)</label><input data-m="'+i+'" type="number" min="0" step="0.01" value="'+(item.montante||0)+'"></div>'
+      +'<div class="row3"><div><label class="cap">Taxa</label><select data-t="'+i+'">'+rt.map(r=>'<option value="'+r.id+'"'+(item.taxaId===r.id?' selected':'')+' data-taxa="'+r.taxa+'">'+(r.label||r.taxa+'%')+'</option>').join('')+'</select></div>'
+      +'<div><label class="cap">Desconto (%)</label><input data-d="'+i+'" type="number" value="'+(item.desc||0)+'"></div>'
+      +'<div><label class="cap">Quantidade de contas</label><input data-q="'+i+'" type="number" min="0" value="'+qtdShown+'"></div></div></div>';
   }).join('');
   list.querySelectorAll('[data-rm]').forEach(btn=>btn.onclick=()=>{ state.multi.splice(Number(btn.dataset.rm),1); paint(); });
   list.querySelectorAll('select,input').forEach(el=>el.oninput=()=>{
@@ -1290,11 +1293,14 @@ function renderMulti(){
       }
     }
     if(el.dataset.q!=null){
-      state.multi[i].qtd=Number(el.value)||1;
-      if(state.multi[i].kind==='CONTAS'&&!state.multi[i].descontoManual){
-        const r=((state.dados&&state.dados.ranges)||[]).find(x=>x.id===state.multi[i].faixaId);
-        const g=r?rangeCategoryOf(r):state.grupo;
-        state.multi[i].desc=camp('contas', g, null, state.multi[i].qtd)||0;
+      state.multi[i].qtd=Number(el.value)||0;
+      if(state.multi[i].kind==='CONTAS'){
+        if(!state.multi[i].qtd) state.multi[i].qtd=1;
+        if(!state.multi[i].descontoManual){
+          const r=((state.dados&&state.dados.ranges)||[]).find(x=>x.id===state.multi[i].faixaId);
+          const g=r?rangeCategoryOf(r):state.grupo;
+          state.multi[i].desc=camp('contas', g, null, state.multi[i].qtd)||0;
+        }
       }
     }
     if(el.dataset.d!=null){ state.multi[i].desc=Number(el.value)||0; state.multi[i].descontoManual=true; }
