@@ -86,7 +86,7 @@
                     "note":  "saque-so-no-concluido-sem-ok"
                 },
     "registro":  {
-                     "version":  "1.1.61",
+                     "version":  "1.1.62",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -114,6 +114,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "multi-passa-vez-contas-e-montante-pix-grupos"
+                     "note":  "multi-optgroup-operador-e-pix-contas-montante"
                  }
 }
