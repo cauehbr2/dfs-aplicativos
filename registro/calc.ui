@@ -1370,7 +1370,9 @@ function refresh(){
         const valor=Number(r&&r.valor)||0; const qtd=Number(item.qtd)||1; const desc=Number(item.desc)||0;
         const sub=Math.round(qtd*valor*100)/100; const disc=Math.round(sub*desc/100*100)/100; const final=Math.max(0,Math.round((sub-disc)*100)/100);
         total+=final;
-        lines.push('Contas '+(i+1)+'\nFaixa: '+(r?r.nome:'')+'\nQnt. contas: '+String(qtd).padStart(2,'0')+'\nDesconto: '+desc+'%\nSubtotal: R$ '+plain(final));
+        // Igual ao site (formatDepositRangeLabel): "Faixa (R$ x,xx/un)".
+        const faixaLab=r?(String(r.nome||'')+' ('+money(valor)+'/un)'):'Nenhuma';
+        lines.push('Contas '+(i+1)+'\nFaixa: '+faixaLab+'\nQnt. contas: '+String(qtd).padStart(2,'0')+'\nDesconto: '+desc+'%\nSubtotal: R$ '+plain(final));
       } else {
         const r=((state.dados&&state.dados.rates)||[]).find(x=>x.id===item.taxaId)||rates()[0];
         const taxa=Number(r&&r.taxa)||0; const mont=Number(item.montante)||0; const desc=Number(item.desc)||0; const qtd=Number(item.qtd)||qtdRule(mont);
