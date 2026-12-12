@@ -50,7 +50,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.1.56",
+                    "version":  "1.1.57",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -60,6 +60,9 @@
                                   "FilaPedidos.deps.json",
                                   "FilaPedidos.runtimeconfig.json",
                                   "pedidos-app.mjs",
+                                  "calc.html",
+                                  "calc.ui",
+                                  "budget-templates.json",
                                   "pedidos.html",
                                   "pedidos.ui",
                                   "fila-pedidos.ico",
@@ -83,10 +86,10 @@
                                   "toast-logo.png",
                                   "toast-stop.png"
                               ],
-                    "note":  "fila-so-da-empresa-setada"
+                    "note":  "orcamento-pix-igual-site-1-5-20"
                 },
     "registro":  {
-                     "version":  "1.1.76",
+                     "version":  "1.1.77",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -114,6 +117,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "pix-orcamento-em-negrito-igual-site"
+                     "note":  "orcamento-igual-site-1-5-20"
                  }
 }

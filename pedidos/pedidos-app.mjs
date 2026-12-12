@@ -1817,6 +1817,9 @@ function cloneContasTemplatesAsMedia(templates) {
         .replace(/^⚡ Contas:/m, '⚡ Média:'),
     }));
 }
+function siteBudgetBody(body) {
+  return String(body || '').replace(/\\`/g, '`');
+}
 function loadBudgetTemplatesFile() {
   try {
     const file = path.join(__dirname, 'budget-templates.json');
@@ -1826,7 +1829,9 @@ function loadBudgetTemplatesFile() {
     const json = JSON.parse(fs.readFileSync(file, 'utf8'));
     const base = Array.isArray(json.templates) ? json.templates : [];
     const hasMedia = base.some((t) => t && t.kind === 'MEDIA');
-    const templates = hasMedia ? base : base.concat(cloneContasTemplatesAsMedia(base));
+    const templates = (hasMedia ? base : base.concat(cloneContasTemplatesAsMedia(base))).map((item) => (
+      item && typeof item === 'object' ? { ...item, body: siteBudgetBody(item.body) } : item
+    ));
     const defaults = json.defaults && typeof json.defaults === 'object'
       ? Object.assign({ MEDIA: 'media-formal' }, json.defaults)
       : { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' };

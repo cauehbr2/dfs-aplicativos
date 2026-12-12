@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Calculadora Operacional</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg:#09090b; --panel:#121216; --line:rgba(63,63,70,.75); --text:#fafafa; --muted:#a1a1aa;
+    --blue:#3b82f6; --blue2:#2563eb; --green:#10b981; --amber:#f59e0b;
+  }
+  * { box-sizing: border-box; }
+  html, body { height:100%; margin:0; overflow:hidden; color-scheme:dark; }
+  body {
+    font-family: "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    color:var(--text);
+    background:
+      radial-gradient(520px 280px at 12% -8%, rgba(59,130,246,.18), transparent 55%),
+      radial-gradient(420px 240px at 100% 0%, rgba(16,185,129,.12), transparent 50%),
+      var(--bg);
+    scrollbar-width:thin;
+    scrollbar-color:rgba(96,165,250,.45) transparent;
+  }
+  *::-webkit-scrollbar { width:8px; height:8px; }
+  *::-webkit-scrollbar-track { background:transparent; }
+  *::-webkit-scrollbar-thumb {
+    background:linear-gradient(180deg, rgba(96,165,250,.55), rgba(37,99,235,.35));
+    border-radius:999px; border:2px solid transparent; background-clip:padding-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background:linear-gradient(180deg, rgba(147,197,253,.7), rgba(59,130,246,.5));
+    border:2px solid transparent; background-clip:padding-box;
+  }
+  *::-webkit-scrollbar-button { display:none; width:0; height:0; }
+  *::-webkit-scrollbar-corner { background:transparent; }
+  .shell { height:100%; display:flex; flex-direction:column; overflow:hidden; }
+  .head {
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:8px 12px; flex-shrink:0;
+    background:linear-gradient(180deg, rgba(24,24,27,.92), rgba(9,9,11,.55));
+    border-bottom:1px solid rgba(39,39,42,.7);
+  }
+  .head h1 {
+    margin:0; font-size:12px; font-weight:800; letter-spacing:.01em;
+    display:flex; align-items:center; gap:8px; min-width:0;
+  }
+  .head h1 .mark {
+    width:22px; height:22px; border-radius:8px; flex-shrink:0;
+    display:grid; place-items:center; color:#93c5fd;
+    background:linear-gradient(160deg, rgba(59,130,246,.35), rgba(16,185,129,.18));
+    border:1px solid rgba(96,165,250,.35);
+  }
+  .head h1 .mark svg { width:12px; height:12px; }
+  .head .company-pill {
+    max-width:46%; min-width:0; flex-shrink:1;
+    display:none; align-items:center; gap:6px;
+    height:26px; padding:0 10px 0 8px;
+    border-radius:999px;
+    border:1px solid rgba(52,211,153,.35);
+    background:rgba(16,185,129,.12);
+    color:#6ee7b7; font-size:11px; font-weight:800;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .head .company-pill.on { display:inline-flex; }
+  .head .company-pill .dot {
+    width:6px; height:6px; border-radius:50%; flex-shrink:0;
+    background:#34d399; box-shadow:0 0 0 3px rgba(52,211,153,.18);
+  }
+  .head .company-pill span {
+    min-width:0; overflow:hidden; text-overflow:ellipsis;
+  }
+  .tabs {
+    display:flex; gap:5px; padding:8px 10px; flex-shrink:0;
+    background:rgba(9,9,11,.55);
+    border-bottom:1px solid rgba(39,39,42,.65);
+  }
+  .tabs button {
+    flex:1; border:0; border-radius:999px; padding:9px 8px;
+    font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase;
+    cursor:pointer; color:#a1a1aa;
+    background:rgba(24,24,27,.72);
+    border:1px solid transparent;
+    transition:transform .15s ease, background .2s ease, color .2s ease, box-shadow .2s ease, border-color .2s ease;
+  }
+  .tabs button:hover { color:#e4e4e7; border-color:rgba(63,63,70,.9); transform:translateY(-1px); }
+  .tabs button.on {
+    color:#fff;
+    background:linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+    border-color:rgba(147,197,253,.35);
+    box-shadow:0 8px 20px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+  .body {
+    flex:1; min-height:0; overflow-y:auto; padding:14px 14px 18px;
+    display:grid; gap:14px; align-content:start;
+    scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent;
+  }
+  .body::-webkit-scrollbar { width:8px; }
+  .body::-webkit-scrollbar-track { background:transparent; }
+  .body::-webkit-scrollbar-thumb {
+    background:linear-gradient(180deg, rgba(96,165,250,.55), rgba(37,99,235,.35));
+    border-radius:999px; border:2px solid transparent; background-clip:padding-box;
+  }
+  .body::-webkit-scrollbar-thumb:hover {
+    background:linear-gradient(180deg, rgba(147,197,253,.7), rgba(59,130,246,.5));
+    border:2px solid transparent; background-clip:padding-box;
+  }
+  .body::-webkit-scrollbar-button { display:none; width:0; height:0; }
+  .calc-foot { display:contents; }
+  .soft-select { position:relative; width:100%; }
+  select.soft-select-native {
+    position:absolute !important; left:0; top:0; width:1px !important; height:1px !important;
+    opacity:0 !important; pointer-events:none !important; margin:0 !important; padding:0 !important;
+    border:0 !important; clip:rect(0 0 0 0);
+  }
+  .soft-select-btn {
+    position:relative; width:100%; min-height:42px; padding:0 40px 0 14px; border:0; cursor:pointer;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    font:inherit; font-size:13px; font-weight:700; color:#fafafa; text-align:left;
+    border-radius:14px;
+    border:1px solid rgba(63,63,70,.85);
+    background:linear-gradient(180deg, rgba(39,39,42,.95), rgba(24,24,27,.98));
+    box-shadow:0 6px 16px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.05);
+    transition:border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+  }
+  .soft-select-btn:hover {
+    border-color:rgba(96,165,250,.55); transform:translateY(-1px);
+    box-shadow:0 8px 18px rgba(59,130,246,.14);
+  }
+  .soft-select-btn.open, .soft-select-btn:focus {
+    outline:none; border-color:#60a5fa;
+    box-shadow:0 0 0 3px rgba(59,130,246,.18), 0 8px 18px rgba(0,0,0,.25);
+  }
+  .soft-select-label { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .soft-select-caret {
+    position:absolute; right:12px; width:14px; height:14px; color:#60a5fa;
+    transition:transform .18s ease; flex-shrink:0;
+  }
+  .soft-select-btn.open .soft-select-caret { transform:rotate(180deg); }
+  .soft-select-menu {
+    display:none; position:absolute; left:0; right:0; top:calc(100% + 6px); z-index:80;
+    max-height:220px; overflow:auto; padding:6px;
+    border-radius:14px; border:1px solid rgba(63,63,70,.9);
+    background:rgba(24,24,27,.98);
+    box-shadow:0 18px 40px rgba(0,0,0,.45), 0 0 0 1px rgba(96,165,250,.08) inset;
+    scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent;
+  }
+  .soft-select-menu.open { display:grid; gap:4px; }
+  .soft-opt {
+    border:0; border-radius:11px; background:transparent; color:#e4e4e7;
+    text-align:left; padding:9px 11px; font:inherit; font-size:12px; font-weight:700;
+    cursor:pointer; transition:background .15s ease, color .15s ease;
+  }
+  .soft-opt:hover { background:rgba(59,130,246,.16); color:#fff; }
+  .soft-opt.on { background:rgba(59,130,246,.24); color:#93c5fd; }
+  .soft-opt.muted { color:#71717a; font-weight:600; }
+  .soft-opt-group {
+    padding:8px 11px 4px; color:#93c5fd; font-size:10px; font-weight:800;
+    letter-spacing:.06em; text-transform:uppercase; border-top:1px solid rgba(63,63,70,.85);
+  }
+  .soft-opt-group:first-child { border-top:0; padding-top:4px; }
+  .soft-select-menu::-webkit-scrollbar { width:8px; }
+  .soft-select-menu::-webkit-scrollbar-thumb {
+    background:linear-gradient(180deg, rgba(96,165,250,.55), rgba(37,99,235,.35));
+    border-radius:999px; border:2px solid transparent; background-clip:padding-box;
+  }
+  .soft-select-menu::-webkit-scrollbar-button { display:none; width:0; height:0; }
+  label.cap {
+    display:block; font-size:10px; font-weight:800; letter-spacing:.08em;
+    text-transform:uppercase; color:#a1a1aa; margin:0 0 6px;
+  }
+  label.cap .camp {
+    margin-left:4px; font-size:9px; font-weight:900; color:#34d399;
+    text-transform:none; letter-spacing:0;
+  }
+  input, select, textarea {
+    width:100%; background:rgba(24,24,27,.88); color:#fff;
+    border:1px solid rgba(63,63,70,.85); border-radius:14px;
+    padding:11px 13px; font-size:13px; outline:none;
+    transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color:rgba(96,165,250,.85);
+    box-shadow:0 0 0 3px rgba(59,130,246,.18);
+    background:#18181b;
+  }
+  textarea {
+    font-family: ui-monospace, Consolas, monospace; font-size:11px;
+    line-height:1.45; resize:none; min-height:140px; border-radius:16px;
+    scrollbar-width:thin; scrollbar-color:rgba(96,165,250,.45) transparent;
+  }
+  .groups {
+    display:flex; gap:5px; padding:4px; margin-bottom:8px;
+    background:rgba(9,9,11,.72); border:1px solid rgba(63,63,70,.7);
+    border-radius:999px;
+  }
+  .groups button {
+    flex:1; border:0; border-radius:999px; padding:7px 6px;
+    background:transparent; color:#71717a; font-size:10px; font-weight:900;
+    text-transform:uppercase; cursor:pointer;
+    transition:background .18s ease, color .18s ease, transform .15s ease, box-shadow .18s ease;
+  }
+  .groups button:hover { color:#d4d4d8; }
+  .groups button.on {
+    background:linear-gradient(180deg, #34d399, #059669); color:#052e16;
+    box-shadow:0 6px 16px rgba(16,185,129,.28);
+    transform:translateY(-1px);
+  }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .row3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .qbar {
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    flex-wrap:wrap; margin:0 0 8px; padding:10px 12px;
+    background:rgba(24,24,27,.72); border:1px solid rgba(63,63,70,.7);
+    border-radius:16px;
+  }
+  .qbar label {
+    display:inline-flex; align-items:center; gap:6px; margin:0;
+    font-size:11px; font-weight:800; color:#d4d4d8; cursor:pointer;
+    text-transform:none; letter-spacing:0;
+  }
+  .qbar input { width:14px; height:14px; accent-color:#10b981; padding:0; }
+  .qbar .count { font-size:10px; font-weight:700; color:#a1a1aa; font-variant-numeric:tabular-nums; }
+  .card {
+    background:
+      radial-gradient(280px 120px at 12% 0%, rgba(59,130,246,.14), transparent 60%),
+      rgba(24,24,27,.72);
+    border:1px solid rgba(63,63,70,.75);
+    border-radius:18px; padding:14px; display:grid; gap:10px;
+    box-shadow:0 14px 34px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
+  }
+  .card .line { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:#a1a1aa; }
+  .card .line strong { color:#fff; font-weight:700; }
+  .card .line .red { color:#f87171; font-weight:700; }
+  .card .total {
+    display:flex; justify-content:space-between; align-items:flex-end;
+    border-top:1px solid rgba(63,63,70,.65); padding-top:10px; margin-top:2px;
+  }
+  .card .total span { font-size:11px; font-weight:800; letter-spacing:.04em; color:#d4d4d8; }
+  .card .total strong {
+    font-size:22px; font-weight:900; color:#93c5fd;
+    text-shadow:0 0 18px rgba(59,130,246,.35);
+  }
+  .go {
+    position:relative; overflow:hidden; border:0; border-radius:999px;
+    background:linear-gradient(180deg, #60a5fa 0%, #2563eb 100%);
+    color:#fff; font-weight:800; padding:13px 14px; cursor:pointer; width:100%;
+    font-size:13px; display:flex; align-items:center; justify-content:center; gap:8px;
+    box-shadow:0 10px 24px rgba(37,99,235,.35), inset 0 1px 0 rgba(255,255,255,.28);
+    transition:transform .15s ease, filter .2s ease, box-shadow .2s ease;
+  }
+  .go::after {
+    content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(105deg, transparent 38%, rgba(255,255,255,.38) 50%, transparent 62%);
+    transform:translateX(-130%);
+    animation:btnShine 2.8s ease-in-out infinite;
+  }
+  @keyframes btnShine {
+    0%, 40% { transform:translateX(-130%); }
+    70%, 100% { transform:translateX(130%); }
+  }
+  .go:hover:not(:disabled) {
+    transform:translateY(-1px); filter:brightness(1.06);
+    box-shadow:0 14px 28px rgba(37,99,235,.45), 0 0 0 3px rgba(96,165,250,.18);
+  }
+  .go:active:not(:disabled) { transform:translateY(1px); }
+  .go:disabled { opacity:.42; cursor:not-allowed; box-shadow:none; }
+  .go:disabled::after { display:none; }
+  .go.ok {
+    background:linear-gradient(180deg, #34d399 0%, #059669 100%);
+    box-shadow:0 10px 24px rgba(16,185,129,.35), inset 0 1px 0 rgba(255,255,255,.28);
+  }
+  .ghost {
+    border:1px solid rgba(63,63,70,.9); border-radius:999px;
+    background:rgba(24,24,27,.88); color:#e4e4e7; font-weight:700;
+    padding:9px 12px; cursor:pointer; width:100%; font-size:11px;
+    box-shadow:0 6px 16px rgba(0,0,0,.22);
+    transition:transform .15s ease, border-color .2s ease, background .2s ease;
+  }
+  .ghost:hover { transform:translateY(-1px); border-color:#a1a1aa; background:#27272a; }
+  .hint { color:#71717a; font-size:10px; }
+  .aposta { color:#fcd34d; font-size:10px; font-weight:700; margin-top:4px; }
+  .edit-lab { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .edit-lab span { font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#71717a; }
+  .edit-lab button { border:0; background:transparent; color:#60a5fa; font-size:10px; font-weight:800; cursor:pointer; }
+  .toast {
+    position:fixed; left:12px; right:12px; bottom:12px;
+    background:rgba(20,83,45,.96); color:#bbf7d0; border:1px solid #166534;
+    padding:10px 12px; border-radius:14px; font-size:11px; font-weight:700;
+    display:none; z-index:20; box-shadow:0 12px 28px rgba(0,0,0,.35);
+  }
+  .multi-item {
+    border:1px solid rgba(63,63,70,.75); border-radius:16px; padding:12px;
+    background:rgba(12,12,14,.9); display:grid; gap:8px;
+    box-shadow:0 10px 24px rgba(0,0,0,.22);
+  }
+  .multi-item .top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .multi-item .top strong { font-size:11px; }
+  .multi-item .top button { border:0; background:transparent; color:#71717a; cursor:pointer; font-size:14px; }
+  .add-row { display:flex; gap:8px; }
+  .add-row button { flex:1; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="head">
+    <h1>
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 7h8M8 12h2M12 12h2M16 12h2M8 16h2M12 16h2M16 16h2"/></svg>
+      </span>
+      Calculadora
+    </h1>
+    <div class="company-pill" id="company-pill" title="">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="company-label"></span>
+    </div>
+  </div>
+  <div class="tabs" id="tabs">
+    <button type="button" class="on" data-tab="montante">Montante</button>
+    <button type="button" data-tab="contas">Contas</button>
+    <button type="button" data-tab="media">Média</button>
+    <button type="button" data-tab="multiplo">Múltiplo</button>
+  </div>
+  <div class="body" id="box">Carregando…</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const CALC_ONLY_QUEUE_KEY = 'dfs_calc_only_queue';
+const EMPRESA_CHANNEL = 'dfs-registro-empresa';
+const EMPRESA_STORAGE_KEY = 'dfs-registro-empresa';
+const state = {
+  tab: 'montante',
+  dados: null,
+  companyId: '',
+  grupo: 'Grupo 01',
+  grupoMedia: 'Grupo 01',
+  mgrupo: 'Grupo 01',
+  // Padrão ligado: Pix da fila sempre filtrado até o usuário desmarcar.
+  onlyQueue: localStorage.getItem(CALC_ONLY_QUEUE_KEY) !== '0',
+  // true = acompanha o 1º; false = usuário escolheu outra Pix e o refresh não sobrescreve.
+  pixFollowFirst: true,
+  edited: { contas: false, media: false, montante: false, multiplo: false },
+  descontoManual: { contas: false, media: false, montante: false },
+  text: { contas: '', media: '', montante: '', multiplo: '' },
+  formSnap: null,
+  multi: [],
+  copied: false,
+};
+function companyIdOf(data){
+  return String((data && data.me && data.me.companyId) || (data && data.companyId) || '').trim();
+}
+function companyNameOf(data){
+  return String((data && data.companyName) || (data && data.me && data.me.companyName) || '').trim();
+}
+function paintCompanyLabel(data){
+  const el=document.getElementById('company-label');
+  const pill=document.getElementById('company-pill');
+  if(!el) return;
+  const name=companyNameOf(data);
+  el.textContent=name||'';
+  if(pill){
+    pill.classList.toggle('on', !!name);
+    pill.title=name||'';
+  }
+}
+// Igual ao site (selectedCompanyId → calculator_budget_{id}): troca empresa = texto novo.
+function resetBudgetForCompany(){
+  state.edited={ contas:false, media:false, montante:false, multiplo:false };
+  state.descontoManual={ contas:false, media:false, montante:false };
+  state.text={ contas:'', media:'', montante:'', multiplo:'' };
+  state.formSnap=null;
+  state.pixFollowFirst=true;
+}
+function money(n){ return Number(n||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function plain(n){ return Number(n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function toast(msg){ const el=document.getElementById('toast'); el.textContent=msg; el.style.display='block'; clearTimeout(toast._t); toast._t=setTimeout(()=>el.style.display='none',2200); }
+function normName(value){ return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim(); }
+function queueSectorsList(tab){
+  const q=(state.dados&&state.dados.queue)||{contas:[],montante:[],media:[]};
+  if(tab==='montante') return [q.montante||[]];
+  // Site: Pix da Média segue a fila de Contas (ou media se existir).
+  if(tab==='media') return [(q.media&&q.media.length)?q.media:(q.contas||[])];
+  // Múltiplo: Contas + Montante (igual Mult Serviço no Registro).
+  if(tab==='multiplo') return [q.contas||[], q.montante||[]];
+  return [q.contas||[]];
+}
+function queueSector(tab){
+  const list=queueSectorsList(tab);
+  if(list.length===1) return list[0];
+  const seen={}; const out=[];
+  list.forEach((sector)=>{
+    (sector||[]).forEach((op)=>{
+      const id=String(op&&op.userId||'');
+      if(!id||seen[id]) return;
+      seen[id]=1;
+      out.push(op);
+    });
+  });
+  return out;
+}
+function queuePos(key, tab){
+  const uid=String(key.userId||'');
+  const nome=normName(key.nome||'');
+  let best=null;
+  queueSectorsList(tab).forEach((sector)=>{
+    if(uid){
+      const hit=(sector||[]).find(op=>String(op.userId)===uid && Number(op.position)>0 && op.active!==false);
+      if(hit){ const p=Number(hit.position)||9999; if(best==null||p<best) best=p; }
+    }
+    if(!nome) return;
+    for(const op of (sector||[])){
+      if(Number(op.position)>0 && op.active!==false && normName(op.name||op.userName||'')===nome){
+        const p=Number(op.position)||9999;
+        if(best==null||p<best) best=p;
+      }
+    }
+  });
+  return best;
+}
+function pixTabOf(tab){
+  tab=tab||state.tab;
+  if(tab==='montante') return 'montante';
+  if(tab==='media') return 'media';
+  if(tab==='multiplo') return 'multiplo';
+  return 'contas';
+}
+function normalizeMontanteGrupo(value){
+  const raw=String(value||'').trim();
+  if(!raw) return 'Grupo 01';
+  const match=raw.match(/(?:grupo|lista)\s*0*(\d+)/i);
+  if(match) return 'Grupo '+match[1].padStart(2,'0');
+  return normalizeCategoryLabel(raw)||raw;
+}
+function rangeCategoryOf(r){
+  const explicit=normalizeCategoryLabel(String((r&&(r.grupo||r.categoria))||''));
+  if(explicit) return explicit;
+  const match=String((r&&r.nome)||'').trim().match(/\s+(lista\s*\d+)\s*$/i);
+  return match?normalizeCategoryLabel(match[1]):'';
+}
+function savedGroupList(kind){
+  const bag=state.dados&&state.dados.groups;
+  const list=bag&&bag[kind];
+  if(!Array.isArray(list)||!list.length) return null;
+  return list.map(g=>normalizeCategoryLabel(g)).filter(Boolean);
+}
+function montanteGroups(){
+  return savedGroupList('montante')||['Grupo 01','Grupo 02'];
+}
+function rangeModuleOf(r){
+  const raw=String((r&& (r.module||r.modulo))||'contas').toLowerCase();
+  return (raw==='media'||raw==='média')?'media':'contas';
+}
+function groupsFromRanges(module){
+  const all=((state.dados&&state.dados.ranges)||[]).filter(r=>rangeModuleOf(r)===module);
+  const seen={}; const list=[];
+  all.forEach(r=>{
+    const g=rangeCategoryOf(r);
+    if(!g) return;
+    const key=g.toLowerCase();
+    if(seen[key]) return;
+    seen[key]=1;
+    list.push(g);
+  });
+  list.sort((a,b)=>{
+    const na=(String(a).match(/(\d+)/)||[])[1]||'99';
+    const nb=(String(b).match(/(\d+)/)||[])[1]||'99';
+    return Number(na)-Number(nb)||String(a).localeCompare(String(b),'pt-BR');
+  });
+  return list.length?list:['Grupo 01','Grupo 02','Grupo 03'];
+}
+function contasGroups(){
+  return savedGroupList('contas')||groupsFromRanges('contas');
+}
+function mediaGroups(){
+  return savedGroupList('media')||groupsFromRanges('media');
+}
+function ranges(module){
+  const mod=module==='media'?'media':'contas';
+  const all=((state.dados&&state.dados.ranges)||[]).filter(r=>rangeModuleOf(r)===mod);
+  const groups=mod==='media'?mediaGroups():contasGroups();
+  if(mod==='media'){
+    if(!state.grupoMedia||!groups.some(g=>sameDepositGroup(g,state.grupoMedia))) state.grupoMedia=groups[0]||'Grupo 01';
+    return all.filter(r=>sameDepositGroup(rangeCategoryOf(r), state.grupoMedia));
+  }
+  if(!state.grupo||!groups.some(g=>sameDepositGroup(g,state.grupo))) state.grupo=groups[0]||'Grupo 01';
+  return all.filter(r=>sameDepositGroup(rangeCategoryOf(r), state.grupo));
+}
+function rates(){
+  const all=(state.dados&&state.dados.rates)||[];
+  const target=normalizeMontanteGrupo(state.mgrupo);
+  state.mgrupo=target;
+  return all.filter(r=>normalizeMontanteGrupo(r.grupo)===target);
+}
+function pixAll(tab){
+  const all=((state.dados&&state.dados.pix)||[]);
+  if(tab==='montante') return all.filter(p=>p.montante!==false);
+  // Múltiplo: chaves de Contas ou Montante (quem está em qualquer uma das filas).
+  if(tab==='multiplo') return all.filter(p=>p.contas!==false||p.montante!==false);
+  return all.filter(p=>p.contas!==false);
+}
+function sortPixKeys(list, tab){
+  return (list||[]).slice().sort((a,b)=>{
+    const pa=queuePos(a,tab)??9999, pb=queuePos(b,tab)??9999;
+    if(pa!==pb) return pa-pb;
+    return String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR',{sensitivity:'base'});
+  });
+}
+/** Múltiplo: espelha cada fila — quem está nos dois aparece nos dois. */
+function pixGroupedMultiplo(){
+  let contasKeys=pixAll('contas');
+  let montKeys=pixAll('montante');
+  if(state.onlyQueue){
+    contasKeys=contasKeys.filter(k=>queuePos(k,'contas')!=null);
+    montKeys=montKeys.filter(k=>queuePos(k,'montante')!=null);
+  }
+  return { contas: sortPixKeys(contasKeys,'contas'), montante: sortPixKeys(montKeys,'montante') };
+}
+function pix(tab){
+  if(tab==='multiplo'){
+    const g=pixGroupedMultiplo();
+    const seen={};
+    const out=[];
+    g.contas.concat(g.montante).forEach((k)=>{
+      const id=String(k.id);
+      if(seen[id]) return;
+      seen[id]=1;
+      out.push(k);
+    });
+    return out;
+  }
+  const all=pixAll(tab);
+  if(!state.onlyQueue) return all;
+  return sortPixKeys(all.filter(k=>queuePos(k,tab)!=null), tab);
+}
+function pixCountLabel(tab){
+  const name=tab==='montante'?'Montante':(tab==='media'?'Média':(tab==='multiplo'?'Contas+Montante':'Contas'));
+  if(tab==='multiplo'){
+    const g=pixGroupedMultiplo();
+    const n=g.contas.length+g.montante.length;
+    if(state.onlyQueue) return n+' na fila · Contas '+g.contas.length+' · Montante '+g.montante.length;
+    return n+' no painel · Contas '+g.contas.length+' · Montante '+g.montante.length;
+  }
+  const all=pixAll(tab).length;
+  const inQ=pixAll(tab).filter(k=>queuePos(k,tab)!=null).length;
+  return state.onlyQueue ? (pix(tab).length+' na fila '+name) : (all+' no painel · '+inQ+' na fila '+name);
+}
+function formatPixLabel(k){
+  const nome=String(k.nome||'').trim();
+  const tipo=String(k.tipo||'Pix').trim();
+  const banco=String(k.banco||'').trim();
+  return nome+' - '+tipo+(banco?(' ('+banco+')'):'');
+}
+function pixOptionHtml(k){
+  return '<option value="'+k.id+'" data-chave="'+String(k.chave||'').replace(/"/g,'&quot;')+'" data-nome="'+String(k.nome||'').replace(/"/g,'&quot;')+'" data-banco="'+String(k.banco||'').replace(/"/g,'&quot;')+'" data-tipo="'+String(k.tipo||'Pix').replace(/"/g,'&quot;')+'">'+formatPixLabel(k)+'</option>';
+}
+function pixSelectOptionsHtml(tab){
+  if(tab!=='multiplo') return pix(tab).map(pixOptionHtml).join('');
+  const g=pixGroupedMultiplo();
+  let html='';
+  if(g.contas.length) html+='<optgroup label="—— Contas ——">'+g.contas.map(pixOptionHtml).join('')+'</optgroup>';
+  if(g.montante.length) html+='<optgroup label="—— Montante ——">'+g.montante.map(pixOptionHtml).join('')+'</optgroup>';
+  return html;
+}
+function normalizeCategoryLabel(raw){
+  const text=String(raw||'').replace(/\s+/g,' ').trim();
+  const tagged=text.match(/^(lista|grupo)\s*0*(\d+)$/i);
+  if(tagged){ const kind=tagged[1].toLowerCase()==='grupo'?'Grupo':'Lista'; return kind+' '+tagged[2].padStart(2,'0'); }
+  return text;
+}
+function sameDepositGroup(a,b){
+  const left=normalizeCategoryLabel(a||'').toLowerCase();
+  const right=normalizeCategoryLabel(b||'').toLowerCase();
+  if(!left&&!right) return true; if(!left||!right) return false; if(left===right) return true;
+  const numA=(left.match(/^(?:grupo|lista)\s+(\d+)$/)||[])[1];
+  const numB=(right.match(/^(?:grupo|lista)\s+(\d+)$/)||[])[1];
+  return !!(numA&&numB&&numA===numB);
+}
+function isAllGroupsLabel(group){ const raw=String(group||'').trim().toLowerCase(); return !raw||raw==='todos'||raw==='todos os grupos'||raw==='all'; }
+function ruleIsModule(rule, moduleKey){
+  const raw=String((rule&&(rule.module||rule.tipo))||'').trim().toLowerCase();
+  if(moduleKey==='Contas') return raw==='contas';
+  if(moduleKey==='Media') return raw==='media'||raw==='média';
+  return raw==='montantes'||raw==='montante';
+}
+function hasMontanteThreshold(montante){ const n=Number(montante); return Number.isFinite(n)&&n>0; }
+function ruleMatchesMontanteValue(rule,value){
+  if(!hasMontanteThreshold(rule.montante)) return true;
+  const x=Number(rule.montante)||0;
+  return String(rule.montanteCompare||'')==='abaixo' ? value<=x+1e-9 : value+1e-9>=x;
+}
+function rulesForGroup(rules, groupLabel){
+  const group=normalizeCategoryLabel(groupLabel||'');
+  if(group){ const exact=rules.filter(r=>!isAllGroupsLabel(r.group||r.grupo)&&sameDepositGroup(r.group||r.grupo,group)); if(exact.length) return exact; }
+  const all=rules.filter(r=>isAllGroupsLabel(r.group||r.grupo)); if(all.length) return all; if(!group) return rules; return [];
+}
+function pickPercentByThreshold(scoped,value){
+  const withT=scoped.filter(r=>hasMontanteThreshold(r.montante));
+  const without=scoped.filter(r=>!hasMontanteThreshold(r.montante));
+  const n=Number(value);
+  if(Number.isFinite(n)&&n>0&&withT.length){
+    const matched=withT.filter(r=>ruleMatchesMontanteValue(r,n));
+    if(matched.length){
+      matched.sort((a,b)=>{ const da=Math.abs((Number(a.montante)||0)-n), db=Math.abs((Number(b.montante)||0)-n); if(da!==db) return da-db; return (Number(b.percent)||0)-(Number(a.percent)||0); });
+      return Number(matched[0].percent)||0;
+    }
+  }
+  if(without.length) return Number(without[0].percent)||0;
+  if(withT.length) return Math.max(0,...withT.map(r=>Number(r.percent)||0));
+  return Number(scoped[0]&&scoped[0].percent)||0;
+}
+function campaignHasModuleDiscounts(campaign, module){
+  if(!campaign) return false;
+  const key=module==='media'?'Media':(module==='contas'?'Contas':'Montantes');
+  if((campaign.groupDiscounts||[]).some(r=>ruleIsModule(r,key))) return true;
+  if(module==='contas') return (Number(campaign.discountContas)||0)>0;
+  if(module==='media') return (Number(campaign.discountMedia)||0)>0 || (Number(campaign.discountContas)||0)>0;
+  return (Number(campaign.discountMontantes)||0)>0;
+}
+function campaignAppliesToModule(campaign, module){
+  // Igual ao site (useActiveCampaign).
+  if(campaignHasModuleDiscounts(campaign, module)) return true;
+  if(module==='media' && campaignHasModuleDiscounts(campaign, 'contas')) return true;
+  if(campaign.category==='Contas') return module==='contas';
+  if(campaign.category==='Media') return module==='media';
+  if(campaign.category==='Montantes'||campaign.category==='Montante') return module==='montante';
+  return true;
+}
+function campaignWindowNow(item){
+  const now=new Date();
+  const pad=n=>String(n).padStart(2,'0');
+  const today=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  const time=pad(now.getHours())+':'+pad(now.getMinutes());
+  if(item.startDate && today<String(item.startDate).slice(0,10)) return false;
+  if(item.endDate && today>String(item.endDate).slice(0,10)) return false;
+  const startTime=String(item.startTime||'').trim();
+  const endTime=String(item.endTime||'').trim();
+  if(startTime && endTime && (time<startTime || time>endTime)) return false;
+  const days=Array.isArray(item.weekDays)?item.weekDays:[];
+  if(days.length){
+    const keys=['dom','seg','ter','qua','qui','sex','sab'];
+    if(!days.includes(keys[now.getDay()]) && !days.includes(now.getDay()) && !days.includes(String(now.getDay()))) return false;
+  }
+  return true;
+}
+function activeCampaignFor(module){
+  const companyId=String((state.dados&&state.dados.me&&state.dados.me.companyId)||(state.dados&&state.dados.companyId)||'').trim();
+  const list=((state.dados&&state.dados.campaigns)||[]).filter(item=>{
+    if(!item) return false;
+    if(String(item.status||'')!=='Ativa') return false;
+    if(!campaignWindowNow(item)) return false;
+    if(companyId){
+      const cid=String(item.companyId||'').trim();
+      if(cid && cid!==companyId) return false;
+    }
+    return true;
+  });
+  list.sort((a,b)=>(a.panelKind==='dia'?0:1)-(b.panelKind==='dia'?0:1));
+  return list.find(c=>campaignAppliesToModule(c, module))||null;
+}
+function resolveCampaignDiscountPercent(campaign, module, groupLabel, montanteValue, quantidade){
+  if(!campaign) return 0;
+  const moduleKey=module==='media'?'Media':(module==='contas'?'Contas':'Montantes');
+  let rules=(campaign.groupDiscounts||[]).filter(r=>ruleIsModule(r, moduleKey));
+  // Compat: Média sem regra própria usa Contas.
+  if(!rules.length && module==='media'){
+    rules=(campaign.groupDiscounts||[]).filter(r=>ruleIsModule(r, 'Contas'));
+  }
+  if(!rules.length){
+    if(module==='contas') return Number(campaign.discountContas)||0;
+    if(module==='media'){
+      const mediaPct=Number(campaign.discountMedia)||0;
+      return mediaPct>0?mediaPct:(Number(campaign.discountContas)||0);
+    }
+    return Number(campaign.discountMontantes)||0;
+  }
+  const scoped=rulesForGroup(rules, groupLabel);
+  if(!scoped.length) return 0;
+  return (module==='contas'||module==='media')
+    ? pickPercentByThreshold(scoped, quantidade)
+    : pickPercentByThreshold(scoped, montanteValue);
+}
+/** Espelho FloatingCalculator: % por grupo (Contas/Média) / grupo+valor (Montante). */
+function camp(tab, grupo, montanteValue, qtd){
+  const module=tab==='montante'?'montante':(tab==='media'?'media':'contas');
+  const active=activeCampaignFor(module);
+  if(!active) return null;
+  const g=grupo!=null?grupo:(module==='montante'?state.mgrupo:(module==='media'?state.grupoMedia:state.grupo));
+  return resolveCampaignDiscountPercent(active, module, g, montanteValue, qtd);
+}
+function emptyFormSnap(){
+  return {
+    montante:'',
+    qtd:'1',
+    qtdMedia:'1',
+    qtdm:'0',
+    descontoContas:'',
+    descontoMedia:'',
+    descontoMontante:'',
+    pixContas:'',
+    pixMedia:'',
+    pixMontante:'',
+    pixMultiplo:'',
+    faixaContas:'',
+    faixaMedia:'',
+    taxa:'',
+  };
+}
+/** DOM da aba atual ainda está na tela? Evita gravar desconto de Contas em Montante na troca. */
+function domMatchesTab(){
+  if(state.tab==='montante') return !!document.getElementById('montante');
+  if(state.tab==='contas'||state.tab==='media') return !!document.getElementById('faixa')&&!!document.getElementById('qtd');
+  if(state.tab==='multiplo') return !!document.getElementById('add-contas')||!!document.getElementById('multi-list');
+  return false;
+}
+function snapCalc(){
+  const prev=state.formSnap||emptyFormSnap();
+  const next=Object.assign({}, prev);
+  const take=(id, key)=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    next[key]=el.value;
+  };
+  // Cada aba grava só o próprio desconto / faixa / pix — sem misturar Contas↔Média↔Montante.
+  if(state.tab==='montante'){
+    take('montante','montante');
+    take('qtdm','qtdm');
+    take('desconto','descontoMontante');
+    take('pix','pixMontante');
+    take('taxa','taxa');
+  } else if(state.tab==='contas'){
+    take('qtd','qtd');
+    take('desconto','descontoContas');
+    take('pix','pixContas');
+    take('faixa','faixaContas');
+  } else if(state.tab==='media'){
+    take('qtd','qtdMedia');
+    take('desconto','descontoMedia');
+    take('pix','pixMedia');
+    take('faixa','faixaMedia');
+  } else if(state.tab==='multiplo'){
+    take('pix','pixMultiplo');
+  }
+  state.formSnap=next;
+}
+function discountSnapKey(module){
+  if(module==='montante') return 'descontoMontante';
+  if(module==='media') return 'descontoMedia';
+  return 'descontoContas';
+}
+function discountValue(module, campVal){
+  const snap=state.formSnap||{};
+  const key=discountSnapKey(module);
+  const stored=snap[key];
+  if(state.descontoManual[module]) return stored!=null&&stored!==''?stored:'0';
+  return campVal!=null?String(campVal):(stored!=null&&stored!==''?stored:'0');
+}
+function qtdRule(value){
+  const target=normalizeMontanteGrupo(state.mgrupo);
+  const all=((state.dados&&state.dados.rules)||[]);
+  let rules=all.filter(r=>normalizeMontanteGrupo(r.grupo)===target);
+  let best=null; const n=Number(value)||0;
+  rules.forEach(r=>{ if(n>=Number(r.montante||0)) best=r; });
+  return best?Number(best.qtdContas)||0:0;
+}
+function stamp(text){
+  const raw=String(text||'').replace(/\n*Gerado em: \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2}(?::\d{2})?\s*$/,'').trimEnd();
+  if(!raw) return raw;
+  const d=new Date();
+  const date=d.toLocaleDateString('pt-BR');
+  const time=d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  return raw+'\n\nGerado em: '+date+' às '+time;
+}
+function formatTipoPixBudget(tipo){
+  const raw=String(tipo||'').trim();
+  if(!raw) return 'Não informada';
+  const upper=raw.toLocaleUpperCase('pt-BR');
+  if(upper==='CPF'||upper==='CNPJ') return upper;
+  if(upper==='TELEFONE') return 'Telefone';
+  if(upper==='EMAIL'||upper==='E-MAIL') return 'E-mail';
+  if(upper==='ALEATORIA'||upper==='ALEATÓRIA') return 'Aleatória';
+  return raw.charAt(0).toLocaleUpperCase('pt-BR')+raw.slice(1).toLocaleLowerCase('pt-BR');
+}
+function budgetCfg(){
+  const d=(state.dados&&state.dados.budgetDefaults)||{};
+  const ids=(state.dados&&state.dados.budgetDefaultIds)||{};
+  return {
+    messageContas:d.messageContas||'',
+    messageMedia:d.messageMedia||'',
+    messageMontante:d.messageMontante||'',
+    messageMultiplo:d.messageMultiplo||'',
+    templateIdContas:d.templateIdContas||ids.CONTAS||'contas-formal',
+    templateIdMedia:d.templateIdMedia||ids.MEDIA||'media-formal',
+    templateIdMontante:d.templateIdMontante||ids.MONTANTE||'montante-formal',
+    templateIdMultiplo:d.templateIdMultiplo||ids.MULTIPLO||'multi-formal',
+    templateBodies:d.templateBodies||{},
+    templates:Array.isArray(state.dados&&state.dados.budgetTemplates)?state.dados.budgetTemplates:[],
+  };
+}
+function findBudgetTemplate(id, kind){
+  const cfg=budgetCfg();
+  const raw=cfg.templates;
+  // Aceita array (Registro) ou mapa id→body (catálogo antigo).
+  const list=Array.isArray(raw)
+    ? raw.filter(t=>t&&t.kind===kind)
+    : (raw && typeof raw==='object'
+      ? Object.keys(raw).map((key)=>({ id:key, kind:(raw[key]&&raw[key].kind)||kind, body:(raw[key]&&raw[key].body)||'' })).filter(t=>t.kind===kind)
+      : []);
+  const found=list.find(t=>t.id===id);
+  if(found) return found;
+  const fallback=kind==='CONTAS'?cfg.templateIdContas
+    :(kind==='MEDIA'?cfg.templateIdMedia
+    :(kind==='MONTANTE'?cfg.templateIdMontante:cfg.templateIdMultiplo));
+  return list.find(t=>t.id===fallback)||list[0]||null;
+}
+function rewriteMediaBudget(text){
+  return String(text||'')
+    .replace(/--- ORÇAMENTO \(CONTAS\) ---/g, '--- ORÇAMENTO (MÉDIA) ---')
+    .replace(/\*ORÇAMENTO CONTAS\*/g, '*ORÇAMENTO MÉDIA*')
+    .replace(/\*Orçamento Contas\*/g, '*Orçamento Média*')
+    .replace(/Orçamento Contas/g, 'Orçamento Média')
+    .replace(/Checklist do orçamento \(Contas\)/g, 'Checklist do orçamento (Média)')
+    .replace(/exclusivo — Contas/g, 'exclusivo — Média')
+    .replace(/^⚡ Contas:/m, '⚡ Média:');
+}
+function resolveBudgetBody(tpl, preferredId){
+  const cfg=budgetCfg();
+  const id=String(preferredId||(tpl&&tpl.id)||'').trim();
+  // Texto editado da empresa (calculator_budget_) manda — igual ao site.
+  if(id){
+    const custom=(cfg.templateBodies||{})[id];
+    if(typeof custom==='string'&&custom.trim()) return custom;
+  }
+  if(tpl){
+    const custom=(cfg.templateBodies||{})[tpl.id];
+    if(typeof custom==='string'&&custom.trim()) return custom;
+    return String(tpl.body||'');
+  }
+  return '';
+}
+function renderBudget(body, vars){
+  // Igual ao site 1.5.20: a crase escapada vira ``` e a chave Pix sai *chave*.
+  const source=String(body||'').replace(/\\`/g,'`');
+  return source.replace(/\{\{(\w+)\}\}/g,(_,key)=>{
+    const value=vars[key];
+    if(value===undefined||value===null) return '';
+    return String(value);
+  }).replace(/```([^`\n]+)```/g, '*$1*').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n');
+}
+function appendBudgetMessage(base, message){
+  const trimmed=String(message||'').trim();
+  if(!trimmed) return base;
+  return String(base||'').trimEnd()+'\n\n'+trimmed;
+}
+function pixVars(opt){
+  return {
+    tipoPix: formatTipoPixBudget(opt&&opt.dataset?opt.dataset.tipo:''),
+    chavePix: (opt&&opt.dataset&&opt.dataset.chave)||'Não informada',
+    nomeTitular: (opt&&opt.dataset&&opt.dataset.nome)||'Não informada',
+    banco: (opt&&opt.dataset&&opt.dataset.banco)||'Não informada',
+  };
+}
+function pixHeader(opt){
+  const v=pixVars(opt);
+  return 'Chave Pix - '+v.tipoPix+'\nChave : ```'+v.chavePix+'```\nNome: '+v.nomeTitular+'\nBanco: '+v.banco+'\n\n';
+}
+function templateContas(vals){
+  const cfg=budgetCfg();
+  const tplId=cfg.templateIdContas||'contas-formal';
+  const tpl=findBudgetTemplate(tplId,'CONTAS');
+  const vars={
+    ...pixVars(vals.pix),
+    faixa: vals.faixa||'Nenhuma',
+    qtdContas: String(vals.qtd).padStart(2,'0'),
+    desconto: vals.desc,
+    valorUnitario: plain(vals.valor),
+    valorFinal: plain(vals.final),
+  };
+  let body='';
+  const resolved=resolveBudgetBody(tpl, tplId);
+  if(resolved){
+    body=renderBudget(resolved, vars);
+  } else {
+    body=renderBudget(
+      '💬 *ORÇAMENTO CONTAS*\n\nChave Pix - {{tipoPix}}\nChave: ```{{chavePix}}```\nNome: {{nomeTitular}}\nBanco: {{banco}}\n\nFaixa: {{faixa}}\nQnt. contas: {{qtdContas}}\nDesconto: {{desconto}}%\n\n✅ *Total: R$ {{valorFinal}}*\n\n*MARCAR ESTA MENSAGEM COM O COMPROVANTE*',
+      vars
+    );
+  }
+  return stamp(appendBudgetMessage(body, cfg.messageContas));
+}
+function templateMedia(vals){
+  const cfg=budgetCfg();
+  const tplId=cfg.templateIdMedia||'media-formal';
+  let tpl=findBudgetTemplate(tplId,'MEDIA');
+  if(!tpl) tpl=findBudgetTemplate(cfg.templateIdContas||'contas-formal','CONTAS');
+  const vars={
+    ...pixVars(vals.pix),
+    faixa: vals.faixa||'Nenhuma',
+    qtdContas: String(vals.qtd).padStart(2,'0'),
+    desconto: vals.desc,
+    valorUnitario: plain(vals.valor),
+    valorFinal: plain(vals.final),
+  };
+  let body='';
+  const resolved=resolveBudgetBody(tpl, tplId);
+  if(resolved){
+    body=rewriteMediaBudget(renderBudget(resolved, vars));
+  } else {
+    body=renderBudget(
+      '💬 *ORÇAMENTO MÉDIA*\n\nChave Pix - {{tipoPix}}\nChave: ```{{chavePix}}```\nNome: {{nomeTitular}}\nBanco: {{banco}}\n\nFaixa: {{faixa}}\nQnt. contas: {{qtdContas}}\nDesconto: {{desconto}}%\n\n✅ *Total: R$ {{valorFinal}}*\n\n*MARCAR ESTA MENSAGEM COM O COMPROVANTE*',
+      vars
+    );
+  }
+  return stamp(appendBudgetMessage(body, cfg.messageMedia||''));
+}
+function extraLinhasMontante(vals){
+  const mult=Number(vals.mult)||0;
+  const mont=Number(vals.montante)||0;
+  if(!(mult>0&&mont>0)) return '';
+  return 'Quant. total de aposta valida: R$ '+plain(Math.round(mont*mult*100)/100)+'\n';
+}
+function templateMontante(vals){
+  const cfg=budgetCfg();
+  const tplId=cfg.templateIdMontante||'montante-formal';
+  const tpl=findBudgetTemplate(tplId,'MONTANTE');
+  const grupo=normalizeMontanteGrupo(state.mgrupo);
+  const extras=extraLinhasMontante(vals);
+  const vars={
+    ...pixVars(vals.pix),
+    grupo,
+    montante: plain(vals.montante),
+    qtdContas: String(vals.qtd).padStart(2,'0'),
+    taxa: vals.taxa,
+    desconto: vals.desc,
+    valorFinal: plain(vals.final),
+    extraLinhas: extras,
+  };
+  let body='';
+  const resolved=resolveBudgetBody(tpl, tplId);
+  if(resolved){
+    body=renderBudget(resolved, vars);
+  } else {
+    // Fallback = formal do site (nunca clássico 📋).
+    body=renderBudget(
+      '💬 *ORÇAMENTO MONTANTE*\n\nChave Pix - {{tipoPix}}\nChave: ```{{chavePix}}```\nNome: {{nomeTitular}}\nBanco: {{banco}}\n\nMontante: R$ {{montante}}\n{{extraLinhas}}Qnt. contas: {{qtdContas}}\nTaxa: {{taxa}}%\nDesconto: {{desconto}}%\n\n✅ *Total: R$ {{valorFinal}}*\n\n*MARCAR ESTA MENSAGEM COM O COMPROVANTE*',
+      vars
+    );
+  }
+  if(grupo && body.indexOf(grupo)<0){
+    body=/Montante:/i.test(body)?body.replace(/Montante:/i,'Grupo: '+grupo+'\nMontante:'):('Grupo: '+grupo+'\n'+body);
+  }
+  if(extras && body.indexOf('aposta valida')<0){
+    body=/Montante:\s*R\$[^\n]*/i.test(body)
+      ? body.replace(/(Montante:\s*R\$[^\n]*)/i,'$1\n'+extras.trim())
+      : (extras+body);
+  }
+  return stamp(appendBudgetMessage(body, cfg.messageMontante));
+}
+function pixBlock(tab){
+  const keys=pix(tab);
+  const emptyHint=state.onlyQueue && !keys.length
+    ? '<div class="hint" style="margin-top:4px">Nenhuma chave Pix de quem está na fila agora.</div>'
+    : '';
+  return '<div><label class="cap">Chave Pix do Depósito</label>'
+    +'<div class="qbar" id="pix-queue-bar"><label><input type="checkbox" id="only-queue"'+(state.onlyQueue?' checked':'')+'> Só quem está na fila</label>'
+    +'<span class="count" id="qcount">'+pixCountLabel(tab)+'</span></div>'
+    +'<select id="pix"><option value="">-- Selecione uma Pix --</option>'
+    +pixSelectOptionsHtml(tab)
+    +'</select>'+emptyHint+'</div>';
+}
+function wireOnlyQueue(){
+  const only=document.getElementById('only-queue');
+  if(!only) return;
+  only.onchange=()=>{
+    state.onlyQueue=!!only.checked;
+    if(state.onlyQueue) state.pixFollowFirst=true;
+    localStorage.setItem(CALC_ONLY_QUEUE_KEY, state.onlyQueue?'1':'0');
+    paint();
+  };
+}
+function markPixChoice(select){
+  if(!select || !state.onlyQueue) return;
+  const tab=pixTabOf();
+  const keys=pix(tab);
+  const firstId=keys[0]?String(keys[0].id):'';
+  const v=String(select.value||'');
+  // Escolheu outra pessoa → trava. Vazio ou o 1º → volta a seguir o 1º.
+  state.pixFollowFirst=!v || (firstId && v===firstId);
+}
+function paint(){
+  const box=document.getElementById('box');
+  if(!box) return;
+  try{
+    paintInner(box);
+  }catch(err){
+    try{
+      box.classList.remove('is-multi');
+      box.innerHTML='<div class="hint">Não montou a calculadora: '+String((err&&err.message)||err||'erro').replace(/</g,'&lt;')+'</div>';
+    }catch(e2){}
+  }
+}
+function paintInner(box){
+  if(!state.dados||!state.dados.ok){ box.classList.remove('is-multi'); box.innerHTML='<div class="hint">'+(state.dados&&state.dados.message||'Entre na empresa.')+'</div>'; return; }
+  box.classList.toggle('is-multi', state.tab==='multiplo');
+  const mg=montanteGroups();
+  if(mg.length&&!mg.some(g=>normalizeMontanteGrupo(g)===normalizeMontanteGrupo(state.mgrupo))) state.mgrupo=mg[0];
+  const cg=contasGroups();
+  if(cg.length&&!cg.some(g=>sameDepositGroup(g,state.grupo))) state.grupo=cg[0];
+  const mgMedia=mediaGroups();
+  if(mgMedia.length&&!mgMedia.some(g=>sameDepositGroup(g,state.grupoMedia))) state.grupoMedia=mgMedia[0];
+  // Só grava snap se o DOM ainda é da aba atual (troca de aba já salvou antes).
+  if(domMatchesTab()) snapCalc();
+  const snap=state.formSnap||emptyFormSnap();
+  const cContas=camp('contas', state.grupo, null, Number(snap.qtd)||1);
+  const cMedia=camp('media', state.grupoMedia, null, Number(snap.qtdMedia)||1);
+  const cMont=camp('montante', state.mgrupo, Number(snap.montante)||0, null);
+  if(state.tab==='montante'){
+    const list=rates();
+    const c=cMont;
+    const disc=discountValue('montante', c);
+    box.innerHTML=
+      '<div><label class="cap">Valor Montante (R$)</label><input id="montante" type="number" min="0" step="0.01" placeholder="Ex: 1000" value="'+(snap.montante||'')+'"></div>'
+      +'<div class="groups" id="groups">'+montanteGroups().map(g=>'<button type="button" data-g="'+g+'" class="'+(normalizeMontanteGrupo(state.mgrupo)===normalizeMontanteGrupo(g)?'on':'')+'">'+g+'</button>').join('')+'</div>'
+      +'<div class="row3"><div><label class="cap">Taxa</label><select id="taxa">'+list.map(r=>'<option value="'+r.id+'" data-taxa="'+r.taxa+'" data-mult="'+(r.multiplicador||0)+'" data-label="'+String(r.label||r.taxa).replace(/"/g,'&quot;')+'"'+(snap.taxa===r.id?' selected':'')+'>'+(r.label||(r.taxa+'%'))+'</option>').join('')+'</select><div class="aposta" id="aposta"></div></div>'
+      +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'%'):'')+'"></div>'
+      +'<div><label class="cap">Qtd. Contas</label><input id="qtdm" type="number" min="0" value="'+(snap.qtdm||'0')+'"></div></div>'
+      + pixBlock('montante')
+      +'<div class="calc-foot"><div class="card" id="result"></div>'
+      +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button></div>';
+    document.getElementById('groups').onclick=(ev)=>{ const b=ev.target.closest('button[data-g]'); if(!b)return; state.mgrupo=normalizeMontanteGrupo(b.dataset.g); state.descontoManual.montante=false; state.edited.montante=false; paint(); };
+    document.getElementById('montante').oninput=()=>{
+      document.getElementById('qtdm').value=qtdRule(document.getElementById('montante').value);
+      if(!state.descontoManual.montante){
+        const now=camp('montante', state.mgrupo, Number(document.getElementById('montante').value)||0, null);
+        const d=document.getElementById('desconto'); if(d&&now!=null) d.value=String(now);
+      }
+      refresh();
+    };
+  } else if(state.tab==='contas'){
+    const list=ranges();
+    const c=cContas;
+    const disc=discountValue('contas', c);
+    box.innerHTML=
+      '<div><label class="cap">Grupo da Faixa</label><div class="groups" id="groups">'+contasGroups().map(g=>'<button type="button" data-g="'+g+'" class="'+(sameDepositGroup(state.grupo,g)?'on':'')+'">'+g+'</button>').join('')+'</div>'
+      +'<label class="cap">Faixa de Depósito</label><select id="faixa">'+list.map(r=>'<option value="'+r.id+'" data-valor="'+r.valor+'" data-nome="'+String(r.nome||'').replace(/"/g,'&quot;')+'"'+(snap.faixaContas===r.id?' selected':'')+'>'+r.nome+' — '+money(r.valor)+'</option>').join('')+'</select></div>'
+      +'<div class="row2"><div><label class="cap">Qtd. de Contas</label><input id="qtd" type="number" min="1" value="'+(snap.qtd||'1')+'"></div>'
+      +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'% pelo grupo da faixa'):'')+'"></div></div>'
+      + pixBlock('contas')
+      +'<div class="calc-foot"><div class="card" id="result"></div>'
+      +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button></div>';
+    document.getElementById('groups').onclick=(ev)=>{
+      const b=ev.target.closest('button[data-g]'); if(!b)return;
+      state.grupo=b.dataset.g;
+      state.descontoManual.contas=false;
+      state.edited.contas=false;
+      // Igual ao site: ao clicar no grupo, já pega a 1ª faixa.
+      state.formSnap=Object.assign({}, state.formSnap||emptyFormSnap(), { faixaContas:'' });
+      paint();
+    };
+    document.getElementById('faixa').onchange=()=>{
+      if(!state.descontoManual.contas){
+        const now=camp('contas', state.grupo, null, Number(document.getElementById('qtd')?.value)||1);
+        const d=document.getElementById('desconto'); if(d&&now!=null) d.value=String(now);
+      }
+      refresh();
+    };
+  } else if(state.tab==='media'){
+    const list=ranges('media');
+    const c=cMedia;
+    const disc=discountValue('media', c);
+    box.innerHTML=
+      '<div><label class="cap">Grupo da Faixa (Média)</label><div class="groups" id="groups">'+mediaGroups().map(g=>'<button type="button" data-g="'+g+'" class="'+(sameDepositGroup(state.grupoMedia,g)?'on':'')+'">'+g+'</button>').join('')+'</div>'
+      +'<label class="cap">Faixa de Depósito</label><select id="faixa">'+list.map(r=>'<option value="'+r.id+'" data-valor="'+r.valor+'" data-nome="'+String(r.nome||'').replace(/"/g,'&quot;')+'"'+(snap.faixaMedia===r.id?' selected':'')+'>'+r.nome+' — '+money(r.valor)+'</option>').join('')+'</select></div>'
+      +'<div class="row2"><div><label class="cap">Qtd. de Contas</label><input id="qtd" type="number" min="1" value="'+(snap.qtdMedia||'1')+'"></div>'
+      +'<div><label class="cap">Desconto (%)'+(c!=null?'<span class="camp">campanha</span>':'')+'</label><input id="desconto" type="number" value="'+disc+'" title="'+(c!=null?('Campanha: '+c+'% pelo grupo da faixa'):'')+'"></div></div>'
+      + pixBlock('media')
+      +'<div class="calc-foot"><div class="card" id="result"></div>'
+      +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<button type="button" class="go" id="copy" disabled>Copiar Texto do Orçamento</button></div>';
+    document.getElementById('groups').onclick=(ev)=>{
+      const b=ev.target.closest('button[data-g]'); if(!b)return;
+      state.grupoMedia=b.dataset.g;
+      state.descontoManual.media=false;
+      state.edited.media=false;
+      state.formSnap=Object.assign({}, state.formSnap||emptyFormSnap(), { faixaMedia:'' });
+      paint();
+    };
+    document.getElementById('faixa').onchange=()=>{
+      if(!state.descontoManual.media){
+        const now=camp('media', state.grupoMedia, null, Number(document.getElementById('qtd')?.value)||1);
+        const d=document.getElementById('desconto'); if(d&&now!=null) d.value=String(now);
+      }
+      refresh();
+    };
+  } else {
+    box.innerHTML=
+      '<div class="edit-lab"><span>Itens no orçamento: <strong style="color:#fff">'+(state.multi.length||0)+'</strong></span>'
+      +'<button type="button" id="clear-multi">Limpar</button></div>'
+      + pixBlock('multiplo')
+      +'<div id="multi-list"></div>'
+      +'<div class="add-row"><button type="button" class="ghost" id="add-contas">+ Contas</button><button type="button" class="ghost" id="add-montante">+ Montante</button></div>'
+      +'<div class="calc-foot"><div class="card"><div class="total"><span>TOTAL GERAL:</span><strong id="multi-total">R$ 0,00</strong></div></div>'
+      +'<div id="edit-wrap"><div class="edit-lab"><span>Texto do Orçamento (editável)</span><button type="button" id="reset">Resetar pelo modelo</button></div><textarea id="text"></textarea></div>'
+      +'<button type="button" class="go" id="copy">Copiar Texto do Orçamento</button></div>';
+    document.getElementById('clear-multi').onclick=()=>{ state.multi=[]; state.edited.multiplo=false; paint(); };
+    document.getElementById('add-contas').onclick=()=>{ state.multi.push({kind:'CONTAS', faixaId:(ranges()[0]&&ranges()[0].id)||'', qtd:1, desc:camp('contas', state.grupo, null, 1)||0, descontoManual:false}); state.edited.multiplo=false; paint(); };
+    document.getElementById('add-montante').onclick=()=>{ state.multi.push({kind:'MONTANTE', montante:0, taxaId:(rates()[0]&&rates()[0].id)||'', qtd:0, desc:camp('montante', state.mgrupo, 0, null)||0, descontoManual:false}); state.edited.multiplo=false; paint(); };
+    renderMulti();
+  }
+  wireOnlyQueue();
+  {
+    const p=document.getElementById('pix');
+    if(p){
+      const pixKey=state.tab==='montante'?'pixMontante':(state.tab==='media'?'pixMedia':(state.tab==='multiplo'?'pixMultiplo':'pixContas'));
+      const savedPix=snap[pixKey]||'';
+      const keys=pix(pixTabOf());
+      if(state.onlyQueue){
+        if(!state.pixFollowFirst && savedPix && keys.some(k=>String(k.id)===String(savedPix))) p.value=String(savedPix);
+        else if(keys[0]){ p.value=String(keys[0].id); state.pixFollowFirst=true; }
+        else p.value='';
+      } else if(savedPix && [...p.options].some(o=>o.value===savedPix)) p.value=savedPix;
+      else if(keys[0]) p.value=String(keys[0].id);
+    }
+  }
+  ['qtd','desconto','taxa','qtdm','pix'].forEach(id=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.oninput=()=>{
+      if(id==='desconto'){
+        if(state.tab==='montante') state.descontoManual.montante=true;
+        else if(state.tab==='media') state.descontoManual.media=true;
+        else state.descontoManual.contas=true;
+      }
+      if(id==='qtd'&&state.tab==='media'&&!state.descontoManual.media){
+        const now=camp('media', state.grupoMedia, null, Number(el.value)||1);
+        const d=document.getElementById('desconto'); if(d&&now!=null) d.value=String(now);
+      } else if(id==='qtd'&&state.tab!=='media'&&!state.descontoManual.contas){
+        const now=camp('contas', state.grupo, null, Number(el.value)||1);
+        const d=document.getElementById('desconto'); if(d&&now!=null) d.value=String(now);
+      }
+      if(id==='pix') markPixChoice(el);
+      refresh();
+    };
+    el.onchange=el.oninput;
+  });
+  const copy=document.getElementById('copy');
+  if(copy) copy.onclick=copyText;
+  const reset=document.getElementById('reset');
+  if(reset) reset.onclick=()=>{ const k=state.tab==='multiplo'?'multiplo':state.tab; state.edited[k]=false; refresh(); };
+  const text=document.getElementById('text');
+  if(text) text.oninput=()=>{ const k=state.tab==='multiplo'?'multiplo':state.tab; state.edited[k]=true; state.text[k]=text.value; };
+  softSelectAll(box);
+  refresh();
+}
+function softSelectCloseAll(except){
+  document.querySelectorAll('.soft-select').forEach((wrap)=>{
+    if(except && wrap===except) return;
+    const btn=wrap.querySelector('.soft-select-btn');
+    const menu=wrap.querySelector('.soft-select-menu');
+    if(btn) btn.classList.remove('open');
+    if(menu){ menu.classList.remove('open'); menu.hidden=true; }
+  });
+}
+function softSelectOptBtn(o, i, selectedIndex){
+  const on=i===selectedIndex?' on':'';
+  const muted=!String(o.value||'').trim()?' muted':'';
+  return '<button type="button" class="soft-opt'+on+muted+'" data-i="'+i+'">'
+    +String(o.textContent||'').replace(/</g,'&lt;')+'</button>';
+}
+function softSelectSync(sel){
+  const wrap=sel && sel.closest && sel.closest('.soft-select');
+  if(!wrap) return;
+  const label=wrap.querySelector('.soft-select-label');
+  const menu=wrap.querySelector('.soft-select-menu');
+  if(!label || !menu) return;
+  const opts=Array.from(sel.options||[]);
+  const cur=opts[sel.selectedIndex]||opts.find((o)=>o.selected)||opts[0];
+  label.textContent=cur?String(cur.textContent||'').trim():'—';
+  const kids=Array.from(sel.children||[]);
+  const hasGroup=kids.some((n)=>String(n.tagName||'').toUpperCase()==='OPTGROUP');
+  if(!hasGroup){
+    menu.innerHTML=opts.map((o,i)=>softSelectOptBtn(o,i,sel.selectedIndex)).join('');
+    return;
+  }
+  let html='';
+  kids.forEach((node)=>{
+    const tag=String(node.tagName||'').toUpperCase();
+    if(tag==='OPTGROUP'){
+      const gLabel=String(node.label||node.getAttribute('label')||'').trim();
+      if(gLabel) html+='<div class="soft-opt-group">'+gLabel.replace(/</g,'&lt;')+'</div>';
+      Array.from(node.children||[]).forEach((o)=>{
+        if(String(o.tagName||'').toUpperCase()!=='OPTION') return;
+        const i=opts.indexOf(o);
+        if(i<0) return;
+        html+=softSelectOptBtn(o,i,sel.selectedIndex);
+      });
+      return;
+    }
+    if(tag!=='OPTION') return;
+    const i=opts.indexOf(node);
+    if(i<0) return;
+    html+=softSelectOptBtn(node,i,sel.selectedIndex);
+  });
+  menu.innerHTML=html;
+}
+function softSelectMount(sel){
+  if(!sel || sel.tagName!=='SELECT') return;
+  if(sel.dataset.soft==='1'){ softSelectSync(sel); return; }
+  sel.dataset.soft='1';
+  sel.classList.add('soft-select-native');
+  const wrap=document.createElement('div');
+  wrap.className='soft-select';
+  if(sel.parentNode) sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  const btn=document.createElement('button');
+  btn.type='button';
+  btn.className='soft-select-btn';
+  btn.innerHTML='<span class="soft-select-label"></span>'
+    +'<svg class="soft-select-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+  const menu=document.createElement('div');
+  menu.className='soft-select-menu';
+  menu.hidden=true;
+  wrap.appendChild(btn);
+  wrap.appendChild(menu);
+  softSelectSync(sel);
+  btn.onclick=(ev)=>{
+    ev.preventDefault();
+    ev.stopPropagation();
+    const open=!menu.classList.contains('open');
+    softSelectCloseAll(open?wrap:null);
+    if(open){
+      softSelectSync(sel);
+      menu.hidden=false;
+      menu.classList.add('open');
+      btn.classList.add('open');
+    } else {
+      menu.classList.remove('open');
+      menu.hidden=true;
+      btn.classList.remove('open');
+    }
+  };
+  menu.onclick=(ev)=>{
+    const item=ev.target.closest('[data-i]');
+    if(!item) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const idx=Number(item.getAttribute('data-i'));
+    if(!Number.isFinite(idx) || !sel.options[idx]) return;
+    sel.selectedIndex=idx;
+    softSelectSync(sel);
+    softSelectCloseAll();
+    sel.dispatchEvent(new Event('change',{bubbles:true}));
+    sel.dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  if(!softSelectMount._docBound){
+    softSelectMount._docBound=true;
+    document.addEventListener('click',(ev)=>{
+      if(ev.target.closest('.soft-select')) return;
+      softSelectCloseAll();
+    });
+  }
+}
+function softSelectAll(root){
+  (root||document).querySelectorAll('select').forEach((sel)=>softSelectMount(sel));
+}
+function renderMulti(){
+  const list=document.getElementById('multi-list');
+  if(!list) return;
+  list.innerHTML=state.multi.map((item,i)=>{
+    if(item.kind==='CONTAS'){
+      const rs=ranges();
+      return '<div class="multi-item"><div class="top"><strong>Contas '+(i+1)+'</strong><button type="button" data-rm="'+i+'">×</button></div>'
+        +'<select data-f="'+i+'">'+rs.map(r=>'<option value="'+r.id+'"'+(item.faixaId===r.id?' selected':'')+' data-valor="'+r.valor+'" data-nome="'+r.nome+'">'+r.nome+'</option>').join('')+'</select>'
+        +'<div class="row2"><input data-q="'+i+'" type="number" min="1" value="'+(item.qtd||1)+'" placeholder="Qtd"><input data-d="'+i+'" type="number" value="'+(item.desc||0)+'" placeholder="Desc %"></div></div>';
+    }
+    const rt=rates();
+    return '<div class="multi-item"><div class="top"><strong>Montante '+(i+1)+'</strong><button type="button" data-rm="'+i+'">×</button></div>'
+      +'<input data-m="'+i+'" type="number" min="0" step="0.01" value="'+(item.montante||0)+'" placeholder="Montante">'
+      +'<div class="row2"><select data-t="'+i+'">'+rt.map(r=>'<option value="'+r.id+'"'+(item.taxaId===r.id?' selected':'')+' data-taxa="'+r.taxa+'">'+(r.label||r.taxa+'%')+'</option>').join('')+'</select>'
+      +'<input data-d="'+i+'" type="number" value="'+(item.desc||0)+'" placeholder="Desc %"></div></div>';
+  }).join('');
+  list.querySelectorAll('[data-rm]').forEach(btn=>btn.onclick=()=>{ state.multi.splice(Number(btn.dataset.rm),1); paint(); });
+  list.querySelectorAll('select,input').forEach(el=>el.oninput=()=>{
+    const i=Number(el.dataset.f||el.dataset.q||el.dataset.d||el.dataset.m||el.dataset.t);
+    if(!state.multi[i]) return;
+    if(el.dataset.f!=null){
+      state.multi[i].faixaId=el.value;
+      if(!state.multi[i].descontoManual){
+        const r=((state.dados&&state.dados.ranges)||[]).find(x=>x.id===el.value);
+        const g=r?rangeCategoryOf(r):state.grupo;
+        state.multi[i].desc=camp('contas', g, null, Number(state.multi[i].qtd)||1)||0;
+      }
+    }
+    if(el.dataset.q!=null){
+      state.multi[i].qtd=Number(el.value)||1;
+      if(state.multi[i].kind==='CONTAS'&&!state.multi[i].descontoManual){
+        const r=((state.dados&&state.dados.ranges)||[]).find(x=>x.id===state.multi[i].faixaId);
+        const g=r?rangeCategoryOf(r):state.grupo;
+        state.multi[i].desc=camp('contas', g, null, state.multi[i].qtd)||0;
+      }
+    }
+    if(el.dataset.d!=null){ state.multi[i].desc=Number(el.value)||0; state.multi[i].descontoManual=true; }
+    if(el.dataset.m!=null){
+      state.multi[i].montante=Number(el.value)||0;
+      state.multi[i].qtd=qtdRule(el.value);
+      if(!state.multi[i].descontoManual){
+        state.multi[i].desc=camp('montante', state.mgrupo, state.multi[i].montante, null)||0;
+      }
+    }
+    if(el.dataset.t!=null) state.multi[i].taxaId=el.value;
+    state.edited.multiplo=false; refresh();
+  });
+  softSelectAll(list);
+}
+function calcContas(){
+  const faixa=document.getElementById('faixa')?.selectedOptions?.[0];
+  const valor=Number(faixa&&faixa.dataset.valor)||0;
+  const qtd=Number(document.getElementById('qtd')?.value)||1;
+  const desc=Number(String(document.getElementById('desconto')?.value||'0').replace(',','.'))||0;
+  const sub=Math.round(qtd*valor*100)/100;
+  const disc=Math.round(sub*desc/100*100)/100;
+  const final=Math.max(0,Math.round((sub-disc)*100)/100);
+  return { valor, qtd, desc, sub, disc, final, faixa: faixa?faixa.dataset.nome:'', pix: document.getElementById('pix')?.selectedOptions?.[0] };
+}
+function calcMontante(){
+  const montante=Number(document.getElementById('montante')?.value)||0;
+  const taxaEl=document.getElementById('taxa')?.selectedOptions?.[0];
+  const taxa=Number(taxaEl&&taxaEl.dataset.taxa)||0;
+  const mult=Number(taxaEl&&taxaEl.dataset.mult)||0;
+  const desc=Number(String(document.getElementById('desconto')?.value||'0').replace(',','.'))||0;
+  const qtd=Number(document.getElementById('qtdm')?.value)||0;
+  const sub=Math.round(montante*(taxa/100)*100)/100;
+  const disc=Math.round(sub*desc/100*100)/100;
+  const final=Math.max(0,Math.round((sub-disc)*100)/100);
+  return { montante, taxa, mult, desc, qtd, sub, disc, final, pix: document.getElementById('pix')?.selectedOptions?.[0] };
+}
+function refresh(){
+  const result=document.getElementById('result');
+  const copy=document.getElementById('copy');
+  const wrap=document.getElementById('edit-wrap');
+  const text=document.getElementById('text');
+  if(state.tab==='contas' || state.tab==='media'){
+    const s=calcContas();
+    if(result) result.innerHTML='<div class="line"><span>Valor unitário da Faixa:</span><strong>'+money(s.valor)+'</strong></div>'
+      +'<div class="line"><span>Subtotal ('+s.qtd+' un):</span><strong>'+money(s.sub)+'</strong></div>'
+      +'<div class="line"><span>Valor Desconto ('+s.desc+'%):</span><span class="red">- '+money(s.disc)+'</span></div>'
+      +'<div class="total"><span>VALOR ORÇAMENTO:</span><strong>'+money(s.final)+'</strong></div>';
+    if(copy) copy.disabled=!(s.sub>0);
+    if(wrap) wrap.style.display=s.sub>0?'grid':'none';
+    const key=state.tab==='media'?'media':'contas';
+    if(text && !state.edited[key]){
+      state.text[key]=state.tab==='media'?templateMedia(s):templateContas(s);
+      text.value=state.text[key];
+    } else if(text) text.value=state.text[key];
+  } else if(state.tab==='montante'){
+    const s=calcMontante();
+    const aposta=document.getElementById('aposta');
+    if(aposta) aposta.textContent=(s.mult>0&&s.montante>0)?('Aposta '+s.mult.toLocaleString('pt-BR',{maximumFractionDigits:2})+'×: '+money(Math.round(s.montante*s.mult*100)/100)):'';
+    if(result) result.innerHTML='<div class="line"><span>Taxa Aplicada ('+s.taxa+'%):</span><strong>'+money(s.sub)+'</strong></div>'
+      +'<div class="line"><span>Desconto Aplicado ('+s.desc+'%):</span><span class="red">- '+money(s.disc)+'</span></div>'
+      +'<div class="total"><span>VALOR ORÇAMENTO:</span><strong>'+money(s.final)+'</strong></div>';
+    if(copy) copy.disabled=!(s.montante>0);
+    if(wrap) wrap.style.display=s.montante>0?'grid':'none';
+    if(text && !state.edited.montante){ state.text.montante=templateMontante(s); text.value=state.text.montante; }
+    else if(text) text.value=state.text.montante;
+  } else {
+    let total=0;
+    const lines=[];
+    state.multi.forEach((item,i)=>{
+      if(item.kind==='CONTAS'){
+        const r=((state.dados&&state.dados.ranges)||[]).find(x=>x.id===item.faixaId)||ranges()[0];
+        const valor=Number(r&&r.valor)||0; const qtd=Number(item.qtd)||1; const desc=Number(item.desc)||0;
+        const sub=Math.round(qtd*valor*100)/100; const disc=Math.round(sub*desc/100*100)/100; const final=Math.max(0,Math.round((sub-disc)*100)/100);
+        total+=final;
+        lines.push('Contas '+(i+1)+'\nFaixa: '+(r?r.nome:'')+'\nQnt. contas: '+String(qtd).padStart(2,'0')+'\nDesconto: '+desc+'%\nSubtotal: R$ '+plain(final));
+      } else {
+        const r=((state.dados&&state.dados.rates)||[]).find(x=>x.id===item.taxaId)||rates()[0];
+        const taxa=Number(r&&r.taxa)||0; const mont=Number(item.montante)||0; const desc=Number(item.desc)||0; const qtd=Number(item.qtd)||qtdRule(mont);
+        const sub=Math.round(mont*(taxa/100)*100)/100; const disc=Math.round(sub*desc/100*100)/100; const final=Math.max(0,Math.round((sub-disc)*100)/100);
+        total+=final;
+        const mult=Number(r&&r.multiplicador)||0;
+        const aposta=(mult>0&&mont>0)?('Quant. total de aposta valida: R$ '+plain(Math.round(mont*mult*100)/100)+'\n'):'';
+        lines.push('Montante '+(i+1)+'\nGrupo: '+normalizeMontanteGrupo(state.mgrupo)+'\nMontante: R$ '+plain(mont)+'\n'+aposta+'Qnt. contas: '+String(qtd).padStart(2,'0')+'\nTaxa: '+taxa+'%\nDesconto: '+desc+'%\nSubtotal: R$ '+plain(final));
+      }
+    });
+    const tot=document.getElementById('multi-total'); if(tot) tot.textContent=money(total);
+    const cfg=budgetCfg();
+    const tplId=cfg.templateIdMultiplo||'multi-formal';
+    const tpl=findBudgetTemplate(tplId,'MULTIPLO');
+    const pixOpt=document.getElementById('pix')?.selectedOptions?.[0];
+    const vars={
+      ...pixVars(pixOpt),
+      itemsBody: lines.join('\n\n'),
+      totalGeral: plain(total),
+      itemCount: state.multi.length,
+    };
+    let body='';
+    const resolved=resolveBudgetBody(tpl, tplId);
+    if(resolved){
+      body=renderBudget(resolved, vars);
+    } else {
+      body=renderBudget(
+        '💬 *ORÇAMENTO MÚLTIPLO*\n\nChave Pix - {{tipoPix}}\nChave: ```{{chavePix}}```\nNome: {{nomeTitular}}\nBanco: {{banco}}\n\n{{itemsBody}}\n\n✅ *Total: R$ {{totalGeral}}*\n\n*MARCAR ESTA MENSAGEM COM O COMPROVANTE*',
+        vars
+      );
+    }
+    body=stamp(appendBudgetMessage(body, cfg.messageMultiplo));
+    if(text && !state.edited.multiplo){ state.text.multiplo=body; text.value=body; }
+    else if(text) text.value=state.text.multiplo;
+  }
+}
+async function copyText(){
+  const key=state.tab==='multiplo'?'multiplo':state.tab;
+  const text=document.getElementById('text')?.value || state.text[key] || '';
+  try{ await navigator.clipboard.writeText(text); }
+  catch(e){ if(window.chrome&&window.chrome.webview) window.chrome.webview.postMessage('copy:'+text); }
+  const btn=document.getElementById('copy');
+  if(btn){ btn.textContent='Orçamento Copiado!'; btn.classList.add('ok'); setTimeout(()=>{ btn.textContent='Copiar Texto do Orçamento'; btn.classList.remove('ok'); },1800); }
+  toast('Orçamento copiado.');
+}
+const tabsEl=document.getElementById('tabs');
+if(tabsEl) tabsEl.onclick=(ev)=>{
+  const b=ev.target.closest('button[data-tab]'); if(!b) return;
+  const next=b.dataset.tab;
+  if(!next||next===state.tab) return;
+  // Salva desconto/campos da aba atual ANTES de trocar (DOM ainda é dela).
+  if(domMatchesTab()) snapCalc();
+  state.tab=next;
+  [...tabsEl.children].forEach(x=>x.classList.toggle('on',x===b));
+  paint();
+};
+function applyDados(data, opts){
+  const force=!!(opts&&opts.force);
+  const nextId=companyIdOf(data);
+  const prevId=String(state.companyId||'');
+  const companyChanged=!!nextId && nextId!==prevId;
+  if(companyChanged) resetBudgetForCompany();
+  const keepQueue=(!companyChanged && state.dados && state.dados.queue) ? state.dados.queue : null;
+  state.dados=data;
+  if(keepQueue && data && data.ok) state.dados.queue=keepQueue;
+  state.companyId=nextId;
+  state._budgetSig=JSON.stringify((data&&data.budgetDefaults)||{});
+  paintCompanyLabel(data);
+  if(force || companyChanged || !document.getElementById('text')){
+    paint();
+    return true;
+  }
+  return false;
+}
+async function load(force){
+  const res=await fetch('/registro/dados',{cache:'no-store'});
+  const data=await res.json();
+  applyDados(data, { force: force!==false });
+}
+function queueSig(data){
+  const pack=(list)=> (Array.isArray(list)?list:[]).map(x=>String((x&& (x.userId||x.id||''))+'|'+(x&&x.position!=null?x.position:''))).join(',');
+  return pack(data&&data.contas)+'#'+pack(data&&data.montante)+'#'+pack(data&&data.media);
+}
+function pickPixAfterQueue(select, keys, prevValue){
+  if(!select) return;
+  const first=keys[0];
+  const firstId=first?String(first.id):'';
+  // Só fila: padrão é o 1º. Se o usuário trocou, respeita até sair da fila.
+  if(state.onlyQueue){
+    if(!state.pixFollowFirst && prevValue && keys.some(k=>String(k.id)===String(prevValue))){
+      select.value=String(prevValue);
+      return;
+    }
+    state.pixFollowFirst=true;
+    select.value=firstId;
+    return;
+  }
+  if(prevValue && keys.some(k=>String(k.id)===String(prevValue))) select.value=prevValue;
+  else select.value='';
+}
+async function refreshQueueSoft(){
+  try{
+    const res=await fetch('/fila/estado',{cache:'no-store'});
+    const data=await res.json();
+    if(!data||!data.ok||!state.dados) return;
+    const nextSig=queueSig(data);
+    const queueChanged=nextSig!==state._queueSig;
+    state._queueSig=nextSig;
+    state.dados.queue={ contas:Array.isArray(data.contas)?data.contas:[], montante:Array.isArray(data.montante)?data.montante:[], media:Array.isArray(data.media)?data.media:[] };
+    const select=document.getElementById('pix'); const count=document.getElementById('qcount');
+    if(!select) return;
+    const selected=select.value; const tab=pixTabOf(); const keys=pix(tab);
+    select.innerHTML='<option value="">-- Selecione uma Pix --</option>'+pixSelectOptionsHtml(tab);
+    pickPixAfterQueue(select, keys, selected);
+    softSelectSync(select);
+    if(count) count.textContent=pixCountLabel(tab);
+    if(queueChanged && state.onlyQueue && state.pixFollowFirst) refresh();
+  }catch(e){}
+}
+async function refreshCatalogSoft(forceCompany){
+  try{
+    if(!state.dados && !forceCompany) return;
+    const res=await fetch('/registro/dados',{cache:'no-store'});
+    const data=await res.json();
+    if(!data) return;
+    // Empresa trocou: remonta e puxa calculator_budget_ dela (igual ao site).
+    if(applyDados(data, { force: !!forceCompany })) return;
+    paintCompanyLabel(data);
+    // Atualiza faixas/taxas/Pix sem remontar o formulário inteiro.
+    const tab=state.tab;
+    if(tab==='contas'||tab==='media'||tab==='montante'||tab==='multiplo'){
+      const faixa=document.getElementById('faixa');
+      const taxa=document.getElementById('taxa');
+      const pixEl=document.getElementById('pix');
+      const snapPix=pixEl?pixEl.value:'';
+      const snapFaixa=faixa?faixa.value:'';
+      const snapTaxa=taxa?taxa.value:'';
+      if(faixa && (tab==='contas'||tab==='media')){
+        const rs=ranges(tab==='media'?'media':'contas');
+        faixa.innerHTML=rs.map(r=>'<option value="'+r.id+'" data-valor="'+r.valor+'" data-nome="'+r.nome+'">'+r.nome+'</option>').join('');
+        if(snapFaixa && [...faixa.options].some(o=>o.value===snapFaixa)) faixa.value=snapFaixa;
+        else if(rs[0]) faixa.value=rs[0].id;
+        softSelectSync(faixa);
+      }
+      if(taxa && tab==='montante'){
+        const rt=rates();
+        taxa.innerHTML=rt.map(r=>'<option value="'+r.id+'" data-taxa="'+r.taxa+'" data-mult="'+(r.multiplicador||r.mult||r.multiplier||0)+'">'+(r.label||r.taxa+'%')+'</option>').join('');
+        if(snapTaxa && [...taxa.options].some(o=>o.value===snapTaxa)) taxa.value=snapTaxa;
+        else if(rt[0]) taxa.value=rt[0].id;
+        softSelectSync(taxa);
+      }
+      if(pixEl){
+        const pixTab=pixTabOf(tab);
+        const keys=pix(pixTab);
+        pixEl.innerHTML='<option value="">-- Selecione uma Pix --</option>'+pixSelectOptionsHtml(pixTab);
+        pickPixAfterQueue(pixEl, keys, snapPix);
+        softSelectSync(pixEl);
+        const count=document.getElementById('qcount');
+        if(count) count.textContent=pixCountLabel(pixTab);
+      }
+      const budgetSig=JSON.stringify((data&&data.budgetDefaults)||{});
+      if(budgetSig!==state._budgetSig){
+        state._budgetSig=budgetSig;
+        resetBudgetForCompany();
+        refresh();
+        return;
+      }
+      refresh();
+    }
+  }catch(e){}
+}
+function onEmpresaSync(msg){
+  const nextId=String((msg&&msg.companyId)||'').trim();
+  if(!nextId) return;
+  if(nextId===String(state.companyId||'')) return;
+  refreshCatalogSoft(true).catch(()=>{});
+}
+try{
+  const bc=new BroadcastChannel(EMPRESA_CHANNEL);
+  bc.onmessage=(ev)=>onEmpresaSync(ev&&ev.data);
+}catch(e){}
+window.addEventListener('storage',(ev)=>{
+  if(!ev || ev.key!==EMPRESA_STORAGE_KEY || !ev.newValue) return;
+  try{ onEmpresaSync(JSON.parse(ev.newValue)); }catch(e){}
+});
+load().catch(err=>{ document.getElementById('box').textContent=err.message||'Falha ao carregar.'; });
+setInterval(refreshQueueSoft, 2500);
+setInterval(refreshCatalogSoft, 4000);
+window.addEventListener('focus', ()=>{ refreshQueueSoft(); refreshCatalogSoft(); });
+</script>
+</body>
+</html>

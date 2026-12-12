@@ -1587,6 +1587,18 @@ function montanteGroupOf(item) {
   if (explicit) return explicit;
   return 'Grupo 01';
 }
+function siteBudgetBody(body) {
+  // O pacote 1.5.20 grava \` no modelo. O site executa isso e o texto fica só com a crase.
+  return String(body || '').replace(/\\`/g, '`');
+}
+function unescapeSiteTemplateBody(raw) {
+  return String(raw || '').replace(/\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[\s\S])/g, (_, esc) => {
+    if (esc.length === 5 && esc[0] === 'u') return String.fromCharCode(parseInt(esc.slice(1), 16));
+    if (esc.length === 3 && esc[0] === 'x') return String.fromCharCode(parseInt(esc.slice(1), 16));
+    const map = { n: '\n', r: '\r', t: '\t', b: '\b', f: '\f', v: '\v', 0: '\0' };
+    return Object.prototype.hasOwnProperty.call(map, esc) ? map[esc] : esc;
+  });
+}
 function cloneContasTemplatesAsMedia(templates) {
   return (Array.isArray(templates) ? templates : [])
     .filter((t) => t && t.kind === 'CONTAS')
@@ -1620,7 +1632,9 @@ function loadBudgetTemplatesFile() {
     const json = JSON.parse(fs.readFileSync(file, 'utf8'));
     const base = Array.isArray(json.templates) ? json.templates : [];
     const hasMedia = base.some((t) => t && t.kind === 'MEDIA');
-    const templates = hasMedia ? base : base.concat(cloneContasTemplatesAsMedia(base));
+    const templates = (hasMedia ? base : base.concat(cloneContasTemplatesAsMedia(base))).map((item) => (
+      item && typeof item === 'object' ? { ...item, body: siteBudgetBody(item.body) } : item
+    ));
     const defaults = json.defaults && typeof json.defaults === 'object'
       ? Object.assign({ MEDIA: 'media-formal' }, json.defaults)
       : { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' };
@@ -1670,7 +1684,7 @@ function parseSiteBudgetTemplates(js) {
       name: JSON.parse('"' + match[3] + '"'),
       emoji: JSON.parse('"' + match[4] + '"'),
       description: JSON.parse('"' + match[5] + '"'),
-      body: JSON.parse('"' + match[6] + '"'),
+      body: siteBudgetBody(JSON.parse('"' + match[6] + '"')),
     });
   }
   const ticks = /\{id:"([^"]+)",kind:"(CONTAS|MONTANTE|MULTIPLO|MEDIA)",name:"((?:\\.|[^"\\])*)",emoji:"((?:\\.|[^"\\])*)",description:"((?:\\.|[^"\\])*)",body:`([\s\S]*?)`\}/g;
@@ -1681,7 +1695,7 @@ function parseSiteBudgetTemplates(js) {
       name: match[3],
       emoji: match[4],
       description: match[5],
-      body: match[6],
+      body: siteBudgetBody(unescapeSiteTemplateBody(match[6])),
     });
   }
   return templates;
@@ -1735,7 +1749,7 @@ function parseBudgetDefaults(data, fallbackIds) {
   const bodies = {};
   if (data.templateBodies && typeof data.templateBodies === 'object' && !Array.isArray(data.templateBodies)) {
     Object.entries(data.templateBodies).forEach(([key, body]) => {
-      if (typeof body === 'string' && body.trim()) bodies[key] = body;
+      if (typeof body === 'string' && body.trim()) bodies[key] = siteBudgetBody(body);
     });
   }
   const pickId = (value, fallback) => {
