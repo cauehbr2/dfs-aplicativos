@@ -1068,14 +1068,9 @@ async function loadOpsCache(session) {
 function operationsForSession(session, rows) {
   const list = Array.isArray(rows) ? rows : [];
   const companyId = String(session.companyId || '').trim();
-  if (String(session.role || '') === 'ADM_MASTER') {
-    if (!companyId) return [];
-    return list.filter((op) => String(op.companyId || '') === companyId);
-  }
-  const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
-  const allowed = new Set([companyId, ...linkIds].filter(Boolean));
-  if (!allowed.size) return list.slice();
-  return list.filter((op) => allowed.has(String(op.companyId || '')));
+  // Empresa setada manda: X fica com o perfil/lista de X, Y com o de Y.
+  if (!companyId) return [];
+  return list.filter((op) => String(op.companyId || '') === companyId);
 }
 async function copySaquesFromOperations(session, orders) {
   const missing = (order) => (order.status === 'Concluído' || order.status === 'Finalizado')
@@ -1609,9 +1604,16 @@ function cloneContasTemplatesAsMedia(templates) {
         .replace(/^⚡ Contas:/m, '⚡ Média:'),
     }));
 }
+function budgetTemplatesFile() {
+  return [
+    path.join(installDir, 'budget-templates.json'),
+    path.join(codeDir, 'budget-templates.json'),
+    path.join(__dirname, 'budget-templates.json'),
+  ].find((file) => fs.existsSync(file)) || path.join(installDir, 'budget-templates.json');
+}
 function loadBudgetTemplatesFile() {
   try {
-    const file = path.join(__dirname, 'budget-templates.json');
+    const file = budgetTemplatesFile();
     if (!fs.existsSync(file)) {
       return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' } };
     }
@@ -1627,6 +1629,92 @@ function loadBudgetTemplatesFile() {
     return { templates: [], defaults: { CONTAS: 'contas-formal', MONTANTE: 'montante-formal', MULTIPLO: 'multi-formal', MEDIA: 'media-formal' } };
   }
 }
+const siteBudgetTemplatesCache = { at: 0, origin: '', url: '', data: null };
+const SITE_TEMPLATES_MS = 20000;
+function fetchSiteText(url) {
+  return new Promise((resolve, reject) => {
+    let parsed;
+    try { parsed = new URL(url); } catch (err) { reject(err); return; }
+    const lib = parsed.protocol === 'http:' ? http : https;
+    const req = lib.get(parsed, { headers: { 'Cache-Control': 'no-store', Accept: '*/*' } }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.resume();
+        fetchSiteText(new URL(res.headers.location, parsed).href).then(resolve, reject);
+        return;
+      }
+      const chunks = [];
+      res.on('data', (chunk) => chunks.push(chunk));
+      res.on('end', () => {
+        if (res.statusCode >= 400) reject(new Error('HTTP ' + res.statusCode));
+        else resolve(Buffer.concat(chunks).toString('utf8'));
+      });
+    });
+    req.on('error', reject);
+    req.setTimeout(12000, () => req.destroy(new Error('timeout')));
+  });
+}
+function parseSiteBudgetTemplates(js) {
+  const templates = [];
+  const seen = new Set();
+  const push = (item) => {
+    if (!item || !item.id || seen.has(item.id)) return;
+    seen.add(item.id);
+    templates.push(item);
+  };
+  const quoted = /\{id:"([^"]+)",kind:"(CONTAS|MONTANTE|MULTIPLO|MEDIA)",name:"((?:\\.|[^"\\])*)",emoji:"((?:\\.|[^"\\])*)",description:"((?:\\.|[^"\\])*)",body:"((?:\\.|[^"\\])*)"/g;
+  let match;
+  while ((match = quoted.exec(js))) {
+    push({
+      id: match[1],
+      kind: match[2],
+      name: JSON.parse('"' + match[3] + '"'),
+      emoji: JSON.parse('"' + match[4] + '"'),
+      description: JSON.parse('"' + match[5] + '"'),
+      body: JSON.parse('"' + match[6] + '"'),
+    });
+  }
+  const ticks = /\{id:"([^"]+)",kind:"(CONTAS|MONTANTE|MULTIPLO|MEDIA)",name:"((?:\\.|[^"\\])*)",emoji:"((?:\\.|[^"\\])*)",description:"((?:\\.|[^"\\])*)",body:`([\s\S]*?)`\}/g;
+  while ((match = ticks.exec(js))) {
+    push({
+      id: match[1],
+      kind: match[2],
+      name: match[3],
+      emoji: match[4],
+      description: match[5],
+      body: match[6],
+    });
+  }
+  return templates;
+}
+async function loadBudgetTemplatesLive() {
+  const local = loadBudgetTemplatesFile();
+  const origin = readOrigin();
+  if (!origin) return local;
+  const now = Date.now();
+  if (siteBudgetTemplatesCache.data && siteBudgetTemplatesCache.origin === origin && (now - siteBudgetTemplatesCache.at) < SITE_TEMPLATES_MS) {
+    return siteBudgetTemplatesCache.data;
+  }
+  try {
+    const html = String(await fetchSiteText(origin + '/') || '').replace(/\\\//g, '/');
+    const found = html.match(/https?:\/\/[^"' ]*\/wp-content\/plugins\/digital-fortune-seekers\/app\/assets\/index-[A-Za-z0-9._-]+\.js(?:\?[^"' ]*)?/)
+      || html.match(/\/wp-content\/plugins\/digital-fortune-seekers\/app\/assets\/index-[A-Za-z0-9._-]+\.js(?:\?[^"' ]*)?/);
+    if (!found) return siteBudgetTemplatesCache.data || local;
+    const jsUrl = found[0].startsWith('http') ? found[0] : (origin + found[0]);
+    const js = await fetchSiteText(jsUrl);
+    const parsed = parseSiteBudgetTemplates(js);
+    if (parsed.length < 8) return siteBudgetTemplatesCache.data || local;
+    const hasMedia = parsed.some((item) => item && item.kind === 'MEDIA');
+    const templates = hasMedia ? parsed : parsed.concat(cloneContasTemplatesAsMedia(parsed));
+    const data = { templates, defaults: local.defaults || {} };
+    siteBudgetTemplatesCache.at = now;
+    siteBudgetTemplatesCache.origin = origin;
+    siteBudgetTemplatesCache.url = jsUrl;
+    siteBudgetTemplatesCache.data = data;
+    return data;
+  } catch (err) {
+    return siteBudgetTemplatesCache.data || local;
+  }
+}
 function parseBudgetDefaults(data, fallbackIds) {
   const empty = {
     messageMontante: '',
@@ -1638,6 +1726,10 @@ function parseBudgetDefaults(data, fallbackIds) {
     templateIdMontante: fallbackIds.MONTANTE || 'montante-formal',
     templateIdMultiplo: fallbackIds.MULTIPLO || 'multi-formal',
     templateBodies: {},
+    appliedTextContas: '',
+    appliedTextMedia: '',
+    appliedTextMontante: '',
+    appliedTextMultiplo: '',
   };
   if (!data || typeof data !== 'object') return empty;
   const bodies = {};
@@ -1661,7 +1753,23 @@ function parseBudgetDefaults(data, fallbackIds) {
     templateIdMontante: pickId(data.templateIdMontante, empty.templateIdMontante),
     templateIdMultiplo: pickId(data.templateIdMultiplo, empty.templateIdMultiplo),
     templateBodies: bodies,
+    appliedTextContas: typeof data.appliedTextContas === 'string' ? data.appliedTextContas : '',
+    appliedTextMedia: typeof data.appliedTextMedia === 'string' ? data.appliedTextMedia : '',
+    appliedTextMontante: typeof data.appliedTextMontante === 'string' ? data.appliedTextMontante : '',
+    appliedTextMultiplo: typeof data.appliedTextMultiplo === 'string' ? data.appliedTextMultiplo : '',
   };
+}
+function liveCompanyName(companies, companyId, session) {
+  const hit = (Array.isArray(companies) ? companies : []).find((item) => item && item.id === companyId);
+  return String((hit && hit.name) || (session && session.companyName) || companyId || '').trim();
+}
+function rememberCompanyName(session, companies, companyId) {
+  const name = liveCompanyName(companies, companyId, session);
+  if (name && session && session.companyName !== name) {
+    writeSession({ ...session, companyName: name });
+    return readSession() || session;
+  }
+  return session;
 }
 async function listSessionCompanies(session) {
   const token = session.token;
@@ -1724,14 +1832,44 @@ async function setSessionCompany(session, companyId) {
     companyId: hit.id,
     companyName: hit.name,
   });
-  // Troca de empresa: limpa cache da fila pra não listar gente da empresa anterior.
+  // Troca de empresa: limpa cache da fila e do catálogo pra não ficar o perfil da empresa anterior.
   queueMembersCache = { companyId: '', at: 0, ids: null };
+  registroCatalogCache.key = '';
+  registroCatalogCache.at = 0;
+  registroCatalogCache.data = null;
   try { fs.unlinkSync(queueStateFile); } catch (e) {}
   return readSession();
 }
 const registroCatalogCache = { key: '', at: 0, data: null };
-const REGISTRO_CATALOG_MS = 45000;
+const REGISTRO_LIVE_REUSE_MS = 2500;
+let registroDadosInflight = null;
+let registroDadosInflightKey = '';
 async function loadRegistroDados(session, force) {
+  const companyId = String((session && session.companyId) || '').trim();
+  const key = String((session && session.token) || '') + '|' + companyId;
+  if (!force && registroDadosInflight && registroDadosInflightKey === key) return registroDadosInflight;
+  if (!force && registroCatalogCache.data && registroCatalogCache.key === key && (Date.now() - registroCatalogCache.at) < REGISTRO_LIVE_REUSE_MS) {
+    const freshQueue = await loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [], media: [] }));
+    return {
+      ...registroCatalogCache.data,
+      queue: {
+        contas: Array.isArray(freshQueue.contas) ? freshQueue.contas : [],
+        montante: Array.isArray(freshQueue.montante) ? freshQueue.montante : [],
+        media: Array.isArray(freshQueue.media) ? freshQueue.media : [],
+      },
+    };
+  }
+  const job = loadRegistroDadosFresh(session).finally(() => {
+    if (registroDadosInflight === job) {
+      registroDadosInflight = null;
+      registroDadosInflightKey = '';
+    }
+  });
+  registroDadosInflight = job;
+  registroDadosInflightKey = key;
+  return job;
+}
+async function loadRegistroDadosFresh(session) {
   const companies = await listSessionCompanies(session).catch(() => []);
   let companyId = String(session.companyId || '').trim();
   if (!companyId && companies.length >= 1) {
@@ -1746,17 +1884,15 @@ async function loadRegistroDados(session, force) {
   } else if (companyId) {
     // Reaplica vínculo: cargo/perms da empresa (sessão antiga sem isso ficava sem fila/módulos).
     session = applyCompanyContext(session, companyId);
-    const hit = companies.find((item) => item.id === companyId);
-    if (hit && hit.name && !session.companyName) session.companyName = hit.name;
-    writeSession(session);
-    session = readSession();
+    session = rememberCompanyName(session, companies, companyId);
+    session = readSession() || session;
     companyId = String(session.companyId || '').trim();
   }
   // Só ADM geral (login sem slug de empresa) escolhe empresa. Login da empresa fica travado.
   const lockedToCompany = !!companySlug(String(session.companySlug || readSite().companySlug || readSite().link || ''));
   const showCompanySelect = String(session.role || '') === 'ADM_MASTER' && !lockedToCompany;
   if (!companyId) {
-    const catalogEmpty = loadBudgetTemplatesFile();
+    const catalogEmpty = await loadBudgetTemplatesLive();
     return {
       ok: true,
       needsCompany: true,
@@ -1787,19 +1923,7 @@ async function loadRegistroDados(session, force) {
   }
   const filters = [{ field: 'companyId', op: '==', value: companyId }];
   const token = session.token;
-  const catalogKey = String(token) + '|' + companyId;
-  if (!force && registroCatalogCache.data && registroCatalogCache.key === catalogKey && (Date.now() - registroCatalogCache.at) < REGISTRO_CATALOG_MS) {
-    const freshQueue = await loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [], media: [] }));
-    return {
-      ...registroCatalogCache.data,
-      queue: {
-        contas: Array.isArray(freshQueue.contas) ? freshQueue.contas : [],
-        montante: Array.isArray(freshQueue.montante) ? freshQueue.montante : [],
-        media: Array.isArray(freshQueue.media) ? freshQueue.media : [],
-      },
-    };
-  }
-  const catalog = loadBudgetTemplatesFile();
+  const catalog = await loadBudgetTemplatesLive();
   const safeQuery = (collection, useCompanyFilter) => panelRequest('query', {
     collection,
     filters: useCompanyFilter ? filters : [],
@@ -1934,7 +2058,10 @@ async function loadRegistroDados(session, force) {
     role: effectiveUserRole(user, companyId) || 'OPERADOR',
     permissions: effectiveUserPermissions(user, companyId),
   })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  const clients = rowsOf(clientsRes).filter((item) => item.active !== false).map((item) => ({
+  const clients = rowsOf(clientsRes).filter((item) => {
+    const cid = String((item && item.companyId) || '').trim();
+    return (!cid || cid === companyId) && item.active !== false;
+  }).map((item) => ({
     id: item.id,
     name: item.name || '',
     phone: item.phone || '',
@@ -1977,7 +2104,8 @@ async function loadRegistroDados(session, force) {
     }
   }
   const budgetDefaults = parseBudgetDefaults(budgetRaw, catalog.defaults || {});
-  const companyName = session.companyName || (companies.find((item) => item.id === companyId) || {}).name || companyId;
+  session = rememberCompanyName(session, companies, companyId) || session;
+  const companyName = liveCompanyName(companies, companyId, session);
   const payload = {
     ok: true,
     needsCompany: false,
@@ -2734,7 +2862,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (url === '/pedidos' && req.method === 'GET') {
-    const session = readSession();
+    let session = readSession();
     if (!session) {
       sendJson(res, 200, { ok: false, message: 'Entre na empresa para ver os pedidos.' });
       return;
@@ -2763,18 +2891,16 @@ const server = http.createServer((req, res) => {
           }
         }
         if (String(session.role || '') === 'ADM_MASTER') {
-          if (companyId) {
-            orders = orders.filter((order) => String(order.companyId || '') === companyId);
-          } else {
-            orders = [];
-          }
+        if (companyId) {
+          orders = orders.filter((order) => String(order.companyId || '') === companyId);
         } else {
-          const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
-          const allowed = new Set([companyId, ...linkIds].filter(Boolean));
-          if (allowed.size) {
-            orders = orders.filter((order) => allowed.has(String(order.companyId || '')));
-          }
+          orders = [];
         }
+      } else if (companyId) {
+        orders = orders.filter((order) => String(order.companyId || '') === companyId);
+      } else {
+        orders = [];
+      }
         orders = orders.filter((order) => canSeeOrder(session, order));
         const opsRows = await loadOpsCache(session).catch(() => []);
         await copySaquesFromOperations(session, orders);
@@ -2784,9 +2910,8 @@ const server = http.createServer((req, res) => {
           const pending = orders.filter((order) => order.status === 'Finalizado');
           promoteExisting(session, pending).catch(() => {});
         }
-        const companyName = session.companyName
-          || (companies.find((item) => item.id === companyId) || {}).name
-          || '';
+        session = rememberCompanyName(session, companies, companyId) || session;
+        const companyName = liveCompanyName(companies, companyId, session);
         sendJson(res, 200, {
           ok: true,
           companyName,

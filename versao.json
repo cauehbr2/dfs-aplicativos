@@ -50,7 +50,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.1.55",
+                    "version":  "1.1.56",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -83,10 +83,10 @@
                                   "toast-logo.png",
                                   "toast-stop.png"
                               ],
-                    "note":  "passBothQueues-mult-servico"
+                    "note":  "fila-so-da-empresa-setada"
                 },
     "registro":  {
-                     "version":  "1.1.74",
+                     "version":  "1.1.75",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -114,6 +114,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "adicionar-pedido-fica-no-ultimo"
+                     "note":  "multiplo-troca-contas-montante-e-sync-empresa"
                  }
 }

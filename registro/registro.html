@@ -2842,6 +2842,28 @@ async function submitForm(ev) {
 function rangesSig(list) {
   return (list || []).map((r) => String(r.id || '') + ':' + String(r.valor || '') + ':' + String(r.nome || '') + ':' + String(r.grupo || r.categoria || '')).join('|');
 }
+function catalogSig(data) {
+  const pack = data || {};
+  const clients = (pack.clients || []).map((c) => String(c.id || '') + ':' + String(c.name || '') + ':' + String(c.phone || '')).join('|');
+  const operators = (pack.operators || []).map((o) => String(o.id || '') + ':' + String(o.name || '')).join('|');
+  const pix = (pack.pix || []).map((p) => String(p.id || '') + ':' + String(p.chave || '') + ':' + String(p.nome || '')).join('|');
+  const rates = (pack.rates || []).map((r) => String(r.id || '') + ':' + String(r.label || '') + ':' + String(r.taxa || '')).join('|');
+  const groups = JSON.stringify(pack.groups || {});
+  const campaigns = (pack.campaigns || []).map((c) => String(c.id || '') + ':' + String(c.status || '') + ':' + String(c.updatedAt || '')).join('|');
+  const budget = JSON.stringify(pack.budgetDefaults || {}) + '|' + JSON.stringify((pack.budgetTemplates || []).map((t) => String((t && t.id) || '') + ':' + String((t && t.body) || '')));
+  return [
+    String((pack.me && pack.me.companyId) || ''),
+    String(pack.companyName || ''),
+    rangesSig(pack.ranges),
+    rates,
+    groups,
+    campaigns,
+    clients,
+    operators,
+    pix,
+    budget,
+  ].join('#');
+}
 function notifyEmpresaChanged(data) {
   const payload = {
     companyId: String((data && data.me && data.me.companyId) || (data && data.companyId) || '').trim(),
@@ -2887,12 +2909,13 @@ async function load(full) {
   const prevSig = rangesSig(state.dados && state.dados.ranges);
   const nextSig = rangesSig(data && data.ranges);
   const rangesChanged = prevSig !== nextSig;
+  const catalogChanged = catalogSig(state.dados) !== catalogSig(data);
   const companyChanged = String((state.dados && state.dados.me && state.dados.me.companyId) || '')
     !== String((data && data.me && data.me.companyId) || '');
   const permChanged = !!(state.dados && state.dados.needPermission) !== !!(data && data.needPermission)
     || !!(state.dados && state.dados.canRegister) !== !!(data && data.canRegister);
   state.dados = data;
-  if (full || !document.getElementById('form') || rangesChanged || companyChanged || permChanged || data.needsCompany || data.needPermission || data.canRegister === false) paint();
+  if (full || !document.getElementById('form') || rangesChanged || catalogChanged || companyChanged || permChanged || data.needsCompany || data.needPermission || data.canRegister === false) paint();
   else paintAssignOnly();
 }
 async function refreshQueueSoft() {
@@ -2900,6 +2923,9 @@ async function refreshQueueSoft() {
     const res = await fetch('/fila/estado', { cache: 'no-store' });
     const data = await res.json();
     if (!data || !data.ok || !state.dados) return;
+    const currentCompany = String((state.dados.me && state.dados.me.companyId) || '').trim();
+    const queueCompany = String(data.companyId || '').trim();
+    if (currentCompany && queueCompany && queueCompany !== currentCompany) return;
     state.dados.queue = {
       contas: Array.isArray(data.contas) ? data.contas : [],
       montante: Array.isArray(data.montante) ? data.montante : [],

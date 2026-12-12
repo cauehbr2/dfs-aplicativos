@@ -1281,14 +1281,8 @@ async function loadOpsCache(session, force, bounds) {
 function operationsForSession(session, rows) {
   const list = Array.isArray(rows) ? rows : [];
   const companyId = String(session.companyId || '').trim();
-  if (String(session.role || '') === 'ADM_MASTER') {
-    if (!companyId) return [];
-    return list.filter((op) => String(op.companyId || '') === companyId);
-  }
-  const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
-  const allowed = new Set([companyId, ...linkIds].filter(Boolean));
-  if (!allowed.size) return list.slice();
-  return list.filter((op) => allowed.has(String(op.companyId || '')));
+  if (!companyId) return [];
+  return list.filter((op) => String(op.companyId || '') === companyId);
 }
 async function copySaquesFromOperations(session, orders) {
   const missing = (order) => (order.status === 'Concluído' || order.status === 'Finalizado')
@@ -1938,8 +1932,11 @@ async function setSessionCompany(session, companyId) {
     companyId: hit.id,
     companyName: hit.name,
   });
-  // Troca de empresa: limpa cache da fila pra não listar gente da empresa anterior.
+  // Troca de empresa: limpa fila e catálogo pra não ficar o perfil da empresa anterior.
   queueMembersCache = { companyId: '', at: 0, ids: null };
+  registroCatalogCache.key = '';
+  registroCatalogCache.at = 0;
+  registroCatalogCache.data = null;
   try { fs.unlinkSync(queueStateFile); } catch (e) {}
   return readSession();
 }
@@ -1961,9 +1958,11 @@ async function loadRegistroDados(session, force) {
     // Reaplica vínculo: cargo/perms da empresa (sessão antiga sem isso ficava sem fila/módulos).
     session = applyCompanyContext(session, companyId);
     const hit = companies.find((item) => item.id === companyId);
-    if (hit && hit.name && !session.companyName) session.companyName = hit.name;
-    writeSession(session);
-    session = readSession();
+    if (hit && hit.name && session.companyName !== hit.name) {
+      session.companyName = hit.name;
+      writeSession(session);
+      session = readSession() || session;
+    }
     companyId = String(session.companyId || '').trim();
   }
   // Só ADM geral (login sem slug de empresa) escolhe empresa. Login da empresa fica travado.
@@ -2002,7 +2001,8 @@ async function loadRegistroDados(session, force) {
   const filters = [{ field: 'companyId', op: '==', value: companyId }];
   const token = session.token;
   const catalogKey = String(token) + '|' + companyId;
-  if (!force && registroCatalogCache.data && registroCatalogCache.key === catalogKey && (Date.now() - registroCatalogCache.at) < REGISTRO_CATALOG_MS) {
+  // Lê de novo o perfil da empresa setada. O cache curto só junta pedidos simultâneos.
+  if (!force && registroCatalogCache.data && registroCatalogCache.key === catalogKey && (Date.now() - registroCatalogCache.at) < 2500) {
     const freshQueue = await loadQueueState(session).catch(() => ({ ok: false, contas: [], montante: [], media: [] }));
     return {
       ...registroCatalogCache.data,
@@ -2148,7 +2148,10 @@ async function loadRegistroDados(session, force) {
     role: effectiveUserRole(user, companyId) || 'OPERADOR',
     permissions: effectiveUserPermissions(user, companyId),
   })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  const clients = rowsOf(clientsRes).filter((item) => item.active !== false).map((item) => ({
+  const clients = rowsOf(clientsRes).filter((item) => {
+    const cid = String((item && item.companyId) || '').trim();
+    return (!cid || cid === companyId) && item.active !== false;
+  }).map((item) => ({
     id: item.id,
     name: item.name || '',
     phone: item.phone || '',
@@ -2191,7 +2194,12 @@ async function loadRegistroDados(session, force) {
     }
   }
   const budgetDefaults = parseBudgetDefaults(budgetRaw, catalog.defaults || {});
-  const companyName = session.companyName || (companies.find((item) => item.id === companyId) || {}).name || companyId;
+  const liveName = (companies.find((item) => item.id === companyId) || {}).name || '';
+  if (liveName && session.companyName !== liveName) {
+    writeSession({ ...session, companyName: liveName });
+    session = readSession() || session;
+  }
+  const companyName = liveName || session.companyName || companyId;
   const payload = {
     ok: true,
     needsCompany: false,
@@ -2992,12 +3000,10 @@ const server = http.createServer((req, res) => {
         } else {
           orders = [];
         }
+      } else if (companyId) {
+        orders = orders.filter((order) => String(order.companyId || '') === companyId);
       } else {
-        const linkIds = (Array.isArray(session.companyLinks) ? session.companyLinks : []).map((link) => String(link.companyId || '')).filter(Boolean);
-        const allowed = new Set([companyId, ...linkIds].filter(Boolean));
-        if (allowed.size) {
-          orders = orders.filter((order) => allowed.has(String(order.companyId || '')));
-        }
+        orders = [];
       }
       orders = orders.filter((order) => canSeeOrder(session, order));
       // Topo (lucro) = operações do período no site; lista = pedidos do mesmo recorte.
@@ -3009,9 +3015,12 @@ const server = http.createServer((req, res) => {
       await copySaquesFromOperations(session, orders);
       await promoteFinalizedWithSaque(session, orders, opsCache.raw).catch(() => 0);
       orders.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-      const companyName = session.companyName
-        || (companies.find((item) => item.id === companyId) || {}).name
-        || '';
+      const liveCompany = (companies.find((item) => item.id === companyId) || {}).name || '';
+      if (liveCompany && session.companyName !== liveCompany) {
+        writeSession({ ...session, companyName: liveCompany });
+        session = readSession() || session;
+      }
+      const companyName = liveCompany || session.companyName || '';
       sendJson(res, 200, {
         ok: true,
         period,
