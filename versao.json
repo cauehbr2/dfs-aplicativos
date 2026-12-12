@@ -86,7 +86,7 @@
                     "note":  "passBothQueues-mult-servico"
                 },
     "registro":  {
-                     "version":  "1.1.73",
+                     "version":  "1.1.74",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -114,6 +114,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "botao-maximizar-restaurar"
+                     "note":  "adicionar-pedido-fica-no-ultimo"
                  }
 }

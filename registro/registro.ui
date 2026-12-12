@@ -543,6 +543,9 @@ semDesconto: false,
 descontoManual: { contas: false, montante: false },
 formSnap: null,
 skipSnap: false,
+focusPedidoId: '',
+keepFormScroll: false,
+formScrollReset: false,
 painting: false,
 submitting: false,
 }
@@ -605,6 +608,9 @@ state.semDesconto = false;
 state.descontoManual = { contas: false, montante: false };
 state.day = 'hoje';
 state.formSnap = emptyFormSnap();
+state.focusPedidoId = '';
+state.keepFormScroll = false;
+state.formScrollReset = true;
 state.skipSnap = true;
 // Com “só quem está na fila”: próximo pedido já nasce no novo 1º (não em Livre).
 if (state.onlyQueue) state.forceAssignFirst = true;
@@ -1366,6 +1372,8 @@ applyCampDiscountToBlock(base, 'montante');
 applyCampDiscountToBlock(base, state.type === 'montante' ? 'montante' : state.type === 'media' ? 'media' : 'contas');
 }
 state.blocks = (state.blocks || []).concat([base]);
+state.focusPedidoId = base.id;
+state.activeNoteBlockId = base.id;
 paint();
 }
 function addMultiBlock(kind) {
@@ -1380,6 +1388,8 @@ base.desconto = last.desconto || base.desconto;
 }
 applyCampDiscountToBlock(base, 'montante');
 state.multiMontanteBlocks = (state.multiMontanteBlocks || []).concat([base]);
+state.focusPedidoId = base.id;
+state.activeNoteBlockId = base.id;
 } else {
 const base = emptyContasBlock();
 const last = (state.multiContasBlocks || [])[(state.multiContasBlocks || []).length - 1];
@@ -1391,6 +1401,8 @@ base.desconto = last.desconto || base.desconto;
 }
 applyCampDiscountToBlock(base, 'contas');
 state.multiContasBlocks = (state.multiContasBlocks || []).concat([base]);
+state.focusPedidoId = base.id;
+state.activeNoteBlockId = base.id;
 }
 paint();
 }
@@ -1436,6 +1448,7 @@ state.multiMontanteBlocks = state.multiMontanteBlocks.filter((b) => b.id !== id)
 if ((state.blocks || []).length <= 1) return;
 state.blocks = state.blocks.filter((b) => b.id !== id);
 }
+state.keepFormScroll = true;
 paint();
 return;
 }
@@ -1481,6 +1494,7 @@ const rates = ratesForGrupo(g);
 block.taxaId = rates[0] ? rates[0].id : '';
 applyCampDiscountToBlock(block, 'montante');
 }
+state.keepFormScroll = true;
 paint();
 };
 function findBlockInRoot(id) {
@@ -1500,6 +1514,7 @@ block.customFaixa = '';
 block.faixaId = sel.value;
 const opt = sel.selectedOptions[0];
 if (opt) block.valor = opt.dataset.valor || block.valor;
+state.keepFormScroll = true;
 paint();
 };
 });
@@ -1511,6 +1526,7 @@ const id = card && card.getAttribute('data-block');
 const block = findBlockInRoot(id);
 if (block) block.taxaId = sel.value;
 paintSummary();
+state.keepFormScroll = true;
 paint();
 };
 });
@@ -2071,7 +2087,33 @@ paintImages();
 (state.multiContasBlocks || []).forEach((b) => { if (b && b.id) paintBlockImages(b.id); });
 (state.multiMontanteBlocks || []).forEach((b) => { if (b && b.id) paintBlockImages(b.id); });
 }
+function formScrollTop() {
+const scroll = document.getElementById('form-scroll');
+return scroll ? scroll.scrollTop : 0;
+}
+function restoreFormScroll(top) {
+const scroll = document.getElementById('form-scroll');
+if (!scroll) return;
+scroll.scrollTop = Math.max(0, Number(top) || 0);
+}
+function scrollPedidoIntoView(blockId) {
+const scroll = document.getElementById('form-scroll');
+const id = String(blockId || '').replace(/"/g, '');
+const card = id ? document.querySelector('.pedido-card[data-block="' + id + '"]') : null;
+if (!scroll || !card) return;
+const box = scroll.getBoundingClientRect();
+const rect = card.getBoundingClientRect();
+scroll.scrollTop = Math.max(0, scroll.scrollTop + (rect.top - box.top) - 8);
+state.activeNoteBlockId = id;
+}
 function paint() {
+const keepTop = formScrollTop();
+const focusId = state.focusPedidoId || '';
+const keepScroll = !!state.keepFormScroll || !!document.getElementById('form-scroll');
+const resetScroll = !!state.formScrollReset;
+state.focusPedidoId = '';
+state.keepFormScroll = false;
+state.formScrollReset = false;
 state.painting = true;
 try {
 paintInner();
@@ -2086,6 +2128,14 @@ app.innerHTML = '<div class="empty"><h3>Não montou a tela</h3><p>'
 } catch (e2) {}
 } finally {
 state.painting = false;
+}
+if (focusId) {
+if (!resetScroll && keepScroll) restoreFormScroll(keepTop);
+requestAnimationFrame(() => {
+requestAnimationFrame(() => scrollPedidoIntoView(focusId));
+});
+} else if (!resetScroll && keepScroll) {
+restoreFormScroll(keepTop);
 }
 }
 function paintInner() {
@@ -2225,6 +2275,7 @@ state.customRange = false;
 if (state.type === 'contas' || state.type === 'media' || state.type === 'montante') {
 restoreBlocksForType(state.type);
 }
+state.formScrollReset = true;
 paint();
 };
 }
