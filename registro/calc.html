@@ -968,11 +968,12 @@ function resolveBudgetBody(tpl, preferredId){
   return '';
 }
 function renderBudget(body, vars){
+  // Igual ao site 1.5.20: o bloco ``` da chave Pix sai em *chave* para o WhatsApp copiar.
   return String(body||'').replace(/\{\{(\w+)\}\}/g,(_,key)=>{
     const value=vars[key];
     if(value===undefined||value===null) return '';
     return String(value);
-  });
+  }).replace(/```([^`\n]+)```/g, '*$1*');
 }
 function appendBudgetMessage(base, message){
   const trimmed=String(message||'').trim();

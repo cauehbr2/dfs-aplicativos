@@ -86,7 +86,7 @@
                     "note":  "fila-so-da-empresa-setada"
                 },
     "registro":  {
-                     "version":  "1.1.75",
+                     "version":  "1.1.76",
                      "remover":  false,
                      "files":  [
                                    "app-versao.txt",
@@ -114,6 +114,6 @@
                                    "registro-login.html",
                                    "registro.html"
                                ],
-                     "note":  "multiplo-troca-contas-montante-e-sync-empresa"
+                     "note":  "pix-orcamento-em-negrito-igual-site"
                  }
 }
