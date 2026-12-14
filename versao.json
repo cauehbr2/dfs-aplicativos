@@ -50,7 +50,7 @@
                                 ]
                   },
     "pedidos":  {
-                    "version":  "1.1.57",
+                    "version":  "1.1.58",
                     "remover":  false,
                     "files":  [
                                   "app-versao.txt",
@@ -65,6 +65,8 @@
                                   "budget-templates.json",
                                   "pedidos.html",
                                   "pedidos.ui",
+                                  "pdf.min.js",
+                                  "pdf.worker.min.js",
                                   "fila-pedidos.ico",
                                   "fila.ui",
                                   "fila.html",
@@ -86,7 +88,7 @@
                                   "toast-logo.png",
                                   "toast-stop.png"
                               ],
-                    "note":  "orcamento-pix-igual-site-1-5-20"
+                    "note":  "comprovante-pdf-abre-como-imagem"
                 },
     "registro":  {
                      "version":  "1.1.77",

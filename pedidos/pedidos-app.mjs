@@ -2697,6 +2697,14 @@ const server = http.createServer((req, res) => {
     sendJson(res, 200, { ok: true });
     return;
   }
+  if (url === '/pdf.min.js' || url === '/pdf.worker.min.js') {
+    const nome = url.slice(1);
+    const arquivo = [path.join(codeDir, nome), path.join(installDir, nome)].find((file) => fs.existsSync(file));
+    if (!arquivo) { res.writeHead(404); res.end(nome); return; }
+    res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(arquivo));
+    return;
+  }
   if (url === '/' || url === '/pedidos.html') {
     if (!htmlFile) {
       res.writeHead(404);
@@ -3363,16 +3371,34 @@ function companyImageFilters(session) {
 }
 
 function pushImage(bucket, key, dataUrl) {
-  if (!key || !dataUrl || dataUrl.indexOf('data:image/') !== 0) return;
+  const imagem = dataUrl && dataUrl.indexOf('data:image/') === 0;
+  const pdf = dataUrl && dataUrl.indexOf('data:application/pdf') === 0;
+  if (!key || (!imagem && !pdf)) return;
   if (!bucket[key]) bucket[key] = [];
-  if (bucket[key].indexOf(dataUrl) < 0 && bucket[key].length < 4) bucket[key].push(dataUrl);
+  if (bucket[key].indexOf(dataUrl) >= 0) return;
+  const pdfs = bucket[key].filter((item) => String(item).indexOf('data:application/pdf') === 0).length;
+  const imagens = bucket[key].length - pdfs;
+  if (pdf && pdfs >= 2) return;
+  if (imagem && imagens >= 4) return;
+  bucket[key].push(dataUrl);
 }
 
 function absorbImageRows(rows, map, byCode) {
+  const pdfId = {};
+  const pdfCode = {};
+  (rows || []).forEach((row) => {
+    const dataUrl = String(row.dataUrl || row.url || '');
+    if (dataUrl.indexOf('data:application/pdf') !== 0) return;
+    const orderId = String(row.orderId || row.order_id || '');
+    const orderCode = String(row.orderCode || row.order_code || '');
+    if (orderId) pdfId[orderId] = true;
+    if (orderCode) pdfCode[orderCode] = true;
+  });
   (rows || []).forEach((row) => {
     const orderId = String(row.orderId || row.order_id || '');
     const orderCode = String(row.orderCode || row.order_code || '');
     const dataUrl = String(row.dataUrl || row.url || '');
+    if (row.fromPdf && ((orderId && pdfId[orderId]) || (orderCode && pdfCode[orderCode]))) return;
     pushImage(map, orderId, dataUrl);
     pushImage(byCode, orderCode, dataUrl);
   });

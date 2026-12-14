@@ -581,6 +581,9 @@
   .shots { display:flex; flex-wrap:wrap; gap:8px; }
   .shots[hidden] { display:none; }
   .zoom { position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.9); display:flex; align-items:center; justify-content:center; padding:24px; }
+  .zoom-pdf { display:flex; flex-direction:column; gap:12px; max-width:min(960px,96vw); max-height:92vh; overflow:auto; }
+  .zoom-pdf img { max-width:100%; border-radius:12px; background:#fff; }
+  .zoom[hidden], .zoom-pdf[hidden] { display:none; }
   .zoom[hidden] { display:none; }
   .zoom img { max-width:100%; max-height:100%; object-fit:contain; }
   .toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); z-index:90; background:#18181b; color:#fafafa; border:1px solid #3f3f46; border-radius:12px; padding:10px 14px; font-size:12px; font-weight:700; }
@@ -795,7 +798,8 @@
   <div class="sheet-box" id="sheet-box"></div>
 </div>
 <div id="toast" class="toast" hidden></div>
-<div class="zoom" id="zoom" hidden><img id="zoom-img" alt="Print do pedido"></div>
+<div class="zoom" id="zoom" hidden><img id="zoom-img" alt="Print do pedido"><div class="zoom-pdf" id="zoom-pdf" hidden></div></div>
+<script src="/pdf.min.js"></script>
 <script>
 const periods = [
   ['hoje', 'Hoje'],
@@ -1231,6 +1235,42 @@ function card(order) {
     + doneNote + saqueBox(order) + notes + links + shotRow
     + '<div class="foot"><span>Registrado em ' + esc(when(order.createdAt)) + ' por <strong>' + esc(order.registeredByName || '—') + '</strong></span><div class="acts">' + buttons.join('') + '</div></div></article>';
 }
+function ehPdf(src) {
+  return String(src || '').indexOf('data:application/pdf') === 0;
+}
+function bytesDoPdf(src) {
+  const base64 = String(src || '').split(',')[1] || '';
+  const bruto = atob(base64);
+  const bytes = new Uint8Array(bruto.length);
+  for (let i = 0; i < bruto.length; i++) bytes[i] = bruto.charCodeAt(i);
+  return bytes;
+}
+function paginasPdf(src) {
+  if (!ehPdf(src) || !window.pdfjsLib) return Promise.resolve([]);
+  if (state.pdfPages && state.pdfPages[src]) return Promise.resolve(state.pdfPages[src]);
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.js';
+  return window.pdfjsLib.getDocument({ data: bytesDoPdf(src) }).promise.then((pdf) => {
+    const total = Math.min(4, pdf.numPages || 0);
+    let fila = Promise.resolve([]);
+    for (let n = 1; n <= total; n++) {
+      fila = fila.then((lista) => pdf.getPage(n).then((page) => {
+        const viewport = page.getViewport({ scale: 1.3 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(viewport.width));
+        canvas.height = Math.max(1, Math.round(viewport.height));
+        return page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise.then(() => {
+          lista.push(canvas.toDataURL('image/jpeg', 0.78));
+          return lista;
+        });
+      }));
+    }
+    return fila.then((lista) => {
+      if (!state.pdfPages) state.pdfPages = {};
+      state.pdfPages[src] = lista;
+      return lista;
+    });
+  }).catch(() => []);
+}
 function fillShots(root) {
   (root || document).querySelectorAll('[data-shots]').forEach((box) => {
     const list = state.images[box.getAttribute('data-shots')] || [];
@@ -1240,8 +1280,15 @@ function fillShots(root) {
     list.forEach((src, index) => {
       const img = document.createElement('img');
       img.className = 'shot';
-      img.alt = 'Print ' + (index + 1);
-      img.src = src;
+      img.alt = ehPdf(src) ? 'Comprovante PDF' : ('Print ' + (index + 1));
+      img.dataset.src = src;
+      if (!ehPdf(src)) img.src = src;
+      else {
+        img.alt = 'Comprovante PDF';
+        paginasPdf(src).then((paginas) => {
+          if (paginas[0]) img.src = paginas[0];
+        });
+      }
       box.appendChild(img);
     });
   });
@@ -1249,7 +1296,29 @@ function fillShots(root) {
 function openZoom(src) {
   const zoom = document.getElementById('zoom');
   const img = document.getElementById('zoom-img');
+  const pdfBox = document.getElementById('zoom-pdf');
   if (!zoom || !img || !src) return;
+  if (ehPdf(src)) {
+    img.hidden = true;
+    img.removeAttribute('src');
+    if (pdfBox) {
+      pdfBox.hidden = false;
+      pdfBox.replaceChildren();
+      paginasPdf(src).then((paginas) => {
+        if (!paginas.length) return;
+        paginas.forEach((pagina) => {
+          const folha = document.createElement('img');
+          folha.alt = 'Página do comprovante';
+          folha.src = pagina;
+          pdfBox.appendChild(folha);
+        });
+      });
+    }
+    zoom.hidden = false;
+    return;
+  }
+  if (pdfBox) { pdfBox.hidden = true; pdfBox.replaceChildren(); }
+  img.hidden = false;
   img.src = src;
   zoom.hidden = false;
 }
@@ -1552,8 +1621,10 @@ function openOrder(order) {
     images.forEach((src) => {
       const img = document.createElement('img');
       img.className = 'shot';
-      img.alt = '';
-      img.src = src;
+      img.alt = ehPdf(src) ? 'Comprovante PDF' : '';
+      img.dataset.src = src;
+      if (!ehPdf(src)) img.src = src;
+      else paginasPdf(src).then((paginas) => { if (paginas[0]) img.src = paginas[0]; });
       row.appendChild(img);
     });
     body.appendChild(row);
@@ -1699,8 +1770,8 @@ document.body.addEventListener('click', async (event) => {
     pick.querySelector('.menu').hidden = true;
   });
   const shot = event.target.closest && event.target.closest('.shot');
-  if (shot && shot.src) { openZoom(shot.src); return; }
-  if (event.target.id === 'zoom' || event.target.id === 'zoom-img') {
+  if (shot) { openZoom(shot.dataset.src || shot.src); return; }
+  if (event.target.id === 'zoom' || event.target.id === 'zoom-img' || (event.target.closest && event.target.closest('#zoom-pdf'))) {
     document.getElementById('zoom').hidden = true;
     return;
   }
